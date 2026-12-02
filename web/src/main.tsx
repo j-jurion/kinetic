@@ -25,6 +25,7 @@ import { reloadIfStale, reloadOnFailedPreload } from './lib/staleVersion'
 const GraphsPage = lazy(reloadIfStale(() => import('./pages/Graphs').then((m) => ({ default: m.GraphsPage }))))
 const DashboardPage = lazy(reloadIfStale(() => import('./pages/Dashboard').then((m) => ({ default: m.DashboardPage }))))
 const TrainingPage = lazy(reloadIfStale(() => import('./pages/Training').then((m) => ({ default: m.TrainingPage }))))
+const SportsPage = lazy(reloadIfStale(() => import('./pages/Sports').then((m) => ({ default: m.SportsPage }))))
 const BestEffortDistancePage = lazy(
   reloadIfStale(() => import('./pages/BestEffortDistance').then((m) => ({ default: m.BestEffortDistancePage }))),
 )
@@ -48,6 +49,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/map" element={<MapPage />} />
                 <Route path="/graphs" element={<Suspense fallback={<PageLoading />}><GraphsPage /></Suspense>} />
                 <Route path="/training" element={<Suspense fallback={<PageLoading />}><TrainingPage /></Suspense>} />
+                <Route path="/sports/:sport?" element={<Suspense fallback={<PageLoading />}><SportsPage /></Suspense>} />
                 <Route path="/best-efforts" element={<BestEffortsPage />} />
                 <Route path="/best-efforts/top/:metric" element={<TopActivitiesPage />} />
                 <Route path="/best-efforts/:distance" element={<Suspense fallback={<PageLoading />}><BestEffortDistancePage /></Suspense>} />

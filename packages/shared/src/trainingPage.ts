@@ -1,61 +1,39 @@
 // The Training page's calculations, shared by the web and mobile apps: both render the same
-// view, charts and captions; only the cards and controls around them differ.
-import { sportColor } from './format'
+// view, charts and captions; only the cards and controls around them differ. The per-sport
+// trends (running, cycling, swimming, multisport) are on the Sports page: ./sportsPage.ts.
 import {
   RAMP_WARNING_PCT,
   activeDays,
   activitiesByDay,
   addDays,
-  aerobicEfficiency,
-  brickRuns,
   calendarGrid,
   currentStreak,
   dailyLoads,
   dayKey,
-  disciplineActivities,
   fitnessSeries,
-  gradeAdjustedRuns,
-  heatVsPace,
   inRange,
   intensitySplit,
-  isRun,
   longDecoupling,
   longestStreak,
   rangeStart,
-  runField,
   startOfDay,
   weeklyDisciplines,
   weeklyLoad,
   weeklyStreak,
   weeklyZones,
 } from './training'
-import type { Range, RunValue } from './training'
+import type { Range } from './training'
 import type { TrainingActivity, TrainingOverview } from './types'
 import {
   balanceChart,
   balanceDonut,
-  brickChart,
   calendarChart,
   decouplingChart,
   fitnessChart,
-  gradeAdjustedChart,
-  heatChart,
-  trendChart,
   weeklyLoadChart,
 } from './charts/training'
-import type { Chart } from './charts/training'
 
 export type ZoneMode = 'hours' | 'pct'
-export type Dynamics = 'avg_step_length' | 'avg_ground_contact' | 'avg_vertical_oscillation' | 'avg_cadence'
-export type SwimMetric = 'swolf' | 'stroke_rate'
-
-export const DYNAMICS: Record<Dynamics, { label: string; title: string; format: string; unit: string }> = {
-  avg_cadence: { label: 'Cadence', title: 'Cadence (spm)', format: '.0f', unit: 'spm' },
-  avg_step_length: { label: 'Step length', title: 'Step length (m)', format: '.2f', unit: 'm' },
-  avg_ground_contact: { label: 'Ground contact', title: 'Ground contact time (ms)', format: '.0f', unit: 'ms' },
-  avg_vertical_oscillation: { label: 'Vertical osc.', title: 'Vertical oscillation (cm)', format: '.1f', unit: 'cm' },
-}
-
 export interface AnalyseProgress {
   done: number
   total: number
@@ -101,17 +79,6 @@ export function trainingView(overview: TrainingOverview, range: Range, today = n
   const fromKey = from ? dayKey(from) : ''
   const activeInRange = [...days].filter((key) => key >= fromKey).length
 
-  // ── Per-discipline trends use the legs of multisport events ──
-  const legs = disciplineActivities(all)
-  const hasRuns = legs.some(isRun)
-  const bricks = brickRuns(legs).filter((b) => inRange(b.activity.date, from))
-  const swims: RunValue[] = legs
-    .filter((a) => a.avg_swolf !== null)
-    .map((a) => ({ activity: a, value: a.avg_swolf! }))
-  const strokes: RunValue[] = legs
-    .filter((a) => a.avg_stroke_rate !== null)
-    .map((a) => ({ activity: a, value: a.avg_stroke_rate! }))
-
   return {
     now,
     fitness: fitnessChart(fitnessShown, byDay),
@@ -127,52 +94,11 @@ export function trainingView(overview: TrainingOverview, range: Range, today = n
       weekly: weeklyStreak(days, today),
       active: activeInRange,
     },
-    hasRuns,
-    efficiency: trendChart(aerobicEfficiency(legs), from, {
-      title: 'Aerobic efficiency',
-      yTitle: 'm/min per bpm',
-      color: sportColor('running'),
-      format: '.2f',
-      unit: 'm/min/bpm',
-    }),
-    heat: heatChart(heatVsPace(legs).filter((p) => inRange(p.activity.date, from))),
-    gap: gradeAdjustedChart(gradeAdjustedRuns(legs).filter((r) => inRange(r.activity.date, from))),
-    bricks,
-    brickChart: brickChart(bricks),
-    legs,
-    from,
-    swims,
-    strokes,
     decoupling: decouplingChart(longDecoupling(all).filter((a) => inRange(a.date, from))),
   }
 }
 
 export type TrainingView = ReturnType<typeof trainingView>
-
-/** The running-dynamics trend for the chosen metric. */
-export function dynamicsChart(view: TrainingView, dynamics: Dynamics): Chart {
-  const config = DYNAMICS[dynamics]
-  return trendChart(runField(view.legs, dynamics), view.from, {
-    title: `Running dynamics – ${config.label.toLowerCase()}`,
-    yTitle: config.title,
-    color: sportColor('trail_running'),
-    format: config.format,
-    unit: config.unit,
-  })
-}
-
-/** The SWOLF or stroke-rate trend; null without swims. */
-export function swimChart(view: TrainingView, metric: SwimMetric): Chart | null {
-  if (!view.swims.length) return null
-  const swolf = metric === 'swolf'
-  return trendChart(swolf ? view.swims : view.strokes, view.from, {
-    title: swolf ? 'SWOLF' : 'Stroke rate',
-    yTitle: swolf ? 'SWOLF' : 'Strokes / min',
-    color: sportColor('swimming'),
-    format: '.0f',
-    unit: swolf ? '' : 'spm',
-  })
-}
 
 /** Explanations under the Training charts. */
 export const TRAINING_CAPTIONS = {
@@ -183,16 +109,6 @@ export const TRAINING_CAPTIONS = {
   weeklyLoad: `Bars turn amber when the 4-week average load rises more than ${RAMP_WARNING_PCT}% in a week (dashed line): building that fast raises the risk of injury and illness.`,
   balance: 'Moving time per week. Multisport events count per leg; running includes trail running.',
   calendar: 'Each square is a day, darker for a higher training load.',
-  efficiency:
-    'Speed (metres per minute) per heartbeat on steady runs; races, intervals and tempo runs are left out. Higher = more speed per heartbeat.',
-  heat:
-    "A Garmin watch measures temperature on the wrist, which reads warm (body heat, sun); Apple Health workouts use the weather at the time.",
-  gap: 'Grade-adjusted pace (GAP) is the flat-ground equivalent effort. Shown for trail runs and runs with at least 15 m of climbing per km.',
-  bricks:
-    'Runs straight off the bike: multisport run legs after a ride, or runs starting within 30 minutes of a ride ending. ' +
-    'Compared with the average pace of your other runs within ±30% of the distance.',
-  swolf: 'SWOLF is the seconds plus strokes per length: lower is more efficient.',
-  strokeRate: 'Average strokes per minute.',
   decoupling:
     'How much output per heartbeat (pace or power) drops from the first to the second half of sessions of an hour or more. ' +
     'Below 5% (dashed line) means your aerobic base held up well.',

@@ -2,22 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Button, LinearProgress } from '@mui/material'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
-import { formatDate } from '@kinetic/shared/format'
-import { formatClock } from '@kinetic/shared/speed'
 import { formBand } from '@kinetic/shared/training'
-import type { FormBand, Range, brickRuns } from '@kinetic/shared/training'
-import {
-  DYNAMICS,
-  TRAINING_CAPTIONS,
-  dynamicsChart,
-  signed,
-  swimChart,
-  thresholdText,
-  trainingView,
-} from '@kinetic/shared/trainingPage'
+import type { FormBand, Range } from '@kinetic/shared/training'
+import { TRAINING_CAPTIONS, signed, thresholdText, trainingView } from '@kinetic/shared/trainingPage'
 import { analyseSummary } from '@kinetic/shared/analyse'
 import type { AnalyseFailure } from '@kinetic/shared/analyse'
-import type { AnalyseProgress, Dynamics, SwimMetric, ZoneMode } from '@kinetic/shared/trainingPage'
+import type { AnalyseProgress, ZoneMode } from '@kinetic/shared/trainingPage'
 import type { TrainingOverview } from '@kinetic/shared/types'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { ChartCard, Toggle } from '../components/ChartCard'
@@ -135,45 +125,10 @@ function ChartPlot({ chart, height = 340 }: { chart: Chart; height?: number }) {
   return <Plot data={chart[0]} layout={chart[1]} style={{ height }} />
 }
 
-function BrickTable({ activities }: { activities: ReturnType<typeof brickRuns> }) {
-  return (
-    <table className="data-table w-full">
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Run</th>
-          <th className="text-right">Distance</th>
-          <th className="text-right">Pace</th>
-          <th className="text-right">Normal runs</th>
-          <th className="text-right">Difference</th>
-        </tr>
-      </thead>
-      <tbody>
-        {[...activities].reverse().map((b) => (
-          <tr key={b.activity.id}>
-            <td>{formatDate(b.activity.date)}</td>
-            <td>
-              <Link to={`/activity/${b.activity.parent_id ?? b.activity.id}`}>{b.activity.name}</Link>
-            </td>
-            <td className="text-right">{((b.activity.distance_meters ?? 0) / 1000).toFixed(1)} km</td>
-            <td className="text-right">{formatClock(b.pace)} /km</td>
-            <td className="text-right">
-              {b.normalPace !== null ? `${formatClock(b.normalPace)} /km (${b.normalCount})` : '–'}
-            </td>
-            <td className="text-right">{b.normalPace !== null ? `${signed(b.pace - b.normalPace)} s/km` : '–'}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
 export function TrainingPage() {
   const [overview, setOverview] = useState<TrainingOverview | null>(null)
   const [range, setRange] = useState<Range>('12m')
   const [zoneMode, setZoneMode] = useState<ZoneMode>('hours')
-  const [dynamics, setDynamics] = useState<Dynamics>('avg_cadence')
-  const [swimMetric, setSwimMetric] = useState<SwimMetric>('swolf')
   const latest = useLatestRequest()
 
   const load = useCallback(() => latest(api.get<TrainingOverview>('/training'), setOverview), [latest])
@@ -183,8 +138,6 @@ export function TrainingPage() {
 
   // Charts behind a toggle are rebuilt on their own, without redoing the whole page
   const zones = useMemo(() => view && zonesChart(view.zoneWeeks, zoneMode), [view, zoneMode])
-  const dynamicsTrend = useMemo(() => view && dynamicsChart(view, dynamics), [view, dynamics])
-  const swimTrend = useMemo(() => view && swimChart(view, swimMetric), [view, swimMetric])
 
   if (!overview || !view) return <PageLoading />
   const thresholds = thresholdText(overview.thresholds)
@@ -291,78 +244,6 @@ export function TrainingPage() {
         </div>
         <ChartPlot chart={view.calendar} height={240} />
       </ChartCard>
-
-      {/* ── Running ── */}
-      {view.hasRuns && (
-        <>
-          <SectionHeading icon="directions_run">Running</SectionHeading>
-          <div className="w-full graphs-grid">
-            <ChartCard caption={TRAINING_CAPTIONS.efficiency}>
-              <ChartPlot chart={view.efficiency} />
-            </ChartCard>
-            <ChartCard
-              controls={
-                <Toggle<Dynamics>
-                  label="Running dynamics"
-                  value={dynamics}
-                  onChange={setDynamics}
-                  options={Object.entries(DYNAMICS).map(([key, c]): [Dynamics, string] => [key as Dynamics, c.label])}
-                />
-              }
-            >
-              {dynamicsTrend && <ChartPlot chart={dynamicsTrend} />}
-            </ChartCard>
-            <ChartCard caption={TRAINING_CAPTIONS.heat}>
-              <ChartPlot chart={view.heat} />
-            </ChartCard>
-            <ChartCard caption={TRAINING_CAPTIONS.gap}>
-              <ChartPlot chart={view.gap} />
-            </ChartCard>
-          </div>
-          <ChartCard caption={TRAINING_CAPTIONS.bricks}>
-            {view.bricks.length ? (
-              <div className="column w-full gap-2">
-                <ChartPlot chart={view.brickChart} height={300} />
-                <div className="w-full" style={{ overflowX: 'auto' }}>
-                  <BrickTable activities={view.bricks} />
-                </div>
-              </div>
-            ) : (
-              <div className="column items-center w-full q-pa-xl gap-0">
-                <div className="text-subtitle1 text-weight-medium">Brick runs</div>
-                <div className="text-grey-6">No brick runs yet{view.from ? ' in this period' : ''}.</div>
-              </div>
-            )}
-          </ChartCard>
-        </>
-      )}
-
-      {/* ── Swimming ── */}
-      {swimTrend && (
-        <>
-          <SectionHeading icon="pool">Swimming</SectionHeading>
-          <ChartCard
-            controls={
-              <Toggle<SwimMetric>
-                label="Swim metric"
-                value={swimMetric}
-                onChange={setSwimMetric}
-                options={[
-                  ['swolf', 'SWOLF'],
-                  ['stroke_rate', 'Stroke rate'],
-                ]}
-              />
-            }
-            caption={
-              swimMetric === 'swolf'
-                ? TRAINING_CAPTIONS.swolf
-                : TRAINING_CAPTIONS.strokeRate
-            }
-          >
-            <ChartPlot chart={swimTrend} />
-          </ChartCard>
-        </>
-      )}
 
       {/* ── Decoupling ── */}
       <SectionHeading icon="favorite">Endurance</SectionHeading>
