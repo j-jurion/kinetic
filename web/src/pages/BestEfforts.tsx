@@ -20,6 +20,7 @@ import { useFilters } from '../lib/useFilters'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { SportSelect, StatTile, YearSelect } from '../components/fields'
 import { Icon } from '../components/icons'
+import { StickyFilters } from '../components/StickyFilters'
 import { PowerSection } from '../components/performance/PowerSection'
 import { RacePredictor } from '../components/performance/RacePredictor'
 import { RecordTimeline } from '../components/performance/RecordTimeline'
@@ -132,6 +133,10 @@ export function BestEffortsPage() {
           </div>
         </div>
       </div>
+      <StickyFilters icon="emoji_events" title="Best Efforts">
+        <SportSelect value={sport} onChange={setSport} includeAllSports={false} />
+        <YearSelect value={year} onChange={setYear} />
+      </StickyFilters>
 
       {!overview && <PageLoading />}
       {overview && (
