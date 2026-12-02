@@ -10,7 +10,6 @@ import {
   gradeAdjustedRuns,
   heatVsPace,
   inRange,
-  isMultisportParent,
   isRun,
   rangeStart,
   runField,
@@ -18,22 +17,26 @@ import {
 } from './training'
 import type { Range } from './training'
 import {
+  SPORT_KEYS,
+  availableSports,
   eventsPerYear,
   isRide,
   isSwim,
   multisportEvents,
   paceValues,
   rideValues,
+  sportSummary,
   swimValues,
   weeklyVolume,
 } from './sports'
-import type { MultisportEvent, RideMetric, SwimMetric } from './sports'
+import type { MultisportEvent, RideMetric, SportKey, SportSummary, SwimMetric } from './sports'
 import type { TrainingActivity, TrainingOverview } from './types'
 import { brickChart, gradeAdjustedChart, heatChart, trendChart } from './charts/training'
 import type { Chart } from './charts/training'
 import { eventSplitsChart, eventsPerYearChart, volumeChart } from './charts/sports'
 
-export type { RideMetric, SwimMetric }
+export type { RideMetric, SportKey, SportSummary, SwimMetric }
+export { SPORT_TABS, isSportKey, summaryStats } from './sports'
 export type Dynamics = 'avg_step_length' | 'avg_ground_contact' | 'avg_vertical_oscillation' | 'avg_cadence'
 
 export const DYNAMICS: Record<Dynamics, { label: string; title: string; format: string; unit: string }> = {
@@ -65,80 +68,6 @@ export const SWIM_METRICS: Record<SwimMetric, MetricConfig> = {
   stroke_rate: { label: 'Stroke rate', title: 'Stroke rate', yTitle: 'Strokes / min', format: '.0f', unit: 'spm' },
 }
 
-/** The subpages of the Sports page, in tab order; the key is also the route: /sports/<key>. */
-export type SportKey = 'multisport' | 'running' | 'cycling' | 'swimming'
-
-export const SPORT_TABS: { key: SportKey; label: string; icon: string; color: string }[] = [
-  { key: 'multisport', label: 'Multisport', icon: 'workspaces', color: sportColor('triathlon') },
-  { key: 'running', label: 'Running', icon: 'directions_run', color: sportColor('running') },
-  { key: 'cycling', label: 'Cycling', icon: 'directions_bike', color: sportColor('cycling') },
-  { key: 'swimming', label: 'Swimming', icon: 'pool', color: sportColor('swimming') },
-]
-
-export const isSportKey = (value: string | null | undefined): value is SportKey =>
-  SPORT_TABS.some((t) => t.key === value)
-
-const MATCH: Record<Exclude<SportKey, 'multisport'>, (a: TrainingActivity) => boolean> = {
-  running: isRun,
-  cycling: isRide,
-  swimming: isSwim,
-}
-
-/** Whether the athlete has anything to show for the sport, in any range. */
-export function hasSport(view: SportsView, sport: SportKey): boolean {
-  if (sport === 'multisport') return view.hasEvents || view.bricks.length > 0
-  if (sport === 'running') return view.hasRuns
-  if (sport === 'cycling') return view.hasRides
-  return view.hasSwims
-}
-
-/** The tabs to show: the sports with activities (all four when there are none at all). */
-export function sportTabs(view: SportsView) {
-  const shown = SPORT_TABS.filter((t) => hasSport(view, t.key))
-  return shown.length ? shown : SPORT_TABS
-}
-
-export interface SportSummary {
-  /** Events for multisport, sessions (multisport legs included) otherwise. */
-  count: number
-  /** Metres. */
-  distance: number
-  seconds: number
-}
-
-/** The numbers at the top of a sport's tab, for the range on the page. */
-export function sportSummary(view: SportsView, sport: SportKey): SportSummary {
-  if (sport === 'multisport') {
-    return {
-      count: view.events.length,
-      distance: view.events.reduce((s, e) => s + (e.event.distance_meters ?? 0), 0),
-      seconds: view.events.reduce((s, e) => s + e.totalSeconds, 0),
-    }
-  }
-  const list = view.legs.filter((a) => MATCH[sport](a) && inRange(a.date, view.from))
-  return {
-    count: list.length,
-    distance: list.reduce((s, a) => s + (a.distance_meters ?? 0), 0),
-    seconds: list.reduce((s, a) => s + (a.moving_seconds || 0), 0),
-  }
-}
-
-/** A total time as "61h 58m" or "45m": seconds would only be noise. */
-function totalTime(seconds: number): string {
-  const minutes = Math.round(seconds / 60)
-  const h = Math.floor(minutes / 60)
-  return h ? `${h}h ${String(minutes % 60).padStart(2, '0')}m` : `${minutes}m`
-}
-
-/** The summary as [label, value] stat tiles. */
-export function summaryStats(sport: SportKey, summary: SportSummary): [string, string][] {
-  return [
-    [sport === 'multisport' ? 'Events' : 'Sessions', String(summary.count)],
-    ['Distance', `${(summary.distance / 1000).toFixed(sport === 'swimming' ? 1 : 0)} km`],
-    [sport === 'multisport' ? 'Total time' : 'Moving time', totalTime(summary.seconds)],
-  ]
-}
-
 /** Toggle options from a metric table such as RIDE_METRICS, as [key, label] pairs. */
 export const metricOptions = <K extends string>(metrics: Record<K, { label: string }>): [K, string][] =>
   (Object.keys(metrics) as K[]).map((key) => [key, metrics[key].label])
@@ -158,10 +87,10 @@ export function sportsView(overview: TrainingOverview, range: Range, today = new
   return {
     from,
     legs,
-    hasEvents: all.some(isMultisportParent),
-    hasRuns: legs.some(isRun),
-    hasRides: legs.some(isRide),
-    hasSwims: legs.some(isSwim),
+    /** The sports that get a tab, in tab order. */
+    sports: availableSports(all),
+    /** The numbers at the top of each sport's tab, for the range. */
+    summaries: Object.fromEntries(SPORT_KEYS.map((key) => [key, sportSummary(all, key, from)])) as Record<SportKey, SportSummary>,
 
     events,
     eventSplits: eventSplitsChart(events),

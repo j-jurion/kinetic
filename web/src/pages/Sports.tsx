@@ -19,8 +19,6 @@ import {
   isSportKey,
   metricOptions,
   rideChart,
-  sportSummary,
-  sportTabs,
   sportsView,
   summaryStats,
   swimChart,
@@ -240,7 +238,7 @@ function SportSection({ view, sport }: { view: SportsView; sport: SportKey }) {
 function SportStats({ view, sport }: { view: SportsView; sport: SportKey }) {
   return (
     <div className="stat-grid">
-      {summaryStats(sport, sportSummary(view, sport)).map(([label, value]) => (
+      {summaryStats(sport, view.summaries[sport]).map(([label, value]) => (
         <Stat key={label} label={label} value={value} />
       ))}
     </div>
@@ -261,7 +259,7 @@ export function SportsPage() {
 
   if (!overview || !view) return <PageLoading />
   if (param && !isSportKey(param)) return <Navigate to="/sports" replace />
-  const tabs = sportTabs(view)
+  const tabs = SPORT_TABS.filter((t) => view.sports.includes(t.key))
   const sport: SportKey = isSportKey(param) ? param : tabs[0].key
   // A sport opened by its address keeps its tab, even without activities
   const shown = tabs.some((t) => t.key === sport) ? tabs : SPORT_TABS.filter((t) => t.key === sport || tabs.includes(t))
