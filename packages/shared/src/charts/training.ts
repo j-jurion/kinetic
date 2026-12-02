@@ -331,6 +331,8 @@ interface TrendOptions {
   /** d3 number format for the hover, e.g. '.2f'. */
   format: string
   unit: string
+  /** Values are paces in seconds: m:ss labels on a reversed axis, faster higher up. */
+  pace?: boolean
 }
 
 /** One value per activity over time, with a rolling average; the range only limits what is shown. */
@@ -340,6 +342,11 @@ export function trendChart(points: RunValue[], from: Date | null, options: Trend
   if (!shown.length) return [[], noDataLayout(options.title)]
   const x = shown.map((p) => p.activity.date)
   const unit = options.unit ? ` ${options.unit}` : ''
+  // Paces show as m:ss, which Plotly cannot format itself
+  const text = (v: number) => (options.pace ? formatClock(v) : null)
+  const valueHover = options.pace ? '%{customdata[2]}' : `%{y:${options.format}}`
+  const averageHover = options.pace ? '%{customdata}' : `%{y:${options.format}}`
+  const axis = options.pace ? paceAxis(shown.flatMap((p) => [p.value, p.average])) : null
   return [
     [
       withLinks({
@@ -349,8 +356,8 @@ export function trendChart(points: RunValue[], from: Date | null, options: Trend
         y: shown.map((p) => p.value),
         name: options.yTitle,
         marker: { color: options.color, size: 7, opacity: 0.5 },
-        customdata: shown.map((p) => activityHover(p.activity)) as never,
-        hovertemplate: `<b>%{customdata[0]}</b><br>%{customdata[1]}<br>%{y:${options.format}}${unit}<extra></extra>`,
+        customdata: shown.map((p) => [...activityHover(p.activity), text(p.value)]) as never,
+        hovertemplate: `<b>%{customdata[0]}</b><br>%{customdata[1]}<br>${valueHover}${unit}<extra></extra>`,
       } as Data, shown.map((p) => activityUrl(p.activity.id))),
       {
         type: 'scatter',
@@ -359,13 +366,19 @@ export function trendChart(points: RunValue[], from: Date | null, options: Trend
         y: shown.map((p) => p.average),
         name: `${TREND_WINDOW}-activity average`,
         line: { color: options.color, width: 3, shape: 'spline' },
-        hovertemplate: `Average: %{y:${options.format}}${unit}<extra></extra>`,
+        customdata: shown.map((p) => text(p.average)) as never,
+        hovertemplate: `Average: ${averageHover}${unit}<extra></extra>`,
       },
     ],
     {
       title: { text: options.title },
       xaxis: { type: 'date', tickformat: '%b %Y' },
-      yaxis: { title: { text: options.yTitle } },
+      yaxis: options.pace
+        ? {
+            title: { text: options.yTitle },
+            ...(axis ? { range: axis.range, tickvals: axis.tickvals, ticktext: axis.ticktext } : { autorange: 'reversed' }),
+          }
+        : { title: { text: options.yTitle } },
       legend: LEGEND_BELOW,
       margin: { l: 60, r: 20, t: 50, b: 40 },
     },
