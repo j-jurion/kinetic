@@ -22,6 +22,7 @@ export const NAV_SECTIONS: [string, NavItem[]][] = [
     [
       ['Graphs', 'bar_chart', '/graphs'],
       ['Training', 'monitor_heart', '/training'],
+      ['Sports', 'sports', '/sports'],
       ['Best Efforts', 'emoji_events', '/best-efforts'],
     ],
   ],
