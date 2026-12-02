@@ -31,6 +31,7 @@ import { PageHeader } from '../components/PageHeader'
 import { Plot } from '../components/Plot'
 import type { Chart } from '@kinetic/shared/charts/training'
 import { PageLoading } from '../components/PageLoading'
+import { StickyFilters } from '../components/StickyFilters'
 import { Stat } from '../components/fields'
 import { Icon } from '../components/icons'
 
@@ -264,20 +265,27 @@ export function SportsPage() {
   // A sport opened by its address keeps its tab, even without activities
   const shown = tabs.some((t) => t.key === sport) ? tabs : SPORT_TABS.filter((t) => t.key === sport || tabs.includes(t))
 
+  const rangeToggle = (
+    <Toggle<Range>
+      label="Range"
+      value={range}
+      onChange={setRange}
+      options={[
+        ['3m', '3 months'],
+        ['12m', '12 months'],
+        ['all', 'All'],
+      ]}
+    />
+  )
+
   return (
     <>
       <PageHeader icon="sports" kicker="Insights" title="Sports" subtitle="Multisport, running, cycling and swimming, discipline by discipline.">
-        <Toggle<Range>
-          label="Range"
-          value={range}
-          onChange={setRange}
-          options={[
-            ['3m', '3 months'],
-            ['12m', '12 months'],
-            ['all', 'All'],
-          ]}
-        />
+        {rangeToggle}
       </PageHeader>
+      <StickyFilters icon="sports" title="Sports">
+        {rangeToggle}
+      </StickyFilters>
 
       <div className="w-full" style={{ borderBottom: '1px solid var(--border)' }}>
         <Tabs value={sport} onChange={(_, key: SportKey) => navigate(`/sports/${key}`)} variant="scrollable" scrollButtons={false} aria-label="Sport">
