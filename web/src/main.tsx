@@ -49,7 +49,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/map" element={<MapPage />} />
                 <Route path="/graphs" element={<Suspense fallback={<PageLoading />}><GraphsPage /></Suspense>} />
                 <Route path="/training" element={<Suspense fallback={<PageLoading />}><TrainingPage /></Suspense>} />
-                <Route path="/sports" element={<Suspense fallback={<PageLoading />}><SportsPage /></Suspense>} />
+                <Route path="/sports/:sport?" element={<Suspense fallback={<PageLoading />}><SportsPage /></Suspense>} />
                 <Route path="/best-efforts" element={<BestEffortsPage />} />
                 <Route path="/best-efforts/top/:metric" element={<TopActivitiesPage />} />
                 <Route path="/best-efforts/:distance" element={<Suspense fallback={<PageLoading />}><BestEffortDistancePage /></Suspense>} />
