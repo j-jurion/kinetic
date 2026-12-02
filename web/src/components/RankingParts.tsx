@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Tooltip } from '@mui/material'
 import { GOLD, filteredUrl } from '@kinetic/shared/format'
+import { StickyFilters } from './StickyFilters'
 import { Icon, SportIcon } from './icons'
 
 /** "Best Efforts" back button, sport icon and title shown above ranking pages. */
@@ -18,21 +19,26 @@ export function RankingToolbar({
 }) {
   const navigate = useNavigate()
   return (
-    <div className="row items-center justify-between w-full q-mb-md flex-wrap gap-3">
-      <div className="row items-center gap-2">
-        <Button
-          size="small"
-          startIcon={<Icon name="arrow_back" size={18} />}
-          sx={{ textTransform: 'none' }}
-          onClick={() => navigate(filteredUrl('/best-efforts', sport, year))}
-        >
-          Best Efforts
-        </Button>
-        <SportIcon sport={sport} color="var(--grey-7)" />
-        <h1 className="text-h5 text-weight-bold q-ma-none">{title}</h1>
+    <>
+      <div className="row items-center justify-between w-full q-mb-md flex-wrap gap-3">
+        <div className="row items-center gap-2">
+          <Button
+            size="small"
+            startIcon={<Icon name="arrow_back" size={18} />}
+            sx={{ textTransform: 'none' }}
+            onClick={() => navigate(filteredUrl('/best-efforts', sport, year))}
+          >
+            Best Efforts
+          </Button>
+          <SportIcon sport={sport} color="var(--grey-7)" />
+          <h1 className="text-h5 text-weight-bold q-ma-none">{title}</h1>
+        </div>
+        <div className="row gap-2">{children}</div>
       </div>
-      <div className="row gap-2">{children}</div>
-    </div>
+      <StickyFilters icon="emoji_events" title={title}>
+        {children}
+      </StickyFilters>
+    </>
   )
 }
 
