@@ -12,6 +12,7 @@ import { ActivityMonths } from '../components/ActivityMonths'
 import { LoadMore } from '../components/LoadMore'
 import { PageHeader } from '../components/PageHeader'
 import { PageLoading } from '../components/PageLoading'
+import { StickyFilters } from '../components/StickyFilters'
 
 export function ActivitiesPage() {
   // A chart links here with ?from=…&to=… (a week or a day) and optionally ?sport=…
@@ -38,11 +39,17 @@ export function ActivitiesPage() {
     dataVersion,
   )
 
+  const filterFields = (
+    <>
+      <SportSelect value={sport} onChange={setSport} />
+      <YearSelect value={year} onChange={setYear} />
+    </>
+  )
+
   return (
     <>
       <PageHeader icon="directions_run" kicker="Training log" title="Activities" subtitle="Every session you've logged, newest first.">
-        <SportSelect value={sport} onChange={setSport} />
-        <YearSelect value={year} onChange={setYear} />
+        {filterFields}
         <Button variant="outlined" startIcon={<Icon name="upload_file" size={20} />} onClick={() => setUploading(true)}>
           Upload .fit
         </Button>
@@ -50,6 +57,9 @@ export function ActivitiesPage() {
           Add manual
         </Button>
       </PageHeader>
+      <StickyFilters icon="directions_run" title="Activities">
+        {filterFields}
+      </StickyFilters>
 
       {(since || until) && (
         <div className="row items-center gap-2 w-full">
