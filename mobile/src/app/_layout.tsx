@@ -45,6 +45,7 @@ export default function RootLayout() {
               <Stack.Screen name="activity/[id]" options={title('/activity/')} />
               <Stack.Screen name="graphs" options={title('/graphs')} />
               <Stack.Screen name="training" options={title('/training')} />
+              <Stack.Screen name="sports" options={title('/sports')} />
               <Stack.Screen name="races" options={title('/races')} />
               <Stack.Screen name="friends/index" options={title('/friends')} />
               <Stack.Screen name="friends/[id]" options={title('/friends')} />
