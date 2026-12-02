@@ -2,8 +2,18 @@
 // swimming, and the multisport events (triathlon, duathlon, ...) with their legs. Pure functions
 // so they are easy to test.
 
-import { parseDate, stepsPerMinute } from './format'
-import { discipline, groupByWeek, isMultisportParent, paceOf, speedOf } from './training'
+import { parseDate, sportColor, stepsPerMinute } from './format'
+import {
+  brickRuns,
+  discipline,
+  disciplineActivities,
+  groupByWeek,
+  inRange,
+  isMultisportParent,
+  isRun,
+  paceOf,
+  speedOf,
+} from './training'
 import type { Discipline, RunValue, Week } from './training'
 import type { TrainingActivity } from './types'
 
@@ -162,4 +172,80 @@ export function eventsPerYear(events: MultisportEvent[]): { years: number[]; cou
     counts[e.event.sport][years.indexOf(year)] += 1
   }
   return { years, counts }
+}
+
+// ── The sport tabs of the Sports page ────────────────────────────────────────
+
+/** The subpages of the Sports page, in tab order; the key is also the route: /sports/<key>. */
+export type SportKey = 'multisport' | 'running' | 'cycling' | 'swimming'
+
+export const SPORT_TABS: { key: SportKey; label: string; icon: string; color: string }[] = [
+  { key: 'multisport', label: 'Multisport', icon: 'workspaces', color: sportColor('triathlon') },
+  { key: 'running', label: 'Running', icon: 'directions_run', color: sportColor('running') },
+  { key: 'cycling', label: 'Cycling', icon: 'directions_bike', color: sportColor('cycling') },
+  { key: 'swimming', label: 'Swimming', icon: 'pool', color: sportColor('swimming') },
+]
+
+export const SPORT_KEYS = SPORT_TABS.map((t) => t.key)
+
+export const isSportKey = (value: string | null | undefined): value is SportKey => SPORT_KEYS.some((key) => key === value)
+
+const MATCH: Record<Exclude<SportKey, 'multisport'>, (a: TrainingActivity) => boolean> = {
+  running: isRun,
+  cycling: isRide,
+  swimming: isSwim,
+}
+
+/**
+ * The sports with something to show, in any range: multisport events or brick runs, runs,
+ * rides and swims (multisport legs included). All four when there are no activities at all.
+ */
+export function availableSports(activities: TrainingActivity[]): SportKey[] {
+  const legs = disciplineActivities(activities)
+  const shown = SPORT_KEYS.filter((key) =>
+    key === 'multisport' ? activities.some(isMultisportParent) || brickRuns(legs).length > 0 : legs.some(MATCH[key]),
+  )
+  return shown.length ? shown : SPORT_KEYS
+}
+
+export interface SportSummary {
+  /** Events for multisport, sessions (multisport legs included) otherwise. */
+  count: number
+  /** Metres. */
+  distance: number
+  seconds: number
+}
+
+/** The numbers at the top of a sport's tab, from `from` (or all history). */
+export function sportSummary(activities: TrainingActivity[], sport: SportKey, from: Date | null): SportSummary {
+  if (sport === 'multisport') {
+    const events = multisportEvents(activities).filter((e) => inRange(e.event.date, from))
+    return {
+      count: events.length,
+      distance: events.reduce((s, e) => s + (e.event.distance_meters ?? 0), 0),
+      seconds: events.reduce((s, e) => s + e.totalSeconds, 0),
+    }
+  }
+  const list = disciplineActivities(activities).filter((a) => MATCH[sport](a) && inRange(a.date, from))
+  return {
+    count: list.length,
+    distance: list.reduce((s, a) => s + (a.distance_meters ?? 0), 0),
+    seconds: list.reduce((s, a) => s + (a.moving_seconds || 0), 0),
+  }
+}
+
+/** A total time as "61h 58m" or "45m": seconds would only be noise. */
+function totalTime(seconds: number): string {
+  const minutes = Math.round(seconds / 60)
+  const h = Math.floor(minutes / 60)
+  return h ? `${h}h ${String(minutes % 60).padStart(2, '0')}m` : `${minutes}m`
+}
+
+/** The summary as [label, value] stat tiles. */
+export function summaryStats(sport: SportKey, summary: SportSummary): [string, string][] {
+  return [
+    [sport === 'multisport' ? 'Events' : 'Sessions', String(summary.count)],
+    ['Distance', `${(summary.distance / 1000).toFixed(sport === 'swimming' ? 1 : 0)} km`],
+    [sport === 'multisport' ? 'Total time' : 'Moving time', totalTime(summary.seconds)],
+  ]
 }

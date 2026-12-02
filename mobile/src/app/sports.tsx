@@ -10,14 +10,13 @@ import {
   DYNAMICS,
   RIDE_METRICS,
   SPORTS_CAPTIONS,
+  SPORT_TABS,
   SWIM_METRICS,
   dynamicsChart,
   eventRows,
   isSportKey,
   metricOptions,
   rideChart,
-  sportSummary,
-  sportTabs,
   sportsView,
   summaryStats,
   swimChart,
@@ -163,7 +162,7 @@ export default function SportsScreen() {
   const view = useMemo(() => (overview ? sportsView(overview, range) : null), [overview, range])
 
   if (!overview || !view) return <Loading />
-  const tabs = sportTabs(view)
+  const tabs = SPORT_TABS.filter((t) => view.sports.includes(t.key))
   const sport = chosen ?? tabs[0].key
 
   return (
@@ -182,7 +181,7 @@ export default function SportsScreen() {
 
       <Toggle<SportKey> value={sport} onChange={setChosen} options={tabs.map((t): [SportKey, string] => [t.key, t.label])} />
       <StatGrid>
-        {summaryStats(sport, sportSummary(view, sport)).map(([label, value]) => (
+        {summaryStats(sport, view.summaries[sport]).map(([label, value]) => (
           <Stat key={label} label={label} value={value} />
         ))}
       </StatGrid>

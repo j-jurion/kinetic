@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { eventsPerYear, multisportEvents, paceValues, rideValues, swimValues, weeklyVolume } from '../src/sports'
+import {
+  availableSports,
+  eventsPerYear,
+  isSportKey,
+  multisportEvents,
+  paceValues,
+  rideValues,
+  sportSummary,
+  summaryStats,
+  swimValues,
+  weeklyVolume,
+} from '../src/sports'
 import { isRun } from '../src/training'
-import { isSportKey, sportSummary, sportTabs, sportsView, summaryStats } from '../src/sportsPage'
 import { at, trainingActivity as ta } from './factories'
 
 describe('weekly volume', () => {
@@ -92,61 +102,35 @@ describe('multisport events', () => {
     expect(perYear.counts).toEqual({ triathlon: [1, 1], duathlon: [0, 1] })
   })
 
-  it('limits the events to the range on the page', () => {
-    const overview = {
-      activities: [triathlon, swim, ride, run, duathlon],
-      thresholds: {
-        max_hr: null,
-        max_hr_source: null,
-        threshold_hr: null,
-        threshold_hr_source: null,
-        ftp_running: null,
-        ftp_cycling: null,
-        weight_kg: null,
-      },
-      pending: 0,
-      zones: [],
-    }
-    const view = sportsView(overview, '3m', at(2026, 5, 1))
-    expect(view.events.map((e) => e.event.id)).toEqual([200])
-    expect(view.hasEvents && view.hasRuns && view.hasRides && view.hasSwims).toBe(true)
+  it('counts only the events in the range for the multisport tab', () => {
+    const summary = sportSummary([triathlon, swim, ride, run, duathlon], 'multisport', at(2026, 2, 1))
+    expect(summary).toEqual({ count: 1, distance: 10000, seconds: 1000 })
   })
 })
 
 describe('sport tabs', () => {
-  const thresholds = {
-    max_hr: null,
-    max_hr_source: null,
-    threshold_hr: null,
-    threshold_hr_source: null,
-    ftp_running: null,
-    ftp_cycling: null,
-    weight_kg: null,
-  }
-  const overview = (activities: ReturnType<typeof ta>[]) => ({ activities, thresholds, pending: 0, zones: [] })
-
   it('shows only the sports with activities, or all four without any', () => {
-    const view = sportsView(overview([ta({ sport: 'running' }), ta({ sport: 'swimming' })]), 'all')
-    expect(sportTabs(view).map((t) => t.key)).toEqual(['running', 'swimming'])
-    expect(sportTabs(sportsView(overview([]), 'all')).map((t) => t.key)).toEqual(['multisport', 'running', 'cycling', 'swimming'])
+    expect(availableSports([ta({ sport: 'running' }), ta({ sport: 'swimming' })])).toEqual(['running', 'swimming'])
+    expect(availableSports([])).toEqual(['multisport', 'running', 'cycling', 'swimming'])
+    // The legs of a triathlon count for their own sports too
+    const tri = ta({ id: 600, sport: 'triathlon' })
+    expect(availableSports([tri, ta({ parent_id: 600, sport: 'cycling' })])).toEqual(['multisport', 'cycling'])
   })
 
   it('sums the sessions in the range, multisport legs included', () => {
     const tri = ta({ id: 500, sport: 'triathlon', date: '2026-04-01T09:00:00', duration_seconds: 7000, distance_meters: 51500 })
-    const view = sportsView(
-      overview([
-        ta({ sport: 'running', date: '2026-04-10T08:00:00', distance_meters: 10000, moving_seconds: 3000 }),
-        ta({ sport: 'trail_running', date: '2026-04-11T08:00:00', distance_meters: 15000, moving_seconds: 6000 }),
-        ta({ sport: 'running', date: '2025-01-01T08:00:00', distance_meters: 42195 }), // before the range
-        tri,
-        ta({ parent_id: 500, sport: 'running', date: '2026-04-01T10:00:00', distance_meters: 10000, moving_seconds: 2700 }),
-      ]),
-      '3m',
-      at(2026, 5, 1),
-    )
-    expect(sportSummary(view, 'running')).toEqual({ count: 3, distance: 35000, seconds: 11700 })
-    expect(sportSummary(view, 'multisport')).toEqual({ count: 1, distance: 51500, seconds: 7000 })
-    expect(summaryStats('running', sportSummary(view, 'running'))).toEqual([
+    const activities = [
+      ta({ sport: 'running', date: '2026-04-10T08:00:00', distance_meters: 10000, moving_seconds: 3000 }),
+      ta({ sport: 'trail_running', date: '2026-04-11T08:00:00', distance_meters: 15000, moving_seconds: 6000 }),
+      ta({ sport: 'running', date: '2025-01-01T08:00:00', distance_meters: 42195 }), // before the range
+      tri,
+      ta({ parent_id: 500, sport: 'running', date: '2026-04-01T10:00:00', distance_meters: 10000, moving_seconds: 2700 }),
+    ]
+    const from = at(2026, 2, 1)
+    expect(sportSummary(activities, 'running', from)).toEqual({ count: 3, distance: 35000, seconds: 11700 })
+    expect(sportSummary(activities, 'multisport', from)).toEqual({ count: 1, distance: 51500, seconds: 7000 })
+    expect(sportSummary(activities, 'running', null).count).toBe(4)
+    expect(summaryStats('running', sportSummary(activities, 'running', from))).toEqual([
       ['Sessions', '3'],
       ['Distance', '35 km'],
       ['Moving time', '3h 15m'],
