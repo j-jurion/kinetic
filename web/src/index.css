@@ -349,6 +349,43 @@ a.card-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
   .page-header-actions { width: 100%; }
 }
 
+/* Compact filter bar docked under the app header once the page header scrolled away */
+.sticky-filters-marker { height: 0; margin-top: -1rem; }
+.sticky-filters {
+  position: fixed; top: 60px; left: 232px; right: 0; z-index: 35;
+  background: var(--header-bg);
+  backdrop-filter: saturate(160%) blur(12px);
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  border-bottom: 1px solid var(--header-border);
+  box-shadow: 0 6px 16px rgba(16, 24, 40, .06);
+  transform: translateY(-100%); opacity: 0; pointer-events: none;
+  transition: transform .2s ease, opacity .2s ease;
+}
+.sticky-filters--shown { transform: none; opacity: 1; pointer-events: auto; }
+.sticky-filters-inner {
+  max-width: 1240px; margin: 0 auto; padding: 8px 24px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.sticky-filters-title {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+  font-weight: 700; letter-spacing: -.02em; white-space: nowrap;
+}
+.sticky-filters-title:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+.sticky-filters-icon {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+  color: #fff; background: linear-gradient(135deg, #fb923c, #ea580c);
+}
+.sticky-filters-actions { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 1023px) {
+  .sticky-filters { left: 0; }
+  .sticky-filters-inner { padding: 8px 16px; }
+}
+@media (max-width: 600px) {
+  .sticky-filters-title { display: none; }
+  .sticky-filters-actions { width: 100%; }
+  .sticky-filters-actions > * { flex: 1 1 0; min-width: 0; width: auto !important; }
+}
+
 /* Outlined filter fields in page headers and toolbars */
 .filter-field .MuiOutlinedInput-root { border-radius: 10px; background: var(--surface); }
 .filter-field .MuiSelect-select { font-weight: 500; }

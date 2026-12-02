@@ -19,6 +19,7 @@ import { Plot } from '../components/Plot'
 import { zonesChart } from '@kinetic/shared/charts/training'
 import type { Chart } from '@kinetic/shared/charts/training'
 import { PageLoading } from '../components/PageLoading'
+import { StickyFilters } from '../components/StickyFilters'
 
 const FORM_CLASS: Record<FormBand, string> = {
   Fresh: 'text-positive',
@@ -142,21 +143,27 @@ export function TrainingPage() {
   const thresholds = thresholdText(overview.thresholds)
   const band = view.now ? formBand(view.now.tsb) : null
   const { split } = view
+  const rangeToggle = (
+    <Toggle<Range>
+      label="Range"
+      value={range}
+      onChange={setRange}
+      options={[
+        ['3m', '3 months'],
+        ['12m', '12 months'],
+        ['all', 'All'],
+      ]}
+    />
+  )
 
   return (
     <>
       <PageHeader icon="monitor_heart" kicker="Insights" title="Training" subtitle="Fitness, fatigue and form, and how you spread your effort.">
-        <Toggle<Range>
-          label="Range"
-          value={range}
-          onChange={setRange}
-          options={[
-            ['3m', '3 months'],
-            ['12m', '12 months'],
-            ['all', 'All'],
-          ]}
-        />
+        {rangeToggle}
       </PageHeader>
+      <StickyFilters icon="monitor_heart" title="Training">
+        {rangeToggle}
+      </StickyFilters>
 
       <AnalyseBanner pending={overview.pending} onDone={load} />
 
