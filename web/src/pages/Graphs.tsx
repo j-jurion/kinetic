@@ -16,6 +16,7 @@ import { SelectField, SportSelect, YearSelect } from '../components/fields'
 import { PageHeader } from '../components/PageHeader'
 import { Plot } from '../components/Plot'
 import { PageLoading } from '../components/PageLoading'
+import { StickyFilters } from '../components/StickyFilters'
 
 /** One chart from the shared Graphs page registry, in a card with its own controls. */
 function GraphCard({ graph, filters, data }: { graph: GraphDefinition; filters: GraphsFilters; data: GraphsData }) {
@@ -92,13 +93,22 @@ export function GraphsPage() {
   }
   const card = (graph: GraphDefinition): ReactNode => <GraphCard key={graph.id} graph={graph} filters={filters} data={data} />
 
+  const filterFields = (
+    <>
+      <SportSelect value={sport} onChange={setSport} />
+      <YearSelect value={year} onChange={setYear} />
+      <SelectField label="Metric" width={128} value={metric} options={METRIC_OPTIONS} onChange={(v) => setMetric(v as Metric)} />
+    </>
+  )
+
   return (
     <>
       <PageHeader icon="bar_chart" kicker="Insights" title="Graphs" subtitle="Volume, trends and progress over time.">
-        <SportSelect value={sport} onChange={setSport} />
-        <YearSelect value={year} onChange={setYear} />
-        <SelectField label="Metric" width={128} value={metric} options={METRIC_OPTIONS} onChange={(v) => setMetric(v as Metric)} />
+        {filterFields}
       </PageHeader>
+      <StickyFilters icon="bar_chart" title="Graphs">
+        {filterFields}
+      </StickyFilters>
 
       {!stats && <PageLoading />}
       {stats && (
