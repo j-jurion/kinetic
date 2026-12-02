@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { eventsPerYear, multisportEvents, paceValues, rideValues, swimValues, weeklyVolume } from '../src/sports'
 import { isRun } from '../src/training'
-import { sportsView } from '../src/sportsPage'
+import { isSportKey, sportSummary, sportTabs, sportsView, summaryStats } from '../src/sportsPage'
 import { at, trainingActivity as ta } from './factories'
 
 describe('weekly volume', () => {
@@ -110,5 +110,52 @@ describe('multisport events', () => {
     const view = sportsView(overview, '3m', at(2026, 5, 1))
     expect(view.events.map((e) => e.event.id)).toEqual([200])
     expect(view.hasEvents && view.hasRuns && view.hasRides && view.hasSwims).toBe(true)
+  })
+})
+
+describe('sport tabs', () => {
+  const thresholds = {
+    max_hr: null,
+    max_hr_source: null,
+    threshold_hr: null,
+    threshold_hr_source: null,
+    ftp_running: null,
+    ftp_cycling: null,
+    weight_kg: null,
+  }
+  const overview = (activities: ReturnType<typeof ta>[]) => ({ activities, thresholds, pending: 0, zones: [] })
+
+  it('shows only the sports with activities, or all four without any', () => {
+    const view = sportsView(overview([ta({ sport: 'running' }), ta({ sport: 'swimming' })]), 'all')
+    expect(sportTabs(view).map((t) => t.key)).toEqual(['running', 'swimming'])
+    expect(sportTabs(sportsView(overview([]), 'all')).map((t) => t.key)).toEqual(['multisport', 'running', 'cycling', 'swimming'])
+  })
+
+  it('sums the sessions in the range, multisport legs included', () => {
+    const tri = ta({ id: 500, sport: 'triathlon', date: '2026-04-01T09:00:00', duration_seconds: 7000, distance_meters: 51500 })
+    const view = sportsView(
+      overview([
+        ta({ sport: 'running', date: '2026-04-10T08:00:00', distance_meters: 10000, moving_seconds: 3000 }),
+        ta({ sport: 'trail_running', date: '2026-04-11T08:00:00', distance_meters: 15000, moving_seconds: 6000 }),
+        ta({ sport: 'running', date: '2025-01-01T08:00:00', distance_meters: 42195 }), // before the range
+        tri,
+        ta({ parent_id: 500, sport: 'running', date: '2026-04-01T10:00:00', distance_meters: 10000, moving_seconds: 2700 }),
+      ]),
+      '3m',
+      at(2026, 5, 1),
+    )
+    expect(sportSummary(view, 'running')).toEqual({ count: 3, distance: 35000, seconds: 11700 })
+    expect(sportSummary(view, 'multisport')).toEqual({ count: 1, distance: 51500, seconds: 7000 })
+    expect(summaryStats('running', sportSummary(view, 'running'))).toEqual([
+      ['Sessions', '3'],
+      ['Distance', '35 km'],
+      ['Moving time', '3h 15m'],
+    ])
+  })
+
+  it('recognises the sport keys used in the route', () => {
+    expect(isSportKey('cycling')).toBe(true)
+    expect(isSportKey('hiking')).toBe(false)
+    expect(isSportKey(undefined)).toBe(false)
   })
 })
