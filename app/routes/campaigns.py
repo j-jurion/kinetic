@@ -1,0 +1,402 @@
+"""Goals (a race in a target time, or a PR) and the campaigns that train towards them."""
+
+from datetime import date as Date
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+from sqlmodel import col, select
+
+from app.campaigns import (
+    campaign_activities,
+    excluded_ids,
+    goal_status,
+    link_race,
+    road_to_name,
+    same_sport,
+    sync_race_links,
+    unlink_race,
+)
+from app.database import engine, require_id
+from app.fit_parser import BEST_EFFORT_DISTANCES
+from app.models import (
+    Activity,
+    Campaign,
+    CampaignExclusion,
+    Goal,
+    GoalKind,
+    GoalLinkDismissal,
+    GoalPriority,
+    SportType,
+)
+from app.ownership import UserSession as Session
+from app.routes.common import activity_dump, dump, fetch_activity
+
+router = APIRouter()
+
+_SAME_DISTANCE = 0.5
+
+
+# ── Request bodies ────────────────────────────────────────────────────────────
+
+
+class GoalIn(BaseModel):
+    kind: GoalKind = GoalKind.race
+    name: str = Field(min_length=1, max_length=200)
+    sport: SportType = SportType.running
+    distance_meters: Optional[float] = Field(default=None, gt=0)
+    target_seconds: Optional[float] = Field(default=None, gt=0)
+    date: Optional[Date] = None
+    location: Optional[str] = Field(default=None, max_length=200)
+    priority: GoalPriority = GoalPriority.a
+    notes: Optional[str] = None
+    campaign_id: Optional[int] = None
+
+
+class GoalUpdate(BaseModel):
+    kind: Optional[GoalKind] = None
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    sport: Optional[SportType] = None
+    distance_meters: Optional[float] = Field(default=None, gt=0)
+    target_seconds: Optional[float] = Field(default=None, gt=0)
+    date: Optional[Date] = None
+    location: Optional[str] = Field(default=None, max_length=200)
+    priority: Optional[GoalPriority] = None
+    notes: Optional[str] = None
+    campaign_id: Optional[int] = None
+
+
+class GoalActivityIn(BaseModel):
+    activity_id: int
+
+
+class CampaignIn(BaseModel):
+    # Empty: "Road to" the campaign's main goal
+    name: Optional[str] = Field(default=None, max_length=200)
+    start_date: Date
+    end_date: Date
+    notes: Optional[str] = None
+    goal_ids: list[int] = []
+
+
+class CampaignUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    start_date: Optional[Date] = None
+    end_date: Optional[Date] = None
+    notes: Optional[str] = None
+    # When given, these are the campaign's goals (others are detached)
+    goal_ids: Optional[list[int]] = None
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+# Fields that decide which activity is a race goal's race
+_LINK_FIELDS = {"kind", "sport", "distance_meters", "date"}
+
+
+def _fetch_goal(session, goal_id: int) -> Goal:
+    goal = session.get(Goal, goal_id)
+    if not goal:
+        raise HTTPException(status_code=404, detail="Goal not found")
+    return goal
+
+
+def _fetch_campaign(session, campaign_id: int) -> Campaign:
+    campaign = session.get(Campaign, campaign_id)
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    return campaign
+
+
+def _validate_goal(session, goal: Goal) -> None:
+    if goal.kind == GoalKind.race and goal.date is None:
+        raise HTTPException(status_code=422, detail="A race goal needs a date")
+    if goal.kind == GoalKind.pr:
+        if goal.target_seconds is None:
+            raise HTTPException(status_code=422, detail="A PR goal needs a target time")
+        distances = {
+            d for sport, ds in BEST_EFFORT_DISTANCES.items()
+            if same_sport(goal.sport, sport) for d in ds
+        }
+        if goal.distance_meters is None or not any(
+            abs(goal.distance_meters - d) < _SAME_DISTANCE for d in distances
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="A PR goal needs one of the best-effort distances of its sport",
+            )
+    if goal.campaign_id is not None:
+        _fetch_campaign(session, goal.campaign_id)
+
+
+def _goal_dump(session, goal: Goal, campaigns: Optional[dict[int, Campaign]] = None) -> dict:
+    campaign = None
+    if goal.campaign_id is not None:
+        campaign = (campaigns or {}).get(goal.campaign_id) or session.get(
+            Campaign, goal.campaign_id
+        )
+    return {
+        **dump(goal),
+        **goal_status(session, goal),
+        "campaign_name": campaign.name if campaign else None,
+    }
+
+
+def _ordered_goals(goals) -> list[Goal]:
+    """Goals by date (undated ones last), then by priority."""
+    return sorted(goals, key=lambda g: (g.date is None, g.date or Date.max, g.priority.value))
+
+
+def _campaign_goals(session, campaign_id: int) -> list[Goal]:
+    goals = list(session.exec(select(Goal).where(Goal.campaign_id == campaign_id)).all())
+    sync_race_links(session, goals)
+    return _ordered_goals(goals)
+
+
+def _summary(activities: list[Activity]) -> dict:
+    return {
+        "activity_count": len(activities),
+        "distance_meters": sum(a.distance_meters or 0 for a in activities),
+        "duration_seconds": sum(a.duration_seconds or 0 for a in activities),
+        "elevation_gain_meters": sum(a.elevation_gain_meters or 0 for a in activities),
+    }
+
+
+def _campaign_dump(session, campaign: Campaign) -> dict:
+    goals = _campaign_goals(session, require_id(campaign.id))
+    campaigns = {require_id(campaign.id): campaign}
+    return {
+        **dump(campaign),
+        "goals": [_goal_dump(session, g, campaigns) for g in goals],
+        **_summary(campaign_activities(session, campaign)),
+    }
+
+
+def _set_campaign_goals(session, campaign: Campaign, goal_ids: list[int]) -> None:
+    wanted = set(goal_ids)
+    goals = {g.id: g for g in session.exec(select(Goal).where(col(Goal.id).in_(wanted))).all()}
+    if set(goals) != wanted:
+        raise HTTPException(status_code=400, detail="Unknown goal")
+    for goal in session.exec(select(Goal).where(Goal.campaign_id == campaign.id)).all():
+        if goal.id not in wanted:
+            goal.campaign_id = None
+            session.add(goal)
+    for goal in goals.values():
+        goal.campaign_id = campaign.id
+        session.add(goal)
+
+
+def _main_goal(goals: list[Goal]) -> Optional[Goal]:
+    return min(goals, key=lambda g: g.priority.value, default=None)
+
+
+def _validate_period(start: Date, end: Date) -> None:
+    if end < start:
+        raise HTTPException(status_code=422, detail="A campaign cannot end before it starts")
+
+
+# ── Goals ─────────────────────────────────────────────────────────────────────
+
+
+@router.get("/goals")
+def list_goals() -> list[dict]:
+    with Session(engine) as session:
+        goals = list(session.exec(select(Goal)).all())
+        sync_race_links(session, goals)
+        campaigns = {c.id: c for c in session.exec(select(Campaign)).all()}
+        return [_goal_dump(session, g, campaigns) for g in _ordered_goals(goals)]
+
+
+@router.post("/goals", status_code=201)
+def create_goal(data: GoalIn) -> dict:
+    with Session(engine) as session:
+        goal = Goal(**data.model_dump())
+        _validate_goal(session, goal)
+        session.add(goal)
+        session.commit()
+        session.refresh(goal)
+        sync_race_links(session, [goal])
+        return _goal_dump(session, goal)
+
+
+@router.get("/goals/{goal_id}")
+def get_goal(goal_id: int) -> dict:
+    with Session(engine) as session:
+        goal = _fetch_goal(session, goal_id)
+        sync_race_links(session, [goal])
+        return _goal_dump(session, goal)
+
+
+@router.patch("/goals/{goal_id}")
+def update_goal(goal_id: int, data: GoalUpdate) -> dict:
+    with Session(engine) as session:
+        goal = _fetch_goal(session, goal_id)
+        changes = data.model_dump(exclude_unset=True)
+        for key, value in changes.items():
+            setattr(goal, key, value)
+        _validate_goal(session, goal)
+        if _LINK_FIELDS & changes.keys():
+            # The race may be another activity now; links picked by hand are dropped too
+            unlink_race(session, goal, dismiss=False)
+            for row in session.exec(
+                select(GoalLinkDismissal).where(GoalLinkDismissal.goal_id == goal_id)
+            ).all():
+                session.delete(row)
+        session.add(goal)
+        session.commit()
+        session.refresh(goal)
+        sync_race_links(session, [goal])
+        return _goal_dump(session, goal)
+
+
+@router.delete("/goals/{goal_id}", status_code=204)
+def delete_goal(goal_id: int) -> None:
+    """Delete a goal. Its race stays marked as a race: it still was one."""
+    with Session(engine) as session:
+        goal = _fetch_goal(session, goal_id)
+        for row in session.exec(
+            select(GoalLinkDismissal).where(GoalLinkDismissal.goal_id == goal_id)
+        ).all():
+            session.delete(row)
+        session.flush()
+        session.delete(goal)
+        session.commit()
+
+
+@router.put("/goals/{goal_id}/activity")
+def set_goal_activity(goal_id: int, data: GoalActivityIn) -> dict:
+    """Link a race goal to the activity picked by hand as its race."""
+    with Session(engine) as session:
+        goal = _fetch_goal(session, goal_id)
+        if goal.kind != GoalKind.race:
+            raise HTTPException(status_code=422, detail="Only a race goal has a race")
+        activity = fetch_activity(session, data.activity_id)
+        if activity.parent_id is not None:
+            raise HTTPException(status_code=422, detail="Pick the whole event, not one leg")
+        if goal.activity_id != activity.id:
+            unlink_race(session, goal)
+            dismissal = session.get(GoalLinkDismissal, (goal_id, activity.id))
+            if dismissal is not None:
+                session.delete(dismissal)
+            link_race(session, goal, activity)
+            session.commit()
+            session.refresh(goal)
+        return _goal_dump(session, goal)
+
+
+@router.delete("/goals/{goal_id}/activity")
+def unset_goal_activity(goal_id: int) -> dict:
+    """Unlink a race goal's race; that activity is not linked to the goal again."""
+    with Session(engine) as session:
+        goal = _fetch_goal(session, goal_id)
+        unlink_race(session, goal)
+        session.commit()
+        session.refresh(goal)
+        return _goal_dump(session, goal)
+
+
+# ── Campaigns ─────────────────────────────────────────────────────────────────
+
+
+@router.get("/campaigns")
+def list_campaigns() -> list[dict]:
+    with Session(engine) as session:
+        campaigns = session.exec(select(Campaign).order_by(col(Campaign.start_date))).all()
+        return [_campaign_dump(session, c) for c in campaigns]
+
+
+@router.post("/campaigns", status_code=201)
+def create_campaign(data: CampaignIn) -> dict:
+    _validate_period(data.start_date, data.end_date)
+    with Session(engine) as session:
+        goals = list(session.exec(select(Goal).where(col(Goal.id).in_(data.goal_ids))).all())
+        if len(goals) != len(set(data.goal_ids)):
+            raise HTTPException(status_code=400, detail="Unknown goal")
+        name = (data.name or "").strip()
+        if not name:
+            main = _main_goal(goals)
+            if main is None:
+                raise HTTPException(status_code=422, detail="Name the campaign or give it a goal")
+            name = road_to_name(main)
+        campaign = Campaign(
+            name=name, start_date=data.start_date, end_date=data.end_date, notes=data.notes
+        )
+        session.add(campaign)
+        session.flush()
+        _set_campaign_goals(session, campaign, data.goal_ids)
+        session.commit()
+        session.refresh(campaign)
+        return _campaign_dump(session, campaign)
+
+
+@router.get("/campaigns/{campaign_id}")
+def get_campaign(campaign_id: int) -> dict:
+    """A campaign with its goals and every activity in its period, excluded ones marked."""
+    with Session(engine) as session:
+        campaign = _fetch_campaign(session, campaign_id)
+        excluded = excluded_ids(session, campaign_id)
+        activities = campaign_activities(session, campaign, include_excluded=True)
+        return {
+            **_campaign_dump(session, campaign),
+            "activities": [
+                {**activity_dump(a), "excluded": a.id in excluded} for a in activities
+            ],
+        }
+
+
+@router.patch("/campaigns/{campaign_id}")
+def update_campaign(campaign_id: int, data: CampaignUpdate) -> dict:
+    with Session(engine) as session:
+        campaign = _fetch_campaign(session, campaign_id)
+        for key, value in data.model_dump(exclude_unset=True, exclude={"goal_ids"}).items():
+            if value is None and key != "notes":
+                raise HTTPException(status_code=422, detail=f"{key} cannot be empty")
+            setattr(campaign, key, value)
+        _validate_period(campaign.start_date, campaign.end_date)
+        campaign.updated_at = datetime.now(timezone.utc)
+        session.add(campaign)
+        if data.goal_ids is not None:
+            _set_campaign_goals(session, campaign, data.goal_ids)
+        session.commit()
+        session.refresh(campaign)
+        return _campaign_dump(session, campaign)
+
+
+@router.delete("/campaigns/{campaign_id}", status_code=204)
+def delete_campaign(campaign_id: int) -> None:
+    """Delete a campaign; its goals stay, without a campaign."""
+    with Session(engine) as session:
+        campaign = _fetch_campaign(session, campaign_id)
+        for goal in session.exec(select(Goal).where(Goal.campaign_id == campaign_id)).all():
+            goal.campaign_id = None
+            session.add(goal)
+        for row in session.exec(
+            select(CampaignExclusion).where(CampaignExclusion.campaign_id == campaign_id)
+        ).all():
+            session.delete(row)
+        session.flush()
+        session.delete(campaign)
+        session.commit()
+
+
+@router.put("/campaigns/{campaign_id}/exclusions/{activity_id}", status_code=204)
+def exclude_activity(campaign_id: int, activity_id: int) -> None:
+    """Take an activity out of a campaign."""
+    with Session(engine) as session:
+        _fetch_campaign(session, campaign_id)
+        fetch_activity(session, activity_id)
+        if session.get(CampaignExclusion, (campaign_id, activity_id)) is None:
+            session.add(CampaignExclusion(campaign_id=campaign_id, activity_id=activity_id))
+            session.commit()
+
+
+@router.delete("/campaigns/{campaign_id}/exclusions/{activity_id}", status_code=204)
+def include_activity(campaign_id: int, activity_id: int) -> None:
+    """Put an excluded activity back in its campaign."""
+    with Session(engine) as session:
+        _fetch_campaign(session, campaign_id)
+        exclusion = session.get(CampaignExclusion, (campaign_id, activity_id))
+        if exclusion is not None:
+            session.delete(exclusion)
+            session.commit()

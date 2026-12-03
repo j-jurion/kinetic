@@ -12,8 +12,12 @@ from app.models import (
     ActivityFriend,
     ActivityMetrics,
     BestEffort,
+    Campaign,
+    CampaignExclusion,
     Friend,
     FriendRequest,
+    Goal,
+    GoalLinkDismissal,
     Lap,
     RaceResult,
     RaceResultSplit,
@@ -46,6 +50,12 @@ def scope_queries(execute_state):
     activity_ids = select(activity.c.id).where(activity.c.owner_id == owner_id)
     friend_ids = select(friend.c.id).where(friend.c.owner_id == owner_id)
     race_ids = select(race.c.id).where(race.c.activity_id.in_(activity_ids))
+    campaign_ids = select(SQLModel.metadata.tables["campaign"].c.id).where(
+        SQLModel.metadata.tables["campaign"].c.owner_id == owner_id
+    )
+    goal_ids = select(SQLModel.metadata.tables["goal"].c.id).where(
+        SQLModel.metadata.tables["goal"].c.owner_id == owner_id
+    )
     statement = execute_state.statement
     # The full GPS route and its map version are large; load them only when asked for with
     # .execution_options(activity_columns=(...)) or by reading the attribute in the session
@@ -79,6 +89,16 @@ def scope_queries(execute_state):
         with_loader_criteria(
             RaceResultSplit, col(RaceResultSplit.race_result_id).in_(race_ids), include_aliases=True
         ),
+        with_loader_criteria(Campaign, col(Campaign.owner_id) == owner_id, include_aliases=True),
+        with_loader_criteria(Goal, col(Goal.owner_id) == owner_id, include_aliases=True),
+        with_loader_criteria(
+            CampaignExclusion,
+            col(CampaignExclusion.campaign_id).in_(campaign_ids),
+            include_aliases=True,
+        ),
+        with_loader_criteria(
+            GoalLinkDismissal, col(GoalLinkDismissal.goal_id).in_(goal_ids), include_aliases=True
+        ),
         with_loader_criteria(
             ActivityFriend,
             col(ActivityFriend.activity_id).in_(activity_ids)
@@ -96,6 +116,8 @@ def validate_writes(session, _flush_context, _instances):
     friend = SQLModel.metadata.tables["friend"]
     race = SQLModel.metadata.tables["raceresult"]
     race_split = SQLModel.metadata.tables["raceresultsplit"]
+    campaign = SQLModel.metadata.tables["campaign"]
+    goal = SQLModel.metadata.tables["goal"]
 
     def require_owned(table, record_id):
         found = connection.execute(
@@ -123,8 +145,10 @@ def validate_writes(session, _flush_context, _instances):
             else inspect(item).attrs.user_id.history.has_changes()
         ):
             raise PermissionError("Friends are linked to accounts only through friend requests")
-        if isinstance(item, (Activity, Friend)):
-            table = activity if isinstance(item, Activity) else friend
+        if isinstance(item, (Activity, Friend, Campaign, Goal)):
+            table = {Activity: activity, Friend: friend, Campaign: campaign, Goal: goal}[
+                type(item)
+            ]
             if item in session.new:
                 if item.owner_id not in (None, owner_id):
                     raise PermissionError("Cannot create a record for another account")
@@ -135,6 +159,21 @@ def validate_writes(session, _flush_context, _instances):
                     raise PermissionError("Cannot change record ownership")
             if isinstance(item, Activity) and item.parent_id is not None:
                 require_owned(activity, item.parent_id)
+            if isinstance(item, Goal) and item not in session.deleted:
+                if item.campaign_id is not None:
+                    require_owned(campaign, item.campaign_id)
+                if item.activity_id is not None:
+                    require_owned(activity, item.activity_id)
+        elif isinstance(item, (CampaignExclusion, GoalLinkDismissal)):
+            # Both columns are the primary key, so an existing row cannot be changed
+            parent_table, parent_id = (
+                (campaign, item.campaign_id)
+                if isinstance(item, CampaignExclusion)
+                else (goal, item.goal_id)
+            )
+            require_owned(parent_table, parent_id)
+            if item in session.new:
+                require_owned(activity, item.activity_id)
         elif isinstance(item, (Lap, BestEffort, RaceResult, ActivityFriend, ActivityMetrics)):
             if item not in session.new:
                 state = inspect(item)
