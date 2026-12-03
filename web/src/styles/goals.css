@@ -100,3 +100,19 @@
   .timeline-bar, .timeline-marker { transition: none; }
   .timeline-bar:hover, .timeline-marker:hover { transform: none; }
 }
+
+/* ── Hooks into other pages ────────────────────────────────────────────── */
+.plan-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.plan-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; border-radius: 999px;
+  font-size: .72rem; font-weight: 600; line-height: 1.5; text-decoration: none; white-space: nowrap;
+}
+.plan-chip:hover { text-decoration: underline; }
+.plan-chip--campaign { color: #6d28d9; background: rgba(139, 92, 246, .13); }
+.body--dark .plan-chip--campaign { color: #c4b5fd; }
+.plan-chip--excluded { opacity: .6; }
+.race-goal { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.race-goal-margin--ahead { color: var(--positive); }
+.race-goal-margin--behind { color: var(--negative); }
+.next-goal { gap: 12px; }
+.next-goal-countdown { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }

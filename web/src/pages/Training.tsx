@@ -8,7 +8,8 @@ import { TRAINING_CAPTIONS, signed, thresholdText, trainingView } from '@kinetic
 import { analyseSummary } from '@kinetic/shared/analyse'
 import type { AnalyseFailure } from '@kinetic/shared/analyse'
 import type { AnalyseProgress, ZoneMode } from '@kinetic/shared/trainingPage'
-import type { TrainingOverview } from '@kinetic/shared/types'
+import type { Campaign, Goal, TrainingOverview } from '@kinetic/shared/types'
+import { withCampaignBands } from '@kinetic/shared/charts/campaigns'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { ChartCard, Toggle } from '../components/ChartCard'
 import { Stat } from '../components/fields'
@@ -134,7 +135,23 @@ export function TrainingPage() {
   const load = useCallback(() => latest(api.get<TrainingOverview>('/training'), setOverview), [latest])
   useEffect(load, [load])
 
-  const view = useMemo(() => (overview ? trainingView(overview, range) : null), [overview, range])
+  // Campaigns are drawn behind the charts; without them (or on a server without goals) the charts stay as they are
+  const [plan, setPlan] = useState<{ goals: Goal[]; campaigns: Campaign[] }>({ goals: [], campaigns: [] })
+  useEffect(() => {
+    Promise.all([api.get<Goal[]>('/goals'), api.get<Campaign[]>('/campaigns')])
+      .then(([goals, campaigns]) => setPlan({ goals, campaigns }))
+      .catch(() => undefined)
+  }, [])
+
+  const view = useMemo(() => {
+    if (!overview) return null
+    const base = trainingView(overview, range)
+    return {
+      ...base,
+      fitness: withCampaignBands(base.fitness, plan.campaigns, plan.goals),
+      weeklyLoad: withCampaignBands(base.weeklyLoad, plan.campaigns, plan.goals, { labels: false }),
+    }
+  }, [overview, range, plan])
 
   // Charts behind a toggle are rebuilt on their own, without redoing the whole page
   const zones = useMemo(() => view && zonesChart(view.zoneWeeks, zoneMode), [view, zoneMode])
@@ -174,6 +191,7 @@ export function TrainingPage() {
           <>
             {TRAINING_CAPTIONS.fitness}
             {thresholds && ` ${thresholds}`}
+            {plan.campaigns.length > 0 && ' Shaded periods are your campaigns; dotted lines are race goals.'}
           </>
         }
       >
