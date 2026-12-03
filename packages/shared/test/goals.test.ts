@@ -10,6 +10,7 @@ import {
   goalForm,
   goalPayload,
   goalSummary,
+  goalsLoadError,
   mainGoal,
   paceFromTime,
   roadToName,
@@ -96,6 +97,14 @@ describe('goal labels', () => {
     expect(signedDuration(-200)).toBe('−3:20')
     expect(signedDuration(151)).toBe('+2:31')
     expect(signedDuration(0)).toBe('±0:00')
+  })
+})
+
+describe('load errors', () => {
+  it('explains a server without goals', () => {
+    expect(goalsLoadError({ status: 404, message: 'Not Found' })).toMatch(/older version/)
+    expect(goalsLoadError({ status: 500, message: 'Request failed (500)' })).toBe('Goals could not be loaded: Request failed (500).')
+    expect(goalsLoadError(new TypeError('Failed to fetch'))).toBe('Goals could not be loaded: Failed to fetch.')
   })
 })
 

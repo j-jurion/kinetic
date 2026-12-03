@@ -54,6 +54,17 @@ export const RACE_PRESETS: Record<string, [string, number][]> = {
   ],
 }
 
+/**
+ * Why goals could not be loaded, for the page to say. A 404 on the list means the server
+ * predates goals: a web preview talks to the production API, which may not have them yet.
+ */
+export function goalsLoadError(error: { status?: number; message?: string }): string {
+  if (error.status === 404) {
+    return 'The server does not know about goals yet: it runs an older version than this page. Goals work once the server is updated.'
+  }
+  return `Goals could not be loaded${error.message ? `: ${error.message}` : ''}.`
+}
+
 /** "Road to Rotterdam Marathon": the default name of a campaign towards a goal. */
 export const roadToName = (goal: Pick<Goal, 'name'>) => `Road to ${goal.name}`
 
