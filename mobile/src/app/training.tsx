@@ -9,7 +9,8 @@ import { TRAINING_CAPTIONS, intensityCaption, signed, thresholdText, trainingVie
 import { analyseSummary } from '@kinetic/shared/analyse'
 import type { AnalyseFailure } from '@kinetic/shared/analyse'
 import type { AnalyseProgress, ZoneMode } from '@kinetic/shared/trainingPage'
-import type { TrainingOverview } from '@kinetic/shared/types'
+import type { Campaign, Goal, TrainingOverview } from '@kinetic/shared/types'
+import { withCampaignBands } from '@kinetic/shared/charts/campaigns'
 import { Icon } from '../components/Icon'
 import { useNotify } from '../components/Notify'
 import { ChartCard } from '../components/ChartCard'
@@ -83,7 +84,19 @@ export default function TrainingScreen() {
   const [zoneMode, setZoneMode] = useState<ZoneMode>('hours')
   const { data: overview, reload } = useApi<TrainingOverview>('/training')
 
-  const view = useMemo(() => (overview ? trainingView(overview, range) : null), [overview, range])
+  // Campaigns are drawn behind the charts; without them (or on a server without goals) the charts stay as they are
+  const { data: goals } = useApi<Goal[]>('/goals')
+  const { data: campaigns } = useApi<Campaign[]>('/campaigns')
+  const view = useMemo(() => {
+    if (!overview) return null
+    const base = trainingView(overview, range)
+    if (!campaigns?.length) return base
+    return {
+      ...base,
+      fitness: withCampaignBands(base.fitness, campaigns, goals ?? []),
+      weeklyLoad: withCampaignBands(base.weeklyLoad, campaigns, goals ?? [], { labels: false }),
+    }
+  }, [overview, range, campaigns, goals])
   const zones = useMemo(() => view && zonesChart(view.zoneWeeks, zoneMode), [view, zoneMode])
 
   if (!overview || !view) return <Loading />
@@ -107,7 +120,7 @@ export default function TrainingScreen() {
       <AnalyseBanner pending={overview.pending} onDone={reload} />
 
       <SectionHeading icon="trending_up" title="Fitness & form" />
-      <ChartCard chart={view.fitness} height={380} caption={`${TRAINING_CAPTIONS.fitness}${thresholds ? ` ${thresholds}` : ''}`}>
+      <ChartCard chart={view.fitness} height={380} caption={`${TRAINING_CAPTIONS.fitness}${thresholds ? ` ${thresholds}` : ''}${campaigns?.length ? ' Shaded periods are your campaigns; dotted lines are race goals.' : ''}`}>
         {view.now && band && (
           <StatGrid>
             <Stat label="Fitness" value={Math.round(view.now.ctl)} color="#f97316" />
