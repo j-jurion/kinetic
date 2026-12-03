@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Checkbox, Chip, Dialog, DialogContent, FormControlLabel, InputAdornment, MenuItem, TextField } from '@mui/material'
 import { api } from '../lib/api'
+import { DateField } from './DateField'
 import { SPORTS, distanceLabel, sportLabel } from '@kinetic/shared/format'
 import {
   GOAL_KIND_LABELS,
@@ -190,10 +191,10 @@ export function GoalDialog({ open, goal, campaigns, campaignId = null, onClose, 
           </div>
         </div>
         <div className="row no-wrap w-full gap-3">
-          <TextField
-            label={isPr ? 'Deadline (dd-mm-yyyy, optional)' : 'Race date (dd-mm-yyyy)'}
+          <DateField
+            label={isPr ? 'Deadline (optional)' : 'Race date'}
             value={form.date}
-            onChange={(e) => set('date', e.target.value)}
+            onChange={(v) => set('date', v)}
             className="flex-1"
           />
           <TextField
@@ -343,8 +344,8 @@ export function CampaignDialog({ open, campaign, goals, goal = null, onClose, on
           slotProps={{ inputLabel: { shrink: true } }}
         />
         <div className="row no-wrap w-full gap-3">
-          <TextField label="First day (dd-mm-yyyy)" value={form.start} onChange={(e) => setDate('start')(e.target.value)} className="flex-1" />
-          <TextField label="Last day (dd-mm-yyyy)" value={form.end} onChange={(e) => setDate('end')(e.target.value)} className="flex-1" />
+          <DateField label="First day" value={form.start} onChange={setDate('start')} className="flex-1" />
+          <DateField label="Last day" value={form.end} onChange={setDate('end')} className="flex-1" />
         </div>
         <TextField label="Notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} multiline minRows={2} className="w-full" />
         <div className="row justify-end gap-2 w-full">
