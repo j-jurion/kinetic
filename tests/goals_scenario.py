@@ -1,0 +1,253 @@
+"""Goals and campaigns through the API, run in an isolated process and database (see
+test_account_integration.py)."""
+
+from datetime import date, datetime, timedelta, timezone
+
+from fastapi.testclient import TestClient
+from sqlmodel import Session, select
+
+from app.auth import User, password_hash
+from app.database import engine
+from app.main import fastapi_app
+from app.models import Activity, ActivityKind, BestEffort, Goal, SportType
+
+origin = {"Origin": "http://localhost:5173"}
+MARATHON = 42195
+
+with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
+    with Session(engine) as session:
+        users = {}
+        for name in ("alice", "bob"):
+            user = User(username=name, hashed_password=password_hash.hash("correct-horse-battery"))
+            session.add(user)
+            session.commit()
+            users[name] = user.id
+
+    def add(
+        name,
+        when,
+        distance=10000,
+        seconds=3000,
+        kind=ActivityKind.training,
+        sport=SportType.running,
+        owner="alice",
+        parent_id=None,
+    ):
+        with Session(engine) as session:
+            activity = Activity(
+                owner_id=users[owner],
+                name=name,
+                sport=sport,
+                kind=kind,
+                parent_id=parent_id,
+                date=when,
+                distance_meters=distance,
+                duration_seconds=seconds,
+            )
+            session.add(activity)
+            session.commit()
+            return activity.id
+
+    def login(name):
+        client.cookies.clear()
+        response = client.post(
+            "/api/auth/login",
+            headers=origin,
+            json={"username": name, "password": "correct-horse-battery"},
+        )
+        assert response.status_code == 204, response.text
+
+    def post(url, body, status=201):
+        response = client.post(url, json=body, headers=origin)
+        assert response.status_code == status, (url, response.status_code, response.text)
+        return response.json()
+
+    def patch(url, body, status=200):
+        response = client.patch(url, json=body, headers=origin)
+        assert response.status_code == status, (url, response.status_code, response.text)
+        return response.json()
+
+    def put(url, body=None, status=200):
+        response = client.put(url, json=body, headers=origin)
+        assert response.status_code == status, (url, response.status_code, response.text)
+        return response.json() if response.content else None
+
+    def delete(url, status=204):
+        response = client.delete(url, headers=origin)
+        assert response.status_code == status, (url, response.status_code, response.text)
+        return response.json() if response.content else None
+
+    def kind_of(activity_id):
+        with Session(engine) as session:
+            return session.get(Activity, activity_id).kind
+
+    login("alice")
+
+    # ── A race goal links to the race on its day ─────────────────────────────
+    # Too short, another sport, and a run the day before do not count
+    add("Shakeout", datetime(2026, 4, 11, 8), distance=5000)
+    add("Bike", datetime(2026, 4, 12, 15), distance=42000, sport=SportType.cycling)
+    add("Half", datetime(2026, 4, 12, 16), distance=21100)
+    race = add("Rotterdam", datetime(2026, 4, 12, 8), distance=42420, seconds=3 * 3600 + 20 * 60)
+
+    goal = post(
+        "/api/goals",
+        {
+            "name": "Rotterdam Marathon",
+            "sport": "running",
+            "distance_meters": MARATHON,
+            "target_seconds": 3 * 3600 + 15 * 60,
+            "date": "2026-04-12",
+        },
+    )
+    assert goal["activity_id"] == race and goal["marked_race"], goal
+    assert kind_of(race) == ActivityKind.race
+    # 3:20 is over 3:15
+    assert goal["status"] == "missed" and goal["result_seconds"] == 12000, goal
+    # ... but the official time counts once entered
+    put(f"/api/activities/{race}/race-result", {"official_time_seconds": 11650, "splits": []})
+    goal = client.get(f"/api/goals/{goal['id']}").json()
+    assert goal["status"] == "achieved" and goal["result_seconds"] == 11650, goal
+
+    # Unlinking undoes the race mark, and the activity is not linked again
+    goal = delete(f"/api/goals/{goal['id']}/activity", status=200)
+    assert goal["activity_id"] is None and goal["status"] == "awaiting", goal
+    assert kind_of(race) == ActivityKind.training
+    assert client.get(f"/api/goals/{goal['id']}").json()["activity_id"] is None
+
+    # Picking it by hand links it again
+    goal = put(f"/api/goals/{goal['id']}/activity", {"activity_id": race})
+    assert goal["activity_id"] == race and kind_of(race) == ActivityKind.race
+
+    # Changing the date drops the link; the race is found again when it fits
+    goal = patch(f"/api/goals/{goal['id']}", {"date": "2026-04-19"})
+    assert goal["activity_id"] is None and kind_of(race) == ActivityKind.training
+    goal = patch(f"/api/goals/{goal['id']}", {"date": "2026-04-12"})
+    assert goal["activity_id"] == race
+
+    # A race imported after the goal is linked when the goal is next read
+    future = (date.today() + timedelta(days=60)).isoformat()
+    later = post(
+        "/api/goals",
+        {"name": "Berlin", "distance_meters": MARATHON, "date": "2026-09-27", "priority": "B"},
+    )
+    assert later["activity_id"] is None and later["status"] == "awaiting"
+    berlin = add("Berlin", datetime(2026, 9, 27, 7), distance=42195, kind=ActivityKind.race)
+    berlin_goal = client.get(f"/api/goals/{later['id']}").json()
+    assert berlin_goal["activity_id"] == berlin and not berlin_goal["marked_race"]
+    assert berlin_goal["status"] == "done"  # no target time
+    upcoming = post("/api/goals", {"name": "Valencia", "distance_meters": MARATHON, "date": future})
+    assert upcoming["status"] == "upcoming"
+
+    # Deleting the race clears the link
+    delete(f"/api/activities/{berlin}")
+    assert client.get(f"/api/goals/{later['id']}").json()["activity_id"] is None
+
+    # Validation
+    post("/api/goals", {"name": "No date", "kind": "race"}, status=422)
+    post("/api/goals", {"name": "Odd PR", "kind": "pr", "distance_meters": 7000,
+                        "target_seconds": 1800}, status=422)
+    post("/api/goals", {"name": "No target", "kind": "pr", "distance_meters": 5000}, status=422)
+
+    # ── PR goals ──────────────────────────────────────────────────────────────
+    # Dates are stored as naive UTC; a minute ago is after the goals below were set
+    just_now = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=1)
+    five_k = add("Parkrun", just_now, distance=5000, seconds=1210)
+    with Session(engine) as session:
+        session.add(BestEffort(activity_id=five_k, sport=SportType.running,
+                               distance_meters=5000, duration_seconds=1205,
+                               date=just_now, year=just_now.year))
+        session.commit()
+    sub20 = post("/api/goals", {"name": "Sub-20 5K", "kind": "pr", "distance_meters": 5000,
+                                "target_seconds": 1200})
+    assert sub20["status"] == "upcoming" and sub20["result_seconds"] == 1205, sub20
+    sub21 = post("/api/goals", {"name": "Sub-21 5K", "kind": "pr", "distance_meters": 5000,
+                                "target_seconds": 1260})
+    assert sub21["status"] == "achieved" and sub21["result_activity_id"] == five_k, sub21
+    # A deadline that has passed without the PR is missed
+    missed = post("/api/goals", {"name": "Sub-19", "kind": "pr", "distance_meters": 5000,
+                                 "target_seconds": 1140, "date": "2020-01-01"})
+    assert missed["status"] == "missed", missed
+
+    # ── Campaigns ─────────────────────────────────────────────────────────────
+    goal_id = goal["id"]
+    # Without a name, it is the road to its main goal
+    post("/api/campaigns", {"start_date": "2026-01-05", "end_date": "2026-04-12"}, status=422)
+    post("/api/campaigns", {"start_date": "2026-04-12", "end_date": "2026-01-05",
+                            "goal_ids": [goal_id]}, status=422)
+    campaign = post(
+        "/api/campaigns",
+        {"start_date": "2026-01-05", "end_date": "2026-04-12", "goal_ids": [goal_id]},
+    )
+    assert campaign["name"] == "Road to Rotterdam Marathon", campaign
+    assert [g["id"] for g in campaign["goals"]] == [goal_id]
+    assert campaign["goals"][0]["campaign_name"] == "Road to Rotterdam Marathon"
+
+    before = add("Before", datetime(2026, 1, 4, 23))
+    first = add("First day", datetime(2026, 1, 5, 6))
+    after = add("After", datetime(2026, 4, 13, 0, 30))
+    tri = add("Triathlon", datetime(2026, 3, 1, 9), distance=51500, sport=SportType.triathlon)
+    add("Swim leg", datetime(2026, 3, 1, 9), distance=1500, sport=SportType.swimming,
+        parent_id=tri)
+    add("Bob's run", datetime(2026, 2, 1, 9), owner="bob")
+
+    detail = client.get(f"/api/campaigns/{campaign['id']}").json()
+    names = [a["name"] for a in detail["activities"]]
+    # The race day counts in full; legs count through their event; Bob's runs are not here
+    assert names == ["First day", "Triathlon", "Shakeout", "Rotterdam", "Bike", "Half"], names
+    assert detail["activity_count"] == 6
+
+    # Excluding an activity keeps it listed, marked, but out of the totals
+    put(f"/api/campaigns/{campaign['id']}/exclusions/{tri}", status=204)
+    put(f"/api/campaigns/{campaign['id']}/exclusions/{tri}", status=204)  # twice is fine
+    detail = client.get(f"/api/campaigns/{campaign['id']}").json()
+    assert [a["name"] for a in detail["activities"] if a["excluded"]] == ["Triathlon"]
+    assert detail["activity_count"] == 5
+    delete(f"/api/campaigns/{campaign['id']}/exclusions/{tri}")
+    assert client.get(f"/api/campaigns/{campaign['id']}").json()["activity_count"] == 6
+
+    # Moving the dates moves the activities with them
+    patch(f"/api/campaigns/{campaign['id']}", {"start_date": "2026-01-04"})
+    names = [a["name"] for a in client.get(f"/api/campaigns/{campaign['id']}").json()["activities"]]
+    assert names[0] == "Before", names
+    patch(f"/api/campaigns/{campaign['id']}", {"end_date": "2026-01-01"}, status=422)
+    patch(f"/api/campaigns/{campaign['id']}", {"name": None}, status=422)
+
+    # A PR goal in a campaign counts efforts in the campaign's period
+    pr = post("/api/goals", {"name": "Spring 5K", "kind": "pr", "distance_meters": 5000,
+                             "target_seconds": 1260, "campaign_id": campaign["id"]})
+    assert pr["result_seconds"] is None and pr["status"] == "missed", pr
+
+    # Goals of the campaign are set as a whole; the list is ordered by date
+    patch(f"/api/campaigns/{campaign['id']}", {"goal_ids": [goal_id, later["id"]]})
+    listed = client.get("/api/campaigns").json()
+    assert [g["name"] for g in listed[0]["goals"]] == ["Rotterdam Marathon", "Berlin"]
+    with Session(engine) as session:
+        assert session.get(Goal, pr["id"]).campaign_id is None
+
+    # ── Other accounts ────────────────────────────────────────────────────────
+    login("bob")
+    assert client.get("/api/goals").json() == []
+    assert client.get("/api/campaigns").json() == []
+    assert client.get(f"/api/campaigns/{campaign['id']}").status_code == 404
+    assert client.get(f"/api/goals/{goal_id}").status_code == 404
+    assert client.patch(f"/api/goals/{goal_id}", json={"name": "Mine"},
+                        headers=origin).status_code == 404
+    post("/api/goals", {"name": "Sneaky", "date": "2026-04-12",
+                        "campaign_id": campaign["id"]}, status=404)
+    bobs = post("/api/goals", {"name": "Bob's race", "date": "2026-04-12"})
+    put(f"/api/goals/{bobs['id']}/activity", {"activity_id": race}, status=404)
+    post("/api/campaigns", {"start_date": "2026-01-01", "end_date": "2026-02-01",
+                            "goal_ids": [goal_id]}, status=400)
+    login("alice")
+
+    # ── Deleting ──────────────────────────────────────────────────────────────
+    # A deleted campaign leaves its goals; a deleted goal leaves its race marked
+    delete(f"/api/campaigns/{campaign['id']}")
+    assert client.get(f"/api/goals/{goal_id}").json()["campaign_id"] is None
+    delete(f"/api/goals/{goal_id}")
+    assert kind_of(race) == ActivityKind.race
+    with Session(engine) as session:
+        assert session.exec(select(Goal).where(Goal.id == goal_id)).first() is None
+
+print("ok")
