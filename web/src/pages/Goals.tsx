@@ -11,6 +11,9 @@ import { EmptyCard, LoadFailed } from '../components/fields'
 import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
 import { CampaignTimeline } from '../components/goals/CampaignTimeline'
 import { GoalCard, GoalIcon } from '../components/goals/GoalCard'
+import { PaceBandDialog } from '../components/goals/CampaignExtras'
+import { downloadGoalsCalendar, useGoalFriends } from '../lib/goalTools'
+import { goalsCalendar } from '@kinetic/shared/campaignTools'
 import { Icon } from '../components/icons'
 import { useNotify } from '../components/Notify'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
@@ -62,6 +65,8 @@ export function GoalsPage() {
   const [editingGoal, setEditingGoal] = useState<Goal | null | undefined>(undefined)
   const [campaignFor, setCampaignFor] = useState<Goal | null | undefined>(undefined)
   const [deleting, setDeleting] = useState<Goal | null>(null)
+  const [paceBand, setPaceBand] = useState<Goal | null>(null)
+  const friends = useGoalFriends()
   const latest = useLatestRequest()
 
   const load = useCallback(() => {
@@ -106,6 +111,8 @@ export function GoalsPage() {
       onEdit={() => setEditingGoal(g)}
       onDelete={() => setDeleting(g)}
       onStartCampaign={() => setCampaignFor(g)}
+      onPaceBand={() => setPaceBand(g)}
+      friends={friends.get(g.id)}
     />
   )
 
@@ -117,6 +124,16 @@ export function GoalsPage() {
         title="Goals"
         subtitle="The races and records you are training for, and the campaigns that get you there."
       >
+        {goals.some((g) => g.date) && (
+          <Button
+            color="inherit"
+            startIcon={<Icon name="event" size={18} />}
+            onClick={() => downloadGoalsCalendar(goalsCalendar(goals))}
+            title="Download your race days and deadlines as a calendar file"
+          >
+            Add to calendar
+          </Button>
+        )}
         <Button variant="outlined" startIcon={<Icon name="route" size={18} />} onClick={() => setCampaignFor(null)}>
           New campaign
         </Button>
@@ -210,6 +227,7 @@ export function GoalsPage() {
           load()
         }}
       />
+      <PaceBandDialog goal={paceBand} onClose={() => setPaceBand(null)} />
       <ConfirmDialog
         title={deleting ? `Delete '${deleting.name}'?` : null}
         text="Its race stays marked as a race, and its campaign stays."

@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { nextGoals } from '@kinetic/shared/goals'
+import { canPredict, effortSport, predictToday, predictionSummary } from '@kinetic/shared/campaignTools'
 import { NAV_ITEMS, NAV_SECTIONS } from '@kinetic/shared/navigation'
-import type { Campaign, Goal } from '@kinetic/shared/types'
+import type { BestEffortRow, Campaign, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { NavList } from '../../components/NavList'
 import { NextGoalCard } from '../../components/goals/PlanHooks'
 import { PageHeader, Screen, SectionHeading } from '../../components/ui'
@@ -17,9 +18,18 @@ export default function InsightsScreen() {
   const goals = useApi<Goal[]>('/goals')
   const campaigns = useApi<Campaign[]>('/campaigns')
   const next = useMemo(() => (goals.data ? nextGoals(goals.data) : null), [goals.data])
+  const main = next?.main ?? null
+  const efforts = useApi<BestEffortRow[]>(main && canPredict(main) ? `/best-efforts?sport=${encodeURIComponent(effortSport(main.sport))}` : null)
+  const training = useApi<TrainingOverview>(main && canPredict(main) ? '/training' : null)
+  const predicted = useMemo(
+    () => (main && efforts.data && training.data ? predictToday(main, efforts.data, new Date(), training.data.activities) : null),
+    [main, efforts.data, training.data],
+  )
   const reload = () => {
     goals.reload()
     campaigns.reload()
+    efforts.reload()
+    training.reload()
   }
   return (
     <Screen onRefresh={reload}>
@@ -27,7 +37,12 @@ export default function InsightsScreen() {
       {next?.main && campaigns.data && (
         <>
           <SectionHeading icon="sports_score" title="Next goal" />
-          <NextGoalCard goal={next.main} sooner={next.sooner} campaigns={campaigns.data} />
+          <NextGoalCard
+            goal={next.main}
+            sooner={next.sooner}
+            campaigns={campaigns.data}
+            prediction={predicted ? predictionSummary(next.main, predicted) : null}
+          />
         </>
       )}
       <NavList items={plan} />

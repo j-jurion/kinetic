@@ -14,6 +14,7 @@ import { activityForm, activityPayload } from '@kinetic/shared/forms'
 import type { ActivityForm } from '@kinetic/shared/forms'
 import type { Activity, Friend } from '@kinetic/shared/types'
 import { FriendPicker } from './FriendPicker'
+import { DateField } from './DateField'
 import { Icon } from './icons'
 import { useNotify } from './Notify'
 import { useBackgroundJobs } from '../lib/backgroundJobs'
@@ -86,7 +87,7 @@ export function ActivityEditDialog({ open, activity, onClose, onSaved }: EditPro
       <DialogContent className="column gap-4" sx={{ p: 2, width: 'min(600px, calc(100vw - 32px))', minWidth: { sm: 480 } }}>
         <div className="text-h6 q-mb-md">{isEdit ? 'Edit Activity' : 'Add Activity Manually'}</div>
         <TextField label="Name" value={form.name ?? ''} onChange={set('name')} className="w-full" />
-        <TextField label="Date & Time (dd-mm-yyyy HH:MM)" value={form.date ?? ''} onChange={set('date')} className="w-full" />
+        <DateField label="Date & time" withTime value={form.date ?? ''} onChange={(v) => setForm((f) => ({ ...f, date: v }))} className="w-full" />
         <div className="row no-wrap w-full gap-3">
           <TextField select label="Sport" value={form.sport ?? 'running'} onChange={set('sport')} className="flex-1">
             {SPORTS.map((s) => (

@@ -162,6 +162,11 @@ export function nextGoals(goals: Goal[], today = new Date()): { main: Goal | nul
   return { main, sooner }
 }
 
+/** "Anna", "Anna and Bob", "Anna, Bob and Chris". */
+export function namesText(names: string[]): string {
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? '')
+}
+
 /** "Week 9 of 16": where an activity falls in a campaign. */
 export const campaignWeekText = (c: { week: number; weeks: number }) => `Week ${c.week} of ${c.weeks}`
 

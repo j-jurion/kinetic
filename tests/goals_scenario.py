@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 from app.auth import User, password_hash
 from app.database import engine
 from app.main import fastapi_app
-from app.models import Activity, ActivityKind, BestEffort, Goal, SportType
+from app.models import Activity, ActivityKind, BestEffort, Friend, Goal, SportType
 
 origin = {"Origin": "http://localhost:5173"}
 MARATHON = 42195
@@ -266,6 +266,27 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     post("/api/campaigns", {"start_date": "2026-01-01", "end_date": "2026-02-01",
                             "goal_ids": [goal_id]}, status=400)
     login("alice")
+
+    # ── Friends with the same race ────────────────────────────────────────────
+    # Bob's race is on the same day; only a mutual friendship shows it
+    assert client.get("/api/goals/friends").json() == []
+    with Session(engine) as session:
+        session.add(Friend(owner_id=users["alice"], name="Bobby", user_id=users["bob"]))
+        session.add(Friend(owner_id=users["alice"], name="Not linked"))
+        session.commit()
+    assert client.get("/api/goals/friends").json() == []
+    with Session(engine) as session:
+        session.add(Friend(owner_id=users["bob"], name="Alice", user_id=users["alice"]))
+        session.commit()
+    shared = client.get("/api/goals/friends").json()
+    assert [(s["goal_id"], [f["name"] for f in s["friends"]]) for s in shared] == [
+        (goal_id, ["Bobby"])
+    ], shared
+    # Another distance on that day is another race
+    login("bob")
+    patch(f"/api/goals/{bobs['id']}", {"distance_meters": 10000})
+    login("alice")
+    assert client.get("/api/goals/friends").json() == []
 
     # ── Deleting ──────────────────────────────────────────────────────────────
     # A deleted campaign leaves its goals; a deleted goal leaves its race marked

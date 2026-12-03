@@ -11,6 +11,7 @@ import { formBand } from '@kinetic/shared/training'
 import type { FormBand } from '@kinetic/shared/training'
 import { TRAINING_CAPTIONS, signed, trainingView } from '@kinetic/shared/trainingPage'
 import { nextGoals } from '@kinetic/shared/goals'
+import { predictToday, predictionSummary } from '@kinetic/shared/campaignTools'
 import type { ActivityRow, BestEffortRow, Campaign, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { useBackgroundJobs } from '../lib/backgroundJobs'
@@ -183,6 +184,11 @@ export function DashboardPage() {
   const records = useMemo(() => (efforts ? latestRecords(efforts) : null), [efforts])
   const band = view?.now ? formBand(view.now.tsb) : null
   const next = useMemo(() => (plan ? nextGoals(plan.goals) : null), [plan])
+  // Waits for the training too, so the weekly distance is in it from the start
+  const predicted = useMemo(
+    () => (next?.main && efforts && training ? predictToday(next.main, efforts, new Date(), training.activities) : null),
+    [next, efforts, training],
+  )
 
   const today = new Date()
   const dateText = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -211,7 +217,12 @@ export function DashboardPage() {
           <SectionHeading icon="sports_score" more={['Goals', '/goals']}>
             Next goal
           </SectionHeading>
-          <NextGoalCard goal={next.main} sooner={next.sooner} campaigns={plan.campaigns} />
+          <NextGoalCard
+            goal={next.main}
+            sooner={next.sooner}
+            campaigns={plan.campaigns}
+            prediction={predicted ? predictionSummary(next.main, predicted) : null}
+          />
         </>
       )}
 
