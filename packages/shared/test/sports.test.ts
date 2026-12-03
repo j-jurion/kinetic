@@ -3,6 +3,9 @@ import {
   availableSports,
   eventsPerYear,
   isSportKey,
+  legDisciplines,
+  legHeartRates,
+  legPerformance,
   multisportEvents,
   paceValues,
   rideValues,
@@ -94,6 +97,32 @@ describe('multisport events', () => {
     const [event] = multisportEvents([short, ta({ parent_id: 300, duration_seconds: 600 })])
     expect(event.transitionSeconds).toBe(0)
     expect(event.totalSeconds).toBe(600)
+  })
+
+  it('gives swim and run leg paces and bike leg speeds', () => {
+    const legs = [
+      ta({ parent_id: 500, sport: 'swimming', date: '2026-06-01T09:00:00', avg_speed_ms: 1 }),
+      ta({ parent_id: 500, sport: 'cycling', date: '2026-06-01T09:30:00', avg_speed_ms: 10 }),
+      ta({ parent_id: 500, sport: 'running', date: '2026-06-01T11:00:00', avg_speed_ms: 4 }),
+    ]
+    const events = multisportEvents([ta({ id: 500, sport: 'triathlon', date: '2026-06-01T09:00:00' }), ...legs])
+    expect(legPerformance(events, 'Swim').map((p) => p.value)).toEqual([100])
+    expect(legPerformance(events, 'Bike')[0].value).toBeCloseTo(36)
+    expect(legPerformance(events, 'Run').map((p) => p.value)).toEqual([250])
+    expect(legDisciplines(events)).toEqual(['Swim', 'Bike', 'Run'])
+  })
+
+  it('weights the heart rate of repeated legs by their time and skips events without it', () => {
+    const duo = ta({ id: 600, sport: 'duathlon', date: '2026-05-01T09:00:00' })
+    const legs = [
+      ta({ parent_id: 600, sport: 'running', date: '2026-05-01T09:00:00', duration_seconds: 1000, avg_heart_rate: 160 }),
+      ta({ parent_id: 600, sport: 'cycling', date: '2026-05-01T09:20:00', duration_seconds: 3000, avg_heart_rate: 150 }),
+      ta({ parent_id: 600, sport: 'running', date: '2026-05-01T10:15:00', duration_seconds: 3000, avg_heart_rate: 170 }),
+    ]
+    const noHeartRate = ta({ id: 700, sport: 'triathlon', date: '2026-06-01T09:00:00' })
+    const rows = legHeartRates(multisportEvents([duo, ...legs, noHeartRate, ta({ parent_id: 700, sport: 'running', avg_heart_rate: null })]))
+    expect(rows).toHaveLength(1)
+    expect(rows[0].heartRate).toEqual({ Bike: 150, Run: 167.5 })
   })
 
   it('counts events per year and sport', () => {

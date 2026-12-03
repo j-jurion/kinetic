@@ -68,7 +68,7 @@ export function breakdownChart(events: BreakdownEvent[], single: boolean): Chart
     traces,
     {
       title: {
-        text: single ? 'Event breakdown' : 'Triathlon & duathlon breakdown',
+        text: single ? 'Event breakdown' : 'Event splits',
         subtitle: fromLegs
           ? { text: 'From the legs recorded by your watch; transitions are the gaps between legs', font: { size: 11, color: '#9e9e9e' } }
           : undefined,

@@ -5,7 +5,6 @@ import {
   activeDays,
   addDays,
   aerobicEfficiency,
-  brickRuns,
   calendarGrid,
   currentStreak,
   dailyLoads,
@@ -254,30 +253,5 @@ describe('running trends', () => {
     const long = ta({ moving_seconds: 3600, decoupling_pct: 4 })
     const event = ta({ sport: 'triathlon', moving_seconds: 7200, decoupling_pct: 6 })
     expect(longDecoupling([long, event, ta({ moving_seconds: 3599, decoupling_pct: 2 })])).toEqual([long])
-  })
-})
-
-describe('brick runs', () => {
-  it('finds run legs after a ride and runs right after a ride, and compares them', () => {
-    const event = ta({ id: 100, sport: 'triathlon', date: '2026-06-07T09:00:00' })
-    const legs = [
-      ta({ sport: 'swimming', parent_id: 100, date: '2026-06-07T09:00:00' }),
-      ta({ sport: 'cycling', parent_id: 100, date: '2026-06-07T09:30:00' }),
-      ta({ sport: 'other', parent_id: 100, date: '2026-06-07T11:00:00' }), // transition
-      ta({ id: 101, sport: 'running', parent_id: 100, date: '2026-06-07T11:02:00', distance_meters: 10000, avg_speed_ms: 3 }),
-    ]
-    const ride = ta({ sport: 'cycling', date: '2026-06-10T07:00:00', duration_seconds: 3600 })
-    const offTheBike = ta({ id: 102, date: '2026-06-10T08:10:00', distance_meters: 5000, avg_speed_ms: 3.2 })
-    const tooLate = ta({ id: 103, date: '2026-06-10T08:45:00', distance_meters: 10000, avg_speed_ms: 3.5 })
-    const normal = ta({ id: 104, date: '2026-06-12T07:00:00', distance_meters: 11000, avg_speed_ms: 3.6 })
-
-    const bricks = brickRuns([event, ...legs, ride, offTheBike, tooLate, normal])
-    expect(bricks.map((b) => b.activity.id)).toEqual([101, 102])
-    const leg = bricks[0]
-    expect(leg.pace).toBeCloseTo(1000 / 3)
-    // 10 km and 11 km runs are within ±30% of 10 km; the 5 km one is not
-    expect(leg.normalCount).toBe(2)
-    expect(leg.normalPace).toBeCloseTo((1000 / 3.5 + 1000 / 3.6) / 2)
-    expect(bricks[1]).toMatchObject({ normalPace: null, normalCount: 0 })
   })
 })
