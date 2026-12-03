@@ -1,31 +1,21 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { reloadIfStale } from '../lib/staleVersion'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { formatDate, formatDuration, kindLabel } from '@kinetic/shared/format'
-import { breakdownEvents } from '@kinetic/shared/performance'
 import { formatRank } from '@kinetic/shared/forms'
-import type { MultisportEvent, RaceRow } from '@kinetic/shared/types'
+import type { RaceRow } from '@kinetic/shared/types'
 import { EmptyCard } from '../components/fields'
 import { MultisportMarker, SportIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import '../styles/races.css'
 import { PageLoading } from '../components/PageLoading'
 
-// Plotly is large: the multisport charts load only when there are such races
-const RaceBreakdownCharts = lazy(reloadIfStale(() => import('../components/performance/RaceBreakdownCharts')))
-
 export function RacesPage() {
   const [results, setResults] = useState<RaceRow[] | null>(null)
-  const [multisportEvents, setMultisportEvents] = useState<MultisportEvent[]>([])
 
   useEffect(() => {
     api.get<RaceRow[]>('/races').then(setResults)
-    // Triathlons and duathlons from their recorded legs, so no splits need typing in
-    api.get<MultisportEvent[]>('/multisport').then(setMultisportEvents)
   }, [])
-
-  const multisport = useMemo(() => breakdownEvents(results ?? [], multisportEvents), [results, multisportEvents])
 
   if (!results) return <PageLoading />
 
@@ -38,14 +28,6 @@ export function RacesPage() {
         title="Races"
         subtitle={`${results.length} ${results.length === 1 ? 'result' : 'results'} on record — official times, rankings and splits.`}
       />
-
-      {multisport.length > 0 && (
-        <div className="w-full">
-          <Suspense fallback={<div style={{ height: 160 + 44 * multisport.length }} />}>
-            <RaceBreakdownCharts events={multisport} />
-          </Suspense>
-        </div>
-      )}
 
       {results.length === 0 ? (
         <EmptyCard icon="emoji_events">No race results recorded yet.</EmptyCard>

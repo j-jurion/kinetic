@@ -14,6 +14,7 @@ import {
   SPORTS_CAPTIONS,
   SPORT_TABS,
   SWIM_METRICS,
+  breakdownInRange,
   dynamicsChart,
   eventRows,
   isSportKey,
@@ -24,7 +25,8 @@ import {
   swimChart,
 } from '@kinetic/shared/sportsPage'
 import type { Dynamics, RideMetric, SportKey, SportsView, SwimMetric } from '@kinetic/shared/sportsPage'
-import type { TrainingOverview } from '@kinetic/shared/types'
+import { breakdownChart, breakdownHeight, transitionChart, withTransitions } from '@kinetic/shared/charts/races'
+import type { MultisportEvent, RaceRow, TrainingOverview } from '@kinetic/shared/types'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { ChartCard, Toggle } from '../components/ChartCard'
 import { PageHeader } from '../components/PageHeader'
@@ -122,29 +124,63 @@ function EmptyCard({ title, text }: { title: string; text: string }) {
   )
 }
 
+/** The triathlon & duathlon breakdown and, with two or more timed events, the transition trend. */
+function RaceBreakdown({ from }: { from: Date | null }) {
+  const [races, setRaces] = useState<RaceRow[] | null>(null)
+  const [recorded, setRecorded] = useState<MultisportEvent[] | null>(null)
+  const latestRaces = useLatestRequest()
+  const latestRecorded = useLatestRequest()
+  useEffect(() => latestRaces(api.get<RaceRow[]>('/races'), setRaces), [latestRaces])
+  // Triathlons and duathlons from their recorded legs, so no splits need typing in
+  useEffect(() => latestRecorded(api.get<MultisportEvent[]>('/multisport'), setRecorded), [latestRecorded])
+
+  const events = useMemo(() => (races && recorded ? breakdownInRange(races, recorded, from) : []), [races, recorded, from])
+  const breakdown = useMemo(() => (events.length ? breakdownChart(events, false) : null), [events])
+  const transitions = useMemo(() => {
+    const timed = withTransitions(events)
+    return timed.length >= 2 ? transitionChart(timed) : null
+  }, [events])
+
+  if (!breakdown) return null
+  return (
+    <>
+      <ChartCard caption={SPORTS_CAPTIONS.breakdown}>
+        <ChartPlot chart={breakdown} height={breakdownHeight(events.length, false)} />
+      </ChartCard>
+      {transitions && (
+        <ChartCard caption={SPORTS_CAPTIONS.transitions}>
+          <ChartPlot chart={transitions} height={320} />
+        </ChartCard>
+      )}
+    </>
+  )
+}
+
 function MultisportSection({ view }: { view: SportsView }) {
   const period = view.from ? ' in this period' : ''
   return (
     <>
       {view.events.length ? (
-        <>
-          <div className="w-full graphs-grid">
-            <ChartCard caption={SPORTS_CAPTIONS.eventSplits}>
-              <ChartPlot chart={view.eventSplits} />
-            </ChartCard>
-            <ChartCard caption={SPORTS_CAPTIONS.eventsPerYear}>
-              <ChartPlot chart={view.eventsPerYear} />
-            </ChartCard>
-          </div>
-          <ChartCard>
-            <div className="text-subtitle1 text-weight-medium q-mb-sm">Events</div>
-            <div className="w-full" style={{ overflowX: 'auto' }}>
-              <EventTable events={view.events} />
-            </div>
+        <div className="w-full graphs-grid">
+          <ChartCard caption={SPORTS_CAPTIONS.eventSplits}>
+            <ChartPlot chart={view.eventSplits} />
           </ChartCard>
-        </>
+          <ChartCard caption={SPORTS_CAPTIONS.eventsPerYear}>
+            <ChartPlot chart={view.eventsPerYear} />
+          </ChartCard>
+        </div>
       ) : (
         <EmptyCard title="Multisport events" text={`No triathlons, duathlons or other multisport events${period}.`} />
+      )}
+      {/* Also for a race with typed-in splits but no recorded legs */}
+      <RaceBreakdown from={view.from} />
+      {view.events.length > 0 && (
+        <ChartCard>
+          <div className="text-subtitle1 text-weight-medium q-mb-sm">Events</div>
+          <div className="w-full" style={{ overflowX: 'auto' }}>
+            <EventTable events={view.events} />
+          </div>
+        </ChartCard>
       )}
       <ChartCard caption={SPORTS_CAPTIONS.bricks}>
         {view.bricks.length ? (
