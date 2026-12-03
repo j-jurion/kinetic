@@ -64,10 +64,19 @@ export interface ActivityFilters {
   /** First and last day listed ("YYYY-MM-DD", both included), e.g. a week clicked on a chart. */
   since?: string | null
   until?: string | null
+  /** Words the name or notes must all contain (case ignored). */
+  search?: string | null
 }
 
 function filterParams(f: ActivityFilters) {
-  return { sport: f.sport || null, year: f.year, friend: f.friend, since: f.since || null, until: f.until || null }
+  return {
+    sport: f.sport || null,
+    year: f.year,
+    friend: f.friend,
+    since: f.since || null,
+    until: f.until || null,
+    q: f.search?.trim() || null,
+  }
 }
 
 /** The API path of one page of activities, newest first; `before` continues after a page. */

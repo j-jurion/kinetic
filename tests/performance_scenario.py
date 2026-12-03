@@ -151,6 +151,15 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     ]
     assert client.get(f"/api/activities/totals?{period}").json()["count"] == 3
     assert [r["name"] for r in client.get("/api/activities?until=2026-01-01").json()] == ["Run 1"]
+    # A search keeps the activities whose name or notes hold every word, case ignored
+    assert [r["name"] for r in client.get("/api/activities?q=run%206").json()] == ["Run 6"]
+    assert [r["name"] for r in client.get("/api/activities?q=TRI").json()] == ["Tri"]
+    assert client.get("/api/activities?q=%25").json() == []  # % is matched literally
+    assert client.get("/api/activities/totals?q=run").json()["count"] == 7
+    assert [r["name"] for r in client.get(f"/api/activities?q=run&{period}").json()] == [
+        "Run 4",
+        "Run 3",
+    ]
     assert client.get("/api/activities?until=someday").status_code == 422
     assert client.get("/api/activities?before=nonsense").status_code == 400
     assert client.get("/api/activities?limit=0").status_code == 422

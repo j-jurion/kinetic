@@ -12,6 +12,7 @@ import {
   SPORTS_CAPTIONS,
   SPORT_TABS,
   SWIM_METRICS,
+  breakdownInRange,
   dynamicsChart,
   eventRows,
   isSportKey,
@@ -22,7 +23,8 @@ import {
   swimChart,
 } from '@kinetic/shared/sportsPage'
 import type { Dynamics, RideMetric, SportKey, SportsView, SwimMetric } from '@kinetic/shared/sportsPage'
-import type { TrainingOverview } from '@kinetic/shared/types'
+import { breakdownChart, breakdownHeight, transitionChart, withTransitions } from '@kinetic/shared/charts/races'
+import type { MultisportEvent, RaceRow, TrainingOverview } from '@kinetic/shared/types'
 import { ChartCard } from '../components/ChartCard'
 import { Table } from '../components/Table'
 import { Caption, Card, Loading, PageHeader, Screen, Stat, StatGrid, T, Toggle } from '../components/ui'
@@ -38,6 +40,26 @@ function EmptyCard({ title, text }: { title: string; text: string }) {
   )
 }
 
+/** The triathlon & duathlon breakdown and, with two or more timed events, the transition trend. */
+function RaceBreakdown({ from }: { from: Date | null }) {
+  const { data: races } = useApi<RaceRow[]>('/races')
+  // Triathlons and duathlons from their recorded legs, so no splits need typing in
+  const { data: recorded } = useApi<MultisportEvent[]>('/multisport')
+  const events = useMemo(() => (races && recorded ? breakdownInRange(races, recorded, from) : []), [races, recorded, from])
+  const breakdown = useMemo(() => (events.length ? breakdownChart(events, false) : null), [events])
+  const transitions = useMemo(() => {
+    const timed = withTransitions(events)
+    return timed.length >= 2 ? transitionChart(timed) : null
+  }, [events])
+  if (!breakdown) return null
+  return (
+    <>
+      <ChartCard chart={breakdown} height={breakdownHeight(events.length, false)} caption={SPORTS_CAPTIONS.breakdown} />
+      {transitions && <ChartCard chart={transitions} height={300} caption={SPORTS_CAPTIONS.transitions} />}
+    </>
+  )
+}
+
 function MultisportTab({ view }: { view: SportsView }) {
   const events = useMemo(() => eventRows(view.events), [view])
   const period = view.from ? ' in this period' : ''
@@ -47,27 +69,31 @@ function MultisportTab({ view }: { view: SportsView }) {
         <>
           <ChartCard chart={view.eventSplits} caption={SPORTS_CAPTIONS.eventSplits} />
           <ChartCard chart={view.eventsPerYear} caption={SPORTS_CAPTIONS.eventsPerYear} />
-          <Card>
-            <T style={{ fontWeight: '600' }}>Events</T>
-            <Table
-              rows={events}
-              rowKey={(row) => row.id}
-              onRowPress={(row) => router.push(`/activity/${row.id}`)}
-              columns={[
-                { label: 'Date', width: 84, render: (row) => row.date },
-                { label: 'Event', width: 130, render: (row) => row.name },
-                { label: 'Type', width: 80, render: (row) => row.type },
-                { label: 'Total', width: 70, align: 'right', render: (row) => row.total },
-                { label: 'Swim', width: 130, align: 'right', render: (row) => row.swim },
-                { label: 'Bike', width: 130, align: 'right', render: (row) => row.bike },
-                { label: 'Run', width: 130, align: 'right', render: (row) => row.run },
-                { label: 'Transitions', width: 84, align: 'right', render: (row) => row.transitions },
-              ]}
-            />
-          </Card>
         </>
       ) : (
         <EmptyCard title="Multisport events" text={`No triathlons, duathlons or other multisport events${period}.`} />
+      )}
+      {/* Also for a race with typed-in splits but no recorded legs */}
+      <RaceBreakdown from={view.from} />
+      {events.length > 0 && (
+        <Card>
+          <T style={{ fontWeight: '600' }}>Events</T>
+          <Table
+            rows={events}
+            rowKey={(row) => row.id}
+            onRowPress={(row) => router.push(`/activity/${row.id}`)}
+            columns={[
+              { label: 'Date', width: 84, render: (row) => row.date },
+              { label: 'Event', width: 130, render: (row) => row.name },
+              { label: 'Type', width: 80, render: (row) => row.type },
+              { label: 'Total', width: 70, align: 'right', render: (row) => row.total },
+              { label: 'Swim', width: 130, align: 'right', render: (row) => row.swim },
+              { label: 'Bike', width: 130, align: 'right', render: (row) => row.bike },
+              { label: 'Run', width: 130, align: 'right', render: (row) => row.run },
+              { label: 'Transitions', width: 84, align: 'right', render: (row) => row.transitions },
+            ]}
+          />
+        </Card>
       )}
       {view.bricks.length ? (
         <ChartCard chart={view.brickChart} height={300} caption={SPORTS_CAPTIONS.bricks}>
