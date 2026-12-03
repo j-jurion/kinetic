@@ -1,0 +1,290 @@
+// Set or edit a goal, start or edit a campaign: the mobile versions of the web dialogs
+// (web/src/components/GoalDialogs.tsx), with the same form logic (packages/shared/src/goals.ts).
+import { useEffect, useMemo, useState } from 'react'
+import { Alert, View } from 'react-native'
+import { SPORTS, distanceLabel, sportColor, sportLabel } from '@kinetic/shared/format'
+import {
+  GOAL_KIND_LABELS,
+  PRIORITY_LABELS,
+  PR_DISTANCES,
+  RACE_PRESETS,
+  campaignForm,
+  campaignPayload,
+  distanceInput,
+  distanceUnit,
+  goalForm,
+  goalPayload,
+  goalSummary,
+  mainGoal,
+  paceUnit,
+  parseDistanceInput,
+  roadToName,
+  switchTargetMode,
+} from '@kinetic/shared/goals'
+import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
+import { invalidTime } from '@kinetic/shared/forms'
+import { TIME_RULE } from '@kinetic/shared/time'
+import type { Campaign, Goal, GoalKind, GoalPriority } from '@kinetic/shared/types'
+import { api } from '../../lib/api'
+import { useNotify } from '../Notify'
+import { Caption, Field, FilterChip, FormSheet, Select, T, Toggle, useColors } from '../ui'
+
+const NO_CAMPAIGN = 'none'
+
+/** Set or edit a goal: a race in a target time, or a PR. */
+export function GoalSheet({ visible, goal, campaigns, campaignId = null, onClose, onSaved }: {
+  visible: boolean
+  /** The goal to edit, or null for a new one. */
+  goal: Goal | null
+  campaigns: Campaign[]
+  /** The campaign a new goal goes in. */
+  campaignId?: number | null
+  onClose: () => void
+  onSaved: (goal: Goal) => void
+}) {
+  const notify = useNotify()
+  const c = useColors()
+  const [form, setForm] = useState<GoalForm>(goalForm(null))
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (visible) setForm(goalForm(goal, campaignId))
+  }, [visible, goal, campaignId])
+
+  // A new distance or sport makes a pace mean another time: the exact time behind it goes
+  const set = <K extends keyof GoalForm>(key: K, value: GoalForm[K]) =>
+    setForm((f) => ({ ...f, [key]: value, ...(key === 'distance' || key === 'sport' ? { exactSeconds: null } : {}) }))
+  const isPr = form.kind === 'pr'
+  const sports = isPr ? Object.keys(PR_DISTANCES) : SPORTS
+  const meters = parseDistanceInput(form.distance, form.sport)
+
+  const setKind = (kind: GoalKind) =>
+    setForm((f) => {
+      if (kind !== 'pr') return { ...f, kind }
+      // A PR is at one of the standard distances of a sport that records best efforts
+      const sport = PR_DISTANCES[f.sport] ? f.sport : 'running'
+      const distances = PR_DISTANCES[sport]
+      const current = parseDistanceInput(f.distance, sport)
+      const distance = distances.find((d) => d === current) ?? distances[1] ?? distances[0]
+      return { ...f, kind, sport, distance: distanceInput(distance, sport) }
+    })
+
+  const save = async () => {
+    const result = goalPayload(form)
+    if ('error' in result) {
+      notify(result.error, 'error')
+      return
+    }
+    setSaving(true)
+    try {
+      const saved = goal ? await api.patch<Goal>(`/goals/${goal.id}`, result.payload) : await api.post<Goal>('/goals', result.payload)
+      onClose()
+      onSaved(saved)
+    } catch (error) {
+      notify(`Failed to save: ${(error as Error).message}`, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <FormSheet visible={visible} title={goal ? 'Edit goal' : 'New goal'} onClose={onClose} onSave={save} saveLabel={goal ? 'Save' : 'Set goal'} busy={saving}>
+      <Toggle<GoalKind>
+        value={form.kind}
+        onChange={setKind}
+        options={[
+          ['race', GOAL_KIND_LABELS.race],
+          ['pr', GOAL_KIND_LABELS.pr],
+        ]}
+      />
+      <Field label="Name" placeholder={isPr ? 'Sub-20 5K' : 'Rotterdam Marathon'} value={form.name} onChangeText={(v) => set('name', v)} />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Select
+          label="Sport"
+          value={form.sport}
+          options={sports.map((s): [string, string] => [s, sportLabel(s)])}
+          onChange={(sport) => set('sport', sport)}
+        />
+        {isPr ? (
+          <Select
+            label="Distance"
+            value={meters === null ? undefined : String(meters)}
+            options={(PR_DISTANCES[form.sport] ?? []).map((d): [string, string] => [String(d), distanceLabel(d, form.sport)])}
+            onChange={(d) => set('distance', distanceInput(Number(d), form.sport))}
+          />
+        ) : (
+          <Field
+            label={`Distance (${distanceUnit(form.sport)})`}
+            keyboardType="decimal-pad"
+            value={form.distance}
+            onChangeText={(v) => set('distance', v)}
+            style={{ flex: 1 }}
+          />
+        )}
+      </View>
+      {!isPr && RACE_PRESETS[form.sport] && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {RACE_PRESETS[form.sport].map(([label, d]) => (
+            <FilterChip
+              key={label}
+              label={label}
+              on={meters === d}
+              color={sportColor(form.sport, c.primary)}
+              onPress={() => set('distance', distanceInput(d, form.sport))}
+            />
+          ))}
+        </View>
+      )}
+      <View style={{ gap: 6 }}>
+        <Field
+          label={form.targetMode === 'pace' ? `Target pace (M:SS ${paceUnit(form.sport)})` : `Target time${isPr ? '' : ' (optional)'}`}
+          placeholder={form.targetMode === 'pace' ? 'M:SS' : 'H:MM:SS'}
+          value={form.target}
+          onChangeText={(v) => setForm((f) => ({ ...f, target: v, exactSeconds: null }))}
+          error={invalidTime(form.target) && TIME_RULE}
+        />
+        <Toggle<TargetMode>
+          value={form.targetMode}
+          onChange={(mode) => setForm((f) => switchTargetMode(f, mode))}
+          options={[
+            ['time', 'Enter a time'],
+            ['pace', 'Enter a pace'],
+          ]}
+        />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+        <Field
+          label={isPr ? 'Deadline (optional)' : 'Race date'}
+          placeholder="dd-mm-yyyy"
+          value={form.date}
+          onChangeText={(v) => set('date', v)}
+          style={{ flex: 1 }}
+        />
+        <Select
+          label="Priority"
+          value={form.priority}
+          options={(Object.keys(PRIORITY_LABELS) as GoalPriority[]).map((p): [GoalPriority, string] => [p, PRIORITY_LABELS[p]])}
+          onChange={(p) => set('priority', p)}
+        />
+      </View>
+      {!isPr && <Field label="Location (optional)" value={form.location} onChangeText={(v) => set('location', v)} />}
+      <Select
+        label="Campaign"
+        value={form.campaignId || NO_CAMPAIGN}
+        options={[[NO_CAMPAIGN, 'No campaign'], ...campaigns.map((cp): [string, string] => [String(cp.id), cp.name])]}
+        onChange={(id) => set('campaignId', id === NO_CAMPAIGN ? '' : id)}
+      />
+      <Field label="Notes" value={form.notes} onChangeText={(v) => set('notes', v)} multiline />
+    </FormSheet>
+  )
+}
+
+/** Start or edit a campaign: its goals, its period and its name ("Road to …" by default). */
+export function CampaignSheet({ visible, campaign, goals, goal = null, onClose, onSaved }: {
+  visible: boolean
+  /** The campaign to edit, or null for a new one. */
+  campaign: Campaign | null
+  /** Every goal, to pick the campaign's goals from. */
+  goals: Goal[]
+  /** The goal a new campaign is made for. */
+  goal?: Goal | null
+  onClose: () => void
+  onSaved: (campaign: Campaign) => void
+}) {
+  const notify = useNotify()
+  const c = useColors()
+  const [form, setForm] = useState<CampaignForm>(campaignForm(null))
+  // A new campaign's dates follow its main goal until they are changed by hand
+  const [datesTouched, setDatesTouched] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (!visible) return
+    setForm(campaignForm(campaign, goal))
+    setDatesTouched(!!campaign)
+  }, [visible, campaign, goal])
+
+  // Goals of other campaigns stay there
+  const choices = useMemo(() => goals.filter((g) => g.campaign_id === null || g.campaign_id === campaign?.id), [goals, campaign])
+  const main = mainGoal(goals.filter((g) => form.goalIds.includes(g.id)))
+
+  const toggleGoal = (id: number) =>
+    setForm((f) => {
+      const goalIds = f.goalIds.includes(id) ? f.goalIds.filter((g) => g !== id) : [...f.goalIds, id]
+      if (datesTouched) return { ...f, goalIds }
+      const dates = campaignForm(null, mainGoal(goals.filter((g) => goalIds.includes(g.id))))
+      return { ...f, goalIds, start: dates.start, end: dates.end }
+    })
+
+  const setDate = (key: 'start' | 'end') => (value: string) => {
+    setDatesTouched(true)
+    setForm((f) => ({ ...f, [key]: value }))
+  }
+
+  const save = async () => {
+    const result = campaignPayload(form)
+    if ('error' in result) {
+      notify(result.error, 'error')
+      return
+    }
+    setSaving(true)
+    try {
+      const saved = campaign
+        ? await api.patch<Campaign>(`/campaigns/${campaign.id}`, { ...result.payload, name: result.payload.name ?? (main ? roadToName(main) : campaign.name) })
+        : await api.post<Campaign>('/campaigns', result.payload)
+      onClose()
+      onSaved(saved)
+    } catch (error) {
+      notify(`Failed to save: ${(error as Error).message}`, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <FormSheet
+      visible={visible}
+      title={campaign ? 'Edit campaign' : 'New campaign'}
+      onClose={onClose}
+      onSave={save}
+      saveLabel={campaign ? 'Save' : 'Start'}
+      busy={saving}
+    >
+      <T muted style={{ fontWeight: '600' }}>Goals</T>
+      {choices.length === 0 ? (
+        <Caption>No goals without a campaign. Set a goal first, or name the campaign below.</Caption>
+      ) : (
+        <View style={{ gap: 6 }}>
+          {choices.map((g) => (
+            <View key={g.id} style={{ gap: 2 }}>
+              <View style={{ flexDirection: 'row' }}>
+                <FilterChip label={g.name} on={form.goalIds.includes(g.id)} color={c.primary} onPress={() => toggleGoal(g.id)} />
+              </View>
+              <Caption>{goalSummary(g) || sportLabel(g.sport)}</Caption>
+            </View>
+          ))}
+        </View>
+      )}
+      <Field
+        label="Name"
+        placeholder={main ? roadToName(main) : 'Base building'}
+        value={form.name}
+        onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
+      />
+      {!form.name.trim() && main && <Caption>Leave empty for “{roadToName(main)}”.</Caption>}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Field label="First day" placeholder="dd-mm-yyyy" value={form.start} onChangeText={setDate('start')} style={{ flex: 1 }} />
+        <Field label="Last day" placeholder="dd-mm-yyyy" value={form.end} onChangeText={setDate('end')} style={{ flex: 1 }} />
+      </View>
+      <Field label="Notes" value={form.notes} onChangeText={(v) => setForm((f) => ({ ...f, notes: v }))} multiline />
+    </FormSheet>
+  )
+}
+
+/** Ask before deleting a goal or campaign, then do it. */
+export function confirmRemove(title: string, text: string, remove: () => Promise<void>) {
+  Alert.alert(title, text, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete', style: 'destructive', onPress: () => void remove() },
+  ])
+}

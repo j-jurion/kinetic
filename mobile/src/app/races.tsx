@@ -2,13 +2,15 @@ import { router } from 'expo-router'
 import { View } from 'react-native'
 import { formatDate, formatDuration, kindLabel } from '@kinetic/shared/format'
 import { formatRank } from '@kinetic/shared/forms'
+import { signedDuration } from '@kinetic/shared/goals'
 import type { RaceRow } from '@kinetic/shared/types'
-import { SportIcon } from '../components/Icon'
-import { Card, Caption, Empty, Loading, PageHeader, Screen, T } from '../components/ui'
+import { Icon, SportIcon } from '../components/Icon'
+import { Card, Caption, Empty, Loading, PageHeader, Screen, T, useColors } from '../components/ui'
 import { useApi } from '../lib/useApi'
 
 export default function RacesScreen() {
   const { data: results, reload } = useApi<RaceRow[]>('/races')
+  const c = useColors()
 
   if (!results) return <Loading />
   return (
@@ -23,8 +25,12 @@ export default function RacesScreen() {
         const a = r.activity
         const splitSummary = r.splits.map((s) => (s.duration_seconds ? `${s.label}: ${formatDuration(s.duration_seconds)}` : s.label)).join(' · ')
         const details = [r.bib_number ? `Bib ${r.bib_number}` : '', r.age_group ? `Age group ${r.age_group}` : '', splitSummary].filter(Boolean)
+        const time = r.official_time_seconds ?? a.duration_seconds
+        const target = r.goal?.target_seconds ?? null
+        const margin = target !== null && time ? time - target : null
         const metrics: [string, string | null][] = [
           ['Official time', r.official_time_seconds ? formatDuration(r.official_time_seconds) : null],
+          ['Target', target !== null ? formatDuration(target) : null],
           ['Overall', formatRank(r.overall_rank, r.overall_total)],
           ['Gender', formatRank(r.gender_rank, r.gender_total)],
           ['Age group rank', formatRank(r.age_group_rank, r.age_group_total)],
@@ -42,6 +48,15 @@ export default function RacesScreen() {
                   {formatDate(a.date)} · {kindLabel(a.kind)}
                 </Caption>
                 {details.length > 0 && <Caption>{details.join(' · ')}</Caption>}
+                {r.goal && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Icon name="sports_score" size={14} color={c.primary} />
+                    <Caption>Goal: {r.goal.name}</Caption>
+                    {margin !== null && (
+                      <T style={{ fontSize: 12, fontWeight: '700', color: margin <= 0 ? c.positiveText : c.negative }}>{signedDuration(margin)}</T>
+                    )}
+                  </View>
+                )}
               </View>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18 }}>
