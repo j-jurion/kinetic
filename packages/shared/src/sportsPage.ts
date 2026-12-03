@@ -5,7 +5,6 @@ import { formatDate, sportColor, sportLabel } from './format'
 import { formatClock, formatSpeed } from './speed'
 import {
   aerobicEfficiency,
-  brickRuns,
   disciplineActivities,
   gradeAdjustedRuns,
   heatVsPace,
@@ -22,6 +21,9 @@ import {
   eventsPerYear,
   isRide,
   isSwim,
+  legDisciplines,
+  legHeartRates,
+  legPerformance,
   multisportEvents,
   paceValues,
   rideValues,
@@ -29,15 +31,15 @@ import {
   swimValues,
   weeklyVolume,
 } from './sports'
-import type { MultisportEvent, RideMetric, SportKey, SportSummary, SwimMetric } from './sports'
+import type { LegDiscipline, MultisportEvent, RideMetric, SportKey, SportSummary, SwimMetric } from './sports'
 import type { MultisportEvent as RecordedEvent, RaceRow, TrainingActivity, TrainingOverview } from './types'
 import { breakdownEvents } from './performance'
 import type { BreakdownEvent } from './performance'
-import { brickChart, gradeAdjustedChart, heatChart, trendChart } from './charts/training'
+import { gradeAdjustedChart, heatChart, trendChart } from './charts/training'
 import type { Chart } from './charts/training'
-import { eventSplitsChart, eventsPerYearChart, volumeChart } from './charts/sports'
+import { eventsPerYearChart, legHeartRateChart, legTrendChart, volumeChart } from './charts/sports'
 
-export type { RideMetric, SportKey, SportSummary, SwimMetric }
+export type { LegDiscipline, RideMetric, SportKey, SportSummary, SwimMetric }
 export { SPORT_TABS, isSportKey, summaryStats } from './sports'
 export type Dynamics = 'avg_step_length' | 'avg_ground_contact' | 'avg_vertical_oscillation' | 'avg_cadence'
 
@@ -84,7 +86,6 @@ export function sportsView(overview: TrainingOverview, range: Range, today = new
 
   // ── Multisport ──
   const events = multisportEvents(all).filter((e) => shown(e.event.date))
-  const bricks = brickRuns(legs).filter((b) => shown(b.activity.date))
 
   return {
     from,
@@ -95,10 +96,10 @@ export function sportsView(overview: TrainingOverview, range: Range, today = new
     summaries: Object.fromEntries(SPORT_KEYS.map((key) => [key, sportSummary(all, key, from)])) as Record<SportKey, SportSummary>,
 
     events,
-    eventSplits: eventSplitsChart(events),
+    /** The swim, bike and run disciplines the leg trend can show, in that order. */
+    legDisciplines: legDisciplines(events),
+    legHeartRate: legHeartRateChart(legHeartRates(events)),
     eventsPerYear: eventsPerYearChart(eventsPerYear(events)),
-    bricks,
-    brickChart: brickChart(bricks),
 
     runVolume: volumeChart(weeklyVolume(legs, isRun, from, today), {
       title: 'Weekly running distance',
@@ -156,6 +157,15 @@ export function dynamicsChart(view: SportsView, dynamics: Dynamics): Chart {
 
 const metricChart = (config: MetricConfig, values: Parameters<typeof trendChart>[0], from: Date | null, color: string) =>
   trendChart(values, from, { title: config.title, yTitle: config.yTitle, color, format: config.format, unit: config.unit, pace: config.pace })
+
+/** The chosen leg for the trend when the range has it, else the run, else the first with data. */
+export const shownLeg = (view: SportsView, chosen: LegDiscipline): LegDiscipline =>
+  view.legDisciplines.includes(chosen) ? chosen : view.legDisciplines.includes('Run') ? 'Run' : (view.legDisciplines[0] ?? 'Run')
+
+/** The pace or speed of each event's swim, bike or run leg over time. */
+export function legChart(view: SportsView, legDiscipline: LegDiscipline): Chart {
+  return legTrendChart(legPerformance(view.events, legDiscipline), legDiscipline)
+}
 
 /** The ride trend for the chosen metric: speed, power, efficiency factor or cadence. */
 export function rideChart(view: SportsView, metric: RideMetric): Chart {
@@ -216,13 +226,15 @@ export function breakdownInRange(races: RaceRow[], recorded: RecordedEvent[], fr
 
 /** Explanations under the Sports charts. */
 export const SPORTS_CAPTIONS = {
-  eventSplits: 'Time per leg of each triathlon, duathlon or other multisport event; transitions are the time between the legs.',
   eventsPerYear: 'Multisport events per year in the selected range.',
   breakdown: 'Each event leg by leg, in the order raced. Official race splits are used where you entered them.',
   transitions: 'T1 (swim or run to bike) and T2 (bike to run) over time: shorter is quicker through transition.',
-  bricks:
-    'Runs straight off the bike: multisport run legs after a ride, or runs starting within 30 minutes of a ride ending. ' +
-    'Compared with the average pace of your other runs within ±30% of the distance.',
+  leg: {
+    Swim: 'Average pace of the swim leg of each event. Open water, currents and wetsuits all change it, so compare like with like.',
+    Bike: 'Average speed of the bike leg of each event. Course profile and wind matter as much as fitness.',
+    Run: 'Average pace of the run legs of each event, run on tired legs off the bike (or after the first run of a duathlon).',
+  } satisfies Record<LegDiscipline, string>,
+  legHeartRate: 'Average heart rate of the swim, bike and run of each event: how hard you raced each leg relative to the others.',
   runVolume: 'Running and trail running per week, including the run legs of multisport events. The dotted line is the longest run.',
   runPace: 'Average moving pace of every run of 5 minutes or more. Races, intervals and easy runs all count, so look at the average line.',
   efficiency:

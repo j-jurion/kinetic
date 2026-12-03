@@ -4,10 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Tab, Tabs } from '@mui/material'
 import { api } from '../lib/api'
-import { formatDate } from '@kinetic/shared/format'
-import { formatClock } from '@kinetic/shared/speed'
 import type { Range } from '@kinetic/shared/training'
-import { signed } from '@kinetic/shared/trainingPage'
 import {
   DYNAMICS,
   RIDE_METRICS,
@@ -18,13 +15,15 @@ import {
   dynamicsChart,
   eventRows,
   isSportKey,
+  legChart,
+  shownLeg,
   metricOptions,
   rideChart,
   sportsView,
   summaryStats,
   swimChart,
 } from '@kinetic/shared/sportsPage'
-import type { Dynamics, RideMetric, SportKey, SportsView, SwimMetric } from '@kinetic/shared/sportsPage'
+import type { Dynamics, LegDiscipline, RideMetric, SportKey, SportsView, SwimMetric } from '@kinetic/shared/sportsPage'
 import { breakdownChart, breakdownHeight, transitionChart, withTransitions } from '@kinetic/shared/charts/races'
 import type { MultisportEvent, RaceRow, TrainingOverview } from '@kinetic/shared/types'
 import { useLatestRequest } from '../lib/useLatestRequest'
@@ -79,39 +78,6 @@ function EventTable({ events }: { events: SportsView['events'] }) {
   )
 }
 
-function BrickTable({ bricks }: { bricks: SportsView['bricks'] }) {
-  return (
-    <table className="data-table w-full">
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Run</th>
-          <th className="text-right">Distance</th>
-          <th className="text-right">Pace</th>
-          <th className="text-right">Normal runs</th>
-          <th className="text-right">Difference</th>
-        </tr>
-      </thead>
-      <tbody>
-        {[...bricks].reverse().map((b) => (
-          <tr key={b.activity.id}>
-            <td>{formatDate(b.activity.date)}</td>
-            <td>
-              <Link to={`/activity/${b.activity.parent_id ?? b.activity.id}`}>{b.activity.name}</Link>
-            </td>
-            <td className="text-right">{((b.activity.distance_meters ?? 0) / 1000).toFixed(1)} km</td>
-            <td className="text-right">{formatClock(b.pace)} /km</td>
-            <td className="text-right">
-              {b.normalPace !== null ? `${formatClock(b.normalPace)} /km (${b.normalCount})` : '–'}
-            </td>
-            <td className="text-right">{b.normalPace !== null ? `${signed(b.pace - b.normalPace)} s/km` : '–'}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
 /** A short note in place of a chart card, e.g. when the range has no events. */
 function EmptyCard({ title, text }: { title: string; text: string }) {
   return (
@@ -158,12 +124,30 @@ function RaceBreakdown({ from }: { from: Date | null }) {
 
 function MultisportSection({ view }: { view: SportsView }) {
   const period = view.from ? ' in this period' : ''
+  const [chosen, setLeg] = useState<LegDiscipline>('Run')
+  // A leg without data in the range falls back to one that has it
+  const leg = shownLeg(view, chosen)
+  const legTrend = useMemo(() => legChart(view, leg), [view, leg])
   return (
     <>
+      {/* Also for a race with typed-in splits but no recorded legs */}
+      <RaceBreakdown from={view.from} />
       {view.events.length ? (
         <div className="w-full graphs-grid">
-          <ChartCard caption={SPORTS_CAPTIONS.eventSplits}>
-            <ChartPlot chart={view.eventSplits} />
+          {view.legDisciplines.length > 0 && (
+            <ChartCard
+              controls={
+                view.legDisciplines.length > 1 ? (
+                  <Toggle<LegDiscipline> label="Leg" value={leg} onChange={setLeg} options={view.legDisciplines.map((d) => [d, d])} />
+                ) : undefined
+              }
+              caption={SPORTS_CAPTIONS.leg[leg]}
+            >
+              <ChartPlot chart={legTrend} />
+            </ChartCard>
+          )}
+          <ChartCard caption={SPORTS_CAPTIONS.legHeartRate}>
+            <ChartPlot chart={view.legHeartRate} />
           </ChartCard>
           <ChartCard caption={SPORTS_CAPTIONS.eventsPerYear}>
             <ChartPlot chart={view.eventsPerYear} />
@@ -172,8 +156,6 @@ function MultisportSection({ view }: { view: SportsView }) {
       ) : (
         <EmptyCard title="Multisport events" text={`No triathlons, duathlons or other multisport events${period}.`} />
       )}
-      {/* Also for a race with typed-in splits but no recorded legs */}
-      <RaceBreakdown from={view.from} />
       {view.events.length > 0 && (
         <ChartCard>
           <div className="text-subtitle1 text-weight-medium q-mb-sm">Events</div>
@@ -182,21 +164,6 @@ function MultisportSection({ view }: { view: SportsView }) {
           </div>
         </ChartCard>
       )}
-      <ChartCard caption={SPORTS_CAPTIONS.bricks}>
-        {view.bricks.length ? (
-          <div className="column w-full gap-2">
-            <ChartPlot chart={view.brickChart} height={300} />
-            <div className="w-full" style={{ overflowX: 'auto' }}>
-              <BrickTable bricks={view.bricks} />
-            </div>
-          </div>
-        ) : (
-          <div className="column items-center w-full q-pa-xl gap-0">
-            <div className="text-subtitle1 text-weight-medium">Brick runs</div>
-            <div className="text-grey-6">No brick runs yet{period}.</div>
-          </div>
-        )}
-      </ChartCard>
     </>
   )
 }

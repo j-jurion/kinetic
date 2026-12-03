@@ -4,7 +4,6 @@
 
 import { parseDate, sportColor, stepsPerMinute } from './format'
 import {
-  brickRuns,
   discipline,
   disciplineActivities,
   groupByWeek,
@@ -161,6 +160,51 @@ export function multisportEvents(activities: TrainingActivity[]): MultisportEven
     })
 }
 
+export type LegDiscipline = Exclude<Discipline, 'Other'>
+export const LEG_DISCIPLINES: LegDiscipline[] = ['Swim', 'Bike', 'Run']
+
+export interface LegPoint {
+  event: TrainingActivity
+  leg: TrainingActivity
+  /** Seconds per 100 m for swims, km/h for rides, seconds per km for runs. */
+  value: number
+}
+
+/** How each event's swim, bike or run legs went: pace (swims, runs) or speed (rides), oldest first. */
+export function legPerformance(events: MultisportEvent[], legDiscipline: LegDiscipline): LegPoint[] {
+  return events.flatMap((e) =>
+    e.legs.flatMap((l) => {
+      const speed = l.discipline === legDiscipline ? speedOf(l.activity) : null
+      if (!speed) return []
+      const value = legDiscipline === 'Bike' ? speed * 3.6 : (paceOf(speed) * (legDiscipline === 'Swim' ? 100 : 1000)) / 1000
+      return [{ event: e.event, leg: l.activity, value }]
+    }),
+  )
+}
+
+/** The swim, bike and run disciplines with at least one leg that has a pace or speed. */
+export const legDisciplines = (events: MultisportEvent[]): LegDiscipline[] =>
+  LEG_DISCIPLINES.filter((d) => legPerformance(events, d).length > 0)
+
+export interface LegHeartRate {
+  event: TrainingActivity
+  /** Average heart rate per discipline, weighted by leg time; missing without heart-rate data. */
+  heartRate: Partial<Record<LegDiscipline, number>>
+}
+
+/** Average heart rate of each event's swim, bike and run, for the events with heart-rate data. */
+export function legHeartRates(events: MultisportEvent[]): LegHeartRate[] {
+  return events.flatMap((e) => {
+    const heartRate: Partial<Record<LegDiscipline, number>> = {}
+    for (const d of LEG_DISCIPLINES) {
+      const legs = e.legs.filter((l) => l.discipline === d && (l.activity.avg_heart_rate ?? 0) > 0 && l.seconds > 0)
+      const seconds = legs.reduce((s, l) => s + l.seconds, 0)
+      if (seconds) heartRate[d] = legs.reduce((s, l) => s + l.activity.avg_heart_rate! * l.seconds, 0) / seconds
+    }
+    return Object.keys(heartRate).length ? [{ event: e.event, heartRate }] : []
+  })
+}
+
 /** Number of multisport events per year and sport (triathlon, duathlon, multisport). */
 export function eventsPerYear(events: MultisportEvent[]): { years: number[]; counts: Record<string, number[]> } {
   const years = [...new Set(events.flatMap((e) => parseDate(e.event.date)?.getFullYear() ?? []))].sort((a, b) => a - b)
@@ -197,13 +241,13 @@ const MATCH: Record<Exclude<SportKey, 'multisport'>, (a: TrainingActivity) => bo
 }
 
 /**
- * The sports with something to show, in any range: multisport events or brick runs, runs,
+ * The sports with something to show, in any range: multisport events, runs,
  * rides and swims (multisport legs included). All four when there are no activities at all.
  */
 export function availableSports(activities: TrainingActivity[]): SportKey[] {
   const legs = disciplineActivities(activities)
   const shown = SPORT_KEYS.filter((key) =>
-    key === 'multisport' ? activities.some(isMultisportParent) || brickRuns(legs).length > 0 : legs.some(MATCH[key]),
+    key === 'multisport' ? activities.some(isMultisportParent) : legs.some(MATCH[key]),
   )
   return shown.length ? shown : SPORT_KEYS
 }

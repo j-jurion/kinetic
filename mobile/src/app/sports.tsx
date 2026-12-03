@@ -2,10 +2,7 @@
 // charts and captions as the web (packages/shared/src/sportsPage.ts), in mobile cards.
 import { useMemo, useState } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
-import { formatDate } from '@kinetic/shared/format'
-import { formatClock } from '@kinetic/shared/speed'
 import type { Range } from '@kinetic/shared/training'
-import { signed } from '@kinetic/shared/trainingPage'
 import {
   DYNAMICS,
   RIDE_METRICS,
@@ -16,13 +13,15 @@ import {
   dynamicsChart,
   eventRows,
   isSportKey,
+  legChart,
+  shownLeg,
   metricOptions,
   rideChart,
   sportsView,
   summaryStats,
   swimChart,
 } from '@kinetic/shared/sportsPage'
-import type { Dynamics, RideMetric, SportKey, SportsView, SwimMetric } from '@kinetic/shared/sportsPage'
+import type { Dynamics, LegDiscipline, RideMetric, SportKey, SportsView, SwimMetric } from '@kinetic/shared/sportsPage'
 import { breakdownChart, breakdownHeight, transitionChart, withTransitions } from '@kinetic/shared/charts/races'
 import type { MultisportEvent, RaceRow, TrainingOverview } from '@kinetic/shared/types'
 import { ChartCard } from '../components/ChartCard'
@@ -63,18 +62,33 @@ function RaceBreakdown({ from }: { from: Date | null }) {
 function MultisportTab({ view }: { view: SportsView }) {
   const events = useMemo(() => eventRows(view.events), [view])
   const period = view.from ? ' in this period' : ''
+  const [chosen, setLeg] = useState<LegDiscipline>('Run')
+  // A leg without data in the range falls back to one that has it
+  const leg = shownLeg(view, chosen)
+  const legTrend = useMemo(() => legChart(view, leg), [view, leg])
   return (
     <>
+      {/* Also for a race with typed-in splits but no recorded legs */}
+      <RaceBreakdown from={view.from} />
       {events.length ? (
         <>
-          <ChartCard chart={view.eventSplits} caption={SPORTS_CAPTIONS.eventSplits} />
+          {view.legDisciplines.length > 0 && (
+            <ChartCard
+              chart={legTrend}
+              caption={SPORTS_CAPTIONS.leg[leg]}
+              controls={
+                view.legDisciplines.length > 1 ? (
+                  <Toggle<LegDiscipline> value={leg} onChange={setLeg} options={view.legDisciplines.map((d) => [d, d])} />
+                ) : undefined
+              }
+            />
+          )}
+          <ChartCard chart={view.legHeartRate} caption={SPORTS_CAPTIONS.legHeartRate} />
           <ChartCard chart={view.eventsPerYear} caption={SPORTS_CAPTIONS.eventsPerYear} />
         </>
       ) : (
         <EmptyCard title="Multisport events" text={`No triathlons, duathlons or other multisport events${period}.`} />
       )}
-      {/* Also for a race with typed-in splits but no recorded legs */}
-      <RaceBreakdown from={view.from} />
       {events.length > 0 && (
         <Card>
           <T style={{ fontWeight: '600' }}>Events</T>
@@ -94,30 +108,6 @@ function MultisportTab({ view }: { view: SportsView }) {
             ]}
           />
         </Card>
-      )}
-      {view.bricks.length ? (
-        <ChartCard chart={view.brickChart} height={300} caption={SPORTS_CAPTIONS.bricks}>
-          <Table
-            rows={[...view.bricks].reverse()}
-            rowKey={(b) => b.activity.id}
-            onRowPress={(b) => router.push(`/activity/${b.activity.parent_id ?? b.activity.id}`)}
-            columns={[
-              { label: 'Date', width: 84, render: (b) => formatDate(b.activity.date) },
-              { label: 'Run', width: 130, render: (b) => b.activity.name },
-              { label: 'Distance', width: 70, align: 'right', render: (b) => `${((b.activity.distance_meters ?? 0) / 1000).toFixed(1)} km` },
-              { label: 'Pace', width: 70, align: 'right', render: (b) => `${formatClock(b.pace)} /km` },
-              {
-                label: 'Normal',
-                width: 96,
-                align: 'right',
-                render: (b) => (b.normalPace !== null ? `${formatClock(b.normalPace)} /km (${b.normalCount})` : '–'),
-              },
-              { label: 'Diff', width: 70, align: 'right', render: (b) => (b.normalPace !== null ? `${signed(b.pace - b.normalPace)} s/km` : '–') },
-            ]}
-          />
-        </ChartCard>
-      ) : (
-        <EmptyCard title="Brick runs" text={`No brick runs yet${period}.`} />
       )}
     </>
   )
