@@ -12,6 +12,7 @@ from sqlalchemy import func
 from sqlmodel import col, select
 
 from app import fit_files, garmin_sync, strava, streams
+from app.campaigns import forget_activity
 from app.database import engine, require_id
 from app.errors import public_message
 from app.friends import friend_rows
@@ -293,6 +294,7 @@ def _delete_activity_rows(session, activity: Activity) -> None:
         ).all():
             session.delete(split)
         session.delete(result)
+    forget_activity(session, activity_id)
     session.delete(activity)
 
 

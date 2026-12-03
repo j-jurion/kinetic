@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import func, update
 from sqlalchemy.pool import StaticPool
@@ -9,8 +9,12 @@ from app.models import (
     Activity,
     ActivityFriend,
     BestEffort,
+    Campaign,
+    CampaignExclusion,
     Friend,
     FriendRequest,
+    Goal,
+    GoalLinkDismissal,
     Lap,
     RaceResult,
     RaceResultSplit,
@@ -150,6 +154,52 @@ class OwnershipTests(unittest.TestCase):
             session.commit()
         with UserSession(self.engine) as session:
             self.assertEqual(session.exec(select(FriendRequest)).all(), [])
+
+    def test_goals_and_campaigns_are_scoped(self):
+        current_owner.set("alice")
+        with UserSession(self.engine) as session:
+            campaign = Campaign(
+                name="Road to Rotterdam", start_date=date(2026, 1, 1), end_date=date(2026, 4, 12)
+            )
+            session.add(campaign)
+            session.commit()
+            session.refresh(campaign)
+            alice_campaign = campaign.id
+            goal = Goal(name="Rotterdam", campaign_id=campaign.id, activity_id=self.alice_activity)
+            session.add(goal)
+            session.commit()
+            session.refresh(goal)
+            alice_goal = goal.id
+            session.add(CampaignExclusion(campaign_id=campaign.id, activity_id=self.alice_activity))
+            session.add(GoalLinkDismissal(goal_id=goal.id, activity_id=self.alice_activity))
+            session.commit()
+        current_owner.set("bob")
+        with UserSession(self.engine) as session:
+            for model in (Campaign, Goal, CampaignExclusion, GoalLinkDismissal):
+                self.assertEqual(session.exec(select(model)).all(), [], model)
+            self.assertIsNone(session.get(Goal, alice_goal))
+        rejected = [
+            Goal(name="In Alice's campaign", campaign_id=alice_campaign),
+            Goal(name="Alice's race", activity_id=self.alice_activity),
+            Goal(name="For Alice", owner_id="alice"),
+            CampaignExclusion(campaign_id=alice_campaign, activity_id=self.bob_activity),
+            GoalLinkDismissal(goal_id=alice_goal, activity_id=self.bob_activity),
+        ]
+        for item in rejected:
+            with UserSession(self.engine) as session:
+                session.add(item)
+                with self.assertRaises(PermissionError, msg=repr(item)):
+                    session.commit()
+        with UserSession(self.engine) as session:
+            campaign = Campaign(
+                name="Bob's", start_date=date(2026, 1, 1), end_date=date(2026, 2, 1)
+            )
+            session.add(campaign)
+            session.commit()
+            session.refresh(campaign)
+            session.add(CampaignExclusion(campaign_id=campaign.id, activity_id=self.alice_activity))
+            with self.assertRaises(PermissionError):
+                session.commit()
 
 
 if __name__ == "__main__":

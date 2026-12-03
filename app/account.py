@@ -32,9 +32,10 @@ def delete_account_data(user_id: str) -> int:
     """Delete the account and all of its data in one transaction; returns the activity count.
 
     Removes its activities with their laps, best efforts, metrics, race results, friend tags
-    and dismissed together-suggestions; its friends and friend requests; its sessions and
-    integration tokens; its uploaded FIT files and its stored Garmin tokens. Other accounts
-    that had this account as a linked friend keep their friend record, as an unlinked one.
+    and dismissed together-suggestions; its goals and campaigns; its friends and friend
+    requests; its sessions and integration tokens; its uploaded FIT files and its stored
+    Garmin tokens. Other accounts that had this account as a linked friend keep their friend
+    record, as an unlinked one.
     """
     tables = SQLModel.metadata.tables
     activity, friend = tables["activity"], tables["friend"]
@@ -53,6 +54,15 @@ def delete_account_data(user_id: str) -> int:
         friend_ids = select(friend.c.id).where(friend.c.owner_id == user_id)
         race_ids = select(race.c.id).where(race.c.activity_id.in_(activity_ids))
         count = len(conn.execute(activity_ids).all())
+
+        campaign, goal = tables["campaign"], tables["goal"]
+        campaign_ids = select(campaign.c.id).where(campaign.c.owner_id == user_id)
+        goal_ids = select(goal.c.id).where(goal.c.owner_id == user_id)
+        exclusions, link_dismissals = tables["campaignexclusion"], tables["goallinkdismissal"]
+        conn.execute(delete(exclusions).where(exclusions.c.campaign_id.in_(campaign_ids)))
+        conn.execute(delete(link_dismissals).where(link_dismissals.c.goal_id.in_(goal_ids)))
+        conn.execute(delete(goal).where(goal.c.owner_id == user_id))
+        conn.execute(delete(campaign).where(campaign.c.owner_id == user_id))
 
         conn.execute(delete(split).where(split.c.race_result_id.in_(race_ids)))
         conn.execute(delete(race).where(race.c.activity_id.in_(activity_ids)))

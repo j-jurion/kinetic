@@ -10,7 +10,18 @@ from app import garmin_sync, streams
 from app.auth import COOKIE_NAME, AccessToken, IntegrationToken, User, password_hash
 from app.database import engine
 from app.main import fastapi_app
-from app.models import Activity, ActivityFriend, Friend, FriendRequest, Lap, RaceResult
+from app.models import (
+    Activity,
+    ActivityFriend,
+    Campaign,
+    CampaignExclusion,
+    Friend,
+    FriendRequest,
+    Goal,
+    GoalLinkDismissal,
+    Lap,
+    RaceResult,
+)
 from app.ownership import current_owner
 
 origin = {"Origin": "http://localhost:5173"}
@@ -64,6 +75,18 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
         activity.fit_file_path = str(fit)
         session.add(Lap(activity_id=run["id"], lap_number=1, duration_seconds=600))
         session.commit()
+    # A goal linked to the race, one with a dismissed race, and a campaign excluding the race
+    goal = post("/api/goals", {"name": "New year race", "date": "2026-01-01"}).json()
+    assert goal["activity_id"] == run["id"], goal
+    other = post("/api/goals", {"name": "Other", "date": "2026-01-01"}).json()
+    assert client.delete(f"/api/goals/{other['id']}/activity", headers=origin).status_code == 200
+    campaign = post(
+        "/api/campaigns",
+        {"start_date": "2025-12-01", "end_date": "2026-01-01", "goal_ids": [goal["id"]]},
+    ).json()
+    assert client.put(
+        f"/api/campaigns/{campaign['id']}/exclusions/{run['id']}", headers=origin
+    ).status_code == 204
     request_id = post("/api/friend-requests", {"username": "bob"}).json()["id"]
     post("/api/friend-requests", {"username": "carol"})
     assert post("/api/integrations/apple-health/token").status_code == 200
@@ -112,6 +135,8 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     assert count(ActivityFriend) == 0
     assert count(Friend, Friend.owner_id == alice) == 0
     assert count(FriendRequest) == 0
+    for model in (Goal, Campaign, CampaignExclusion, GoalLinkDismissal):
+        assert count(model) == 0, model
     assert not fit.exists()
     assert not Path(garmin_dir).exists()
 
