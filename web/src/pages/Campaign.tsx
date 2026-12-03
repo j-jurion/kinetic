@@ -1,0 +1,295 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Button, IconButton, LinearProgress, Tooltip } from '@mui/material'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api } from '../lib/api'
+import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format'
+import { campaignPeriod, campaignStateText, campaignWeeks, countdownText, daysUntil, mainGoal } from '@kinetic/shared/goals'
+import type { CampaignWeek } from '@kinetic/shared/goals'
+import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training'
+import { campaignVolumeChart } from '@kinetic/shared/charts/campaigns'
+import { fitnessChart } from '@kinetic/shared/charts/training'
+import { parseDate } from '@kinetic/shared/format'
+import type { Campaign, CampaignActivity, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
+import { ChartCard } from '../components/ChartCard'
+import { EmptyCard, Stat } from '../components/fields'
+import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
+import { GoalCard } from '../components/goals/GoalCard'
+import { Icon, SportIcon } from '../components/icons'
+import { useNotify } from '../components/Notify'
+import { PageHeader, SectionHeading } from '../components/PageHeader'
+import { PageLoading } from '../components/PageLoading'
+import { Plot } from '../components/Plot'
+import { useLatestRequest } from '../lib/useLatestRequest'
+import '../styles/goals.css'
+
+/** Days around a race goal's date in which its race may be picked by hand. */
+const PICK_DAYS = 3
+
+/** The campaign's activities by week, newest first, each with a button to take it out or put it back. */
+function ActivityWeeks({
+  weeks,
+  activities,
+  onToggle,
+}: {
+  weeks: CampaignWeek[]
+  activities: CampaignActivity[]
+  onToggle: (a: CampaignActivity) => void
+}) {
+  const byWeek = weeks
+    .map((w) => ({
+      week: w,
+      items: activities.filter((a) => {
+        const d = parseDate(a.date)
+        return d && d >= w.start && d < addDays(w.start, 7)
+      }),
+    }))
+    .filter((w) => w.items.length)
+    .reverse()
+  if (!byWeek.length) return <EmptyCard icon="directions_run">No activities in this campaign yet.</EmptyCard>
+  return (
+    <div className="column w-full gap-3">
+      {byWeek.map(({ week, items }) => (
+        <div key={week.number} className="card w-full campaign-week">
+          <div className="row items-center justify-between w-full">
+            <span className="card-label">
+              Week {week.number} · {formatDate(week.start)} – {formatDate(addDays(week.start, 6))}
+            </span>
+            <span className="text-caption text-grey-6">
+              {week.count} {week.count === 1 ? 'activity' : 'activities'} · {formatDuration(week.seconds)}
+            </span>
+          </div>
+          {[...items].reverse().map((a) => (
+            <div key={a.id} className={`row items-center no-wrap gap-3 w-full campaign-activity ${a.excluded ? 'campaign-activity--excluded' : ''}`}>
+              <SportIcon sport={a.sport} size={22} />
+              <Link to={`/activity/${a.id}`} className="column gap-0 min-w-0 flex-1 card-link">
+                <span className="text-weight-medium ellipsis">{a.name}</span>
+                <span className="text-caption text-grey-6">
+                  {formatDate(a.date)}
+                  {a.kind === 'race' ? ' · Race' : ''}
+                  {a.excluded ? ' · Not counted' : ''}
+                </span>
+              </Link>
+              <span className="text-caption text-grey-6 text-right campaign-activity-numbers">
+                {a.distance_meters ? `${formatDistance(a.distance_meters, a.sport)} · ` : ''}
+                {formatDuration(a.duration_seconds)}
+              </span>
+              <Tooltip title={a.excluded ? 'Count it in this campaign again' : 'Leave it out of this campaign'}>
+                <IconButton size="small" onClick={() => onToggle(a)} aria-label={a.excluded ? `Count ${a.name}` : `Leave out ${a.name}`}>
+                  <Icon name={a.excluded ? 'add_circle_outline' : 'remove_circle_outline'} size={18} />
+                </IconButton>
+              </Tooltip>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Fitness and form over the campaign, from the training overview (loaded on its own). */
+function CampaignFitness({ campaign }: { campaign: Campaign }) {
+  const [overview, setOverview] = useState<TrainingOverview | null>(null)
+  useEffect(() => {
+    api.get<TrainingOverview>('/training').then(setOverview).catch(() => setOverview(null))
+  }, [])
+  const view = useMemo(() => {
+    if (!overview) return null
+    const start = startOfDay(parseDate(campaign.start_date)!)
+    const end = addDays(startOfDay(parseDate(campaign.end_date)!), 1)
+    const days = fitnessSeries(overview.activities).filter((d) => d.date >= start && d.date < end)
+    if (!days.length) return null
+    return { first: days[0], last: days[days.length - 1], chart: fitnessChart(days, activitiesByDay(overview.activities)) }
+  }, [overview, campaign.start_date, campaign.end_date])
+  if (!view) return null
+  const band = formBand(view.last.tsb)
+  return (
+    <ChartCard caption="Fitness is your 6-week training load, fatigue your last week's; form is the difference. A rising fitness line is the campaign working; aim to be fresh on race day.">
+      <div className="stat-grid q-mb-sm">
+        <Stat label="Fitness at the start" value={Math.round(view.first.ctl)} />
+        <Stat label="Fitness now" value={Math.round(view.last.ctl)} valueClass="text-primary" />
+        <Stat label={`Form · ${band}`} value={`${view.last.tsb >= 0 ? '+' : ''}${Math.round(view.last.tsb)}`} />
+      </div>
+      <Plot data={view.chart[0]} layout={view.chart[1]} style={{ height: 380 }} />
+    </ChartCard>
+  )
+}
+
+export function CampaignPage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const notify = useNotify()
+  const [campaign, setCampaign] = useState<CampaignDetail | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [goals, setGoals] = useState<Goal[]>([])
+  const [campaigns, setCampaigns] = useState<Campaign[]>([])
+  const [editing, setEditing] = useState(false)
+  const [editingGoal, setEditingGoal] = useState<Goal | null | undefined>(undefined)
+  const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const latest = useLatestRequest()
+
+  const load = useCallback(() => {
+    latest(
+      api.get<CampaignDetail>(`/campaigns/${id}`).catch(() => {
+        setMissing(true)
+        return null
+      }),
+      setCampaign,
+    )
+    api.get<Goal[]>('/goals').then(setGoals).catch(() => {})
+    api.get<Campaign[]>('/campaigns').then(setCampaigns).catch(() => {})
+  }, [id, latest])
+  useEffect(load, [load])
+
+  const weeks = useMemo(() => (campaign ? campaignWeeks(campaign, campaign.activities) : []), [campaign])
+  const volume = useMemo(() => campaignVolumeChart(weeks), [weeks])
+
+  if (missing) return <EmptyCard icon="route">This campaign does not exist (any more).</EmptyCard>
+  if (!campaign) return <PageLoading />
+
+  const period = campaignPeriod(campaign)
+  const main = mainGoal(campaign.goals)
+  const counted = campaign.activities.filter((a) => !a.excluded)
+  const weeksSoFar = Math.max(1, Math.min(period.totalWeeks, Math.ceil(Math.max(1, period.elapsedDays) / 7)))
+
+  const run = async (action: Promise<unknown>, failed: string) => {
+    try {
+      await action
+      load()
+    } catch (error) {
+      notify(`${failed}: ${(error as Error).message}`, 'error')
+    }
+  }
+  const toggle = (a: CampaignActivity) =>
+    run(
+      a.excluded
+        ? api.delete(`/campaigns/${campaign.id}/exclusions/${a.id}`)
+        : api.put(`/campaigns/${campaign.id}/exclusions/${a.id}`),
+      'Failed to change the campaign',
+    )
+  const raceChoices = (g: Goal) =>
+    g.date
+      ? campaign.activities.filter((a) => {
+          const d = parseDate(a.date)
+          return d && Math.abs(daysUntil(g.date!, d)) <= PICK_DAYS
+        })
+      : []
+  const removeCampaign = async () => {
+    try {
+      await api.delete(`/campaigns/${campaign.id}`)
+      navigate('/goals')
+    } catch (error) {
+      notify(`Failed to delete: ${(error as Error).message}`, 'error')
+    }
+  }
+
+  const countdown = main?.date && period.state !== 'finished' ? `${main.name} ${countdownText(daysUntil(main.date)).toLowerCase()}` : null
+
+  return (
+    <>
+      <PageHeader
+        icon="route"
+        kicker={`Campaign · ${campaignStateText(period)}`}
+        title={campaign.name}
+        subtitle={
+          <>
+            {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}
+            {countdown && <> · {countdown}</>}
+          </>
+        }
+      >
+        <Button variant="outlined" startIcon={<Icon name="edit" size={18} />} onClick={() => setEditing(true)}>
+          Edit
+        </Button>
+        <Tooltip title="Delete campaign">
+          <IconButton onClick={() => setDeleting(true)} aria-label="Delete campaign">
+            <Icon name="delete_outline" />
+          </IconButton>
+        </Tooltip>
+      </PageHeader>
+
+      <div className="card w-full campaign-progress-card">
+        <div className="row items-center justify-between w-full">
+          <span className="card-label">{campaignStateText(period)}</span>
+          <span className="text-caption text-grey-6">
+            {period.state === 'active'
+              ? `${period.daysLeft} ${period.daysLeft === 1 ? 'day' : 'days'} to go`
+              : period.state === 'upcoming'
+                ? `${period.totalWeeks} weeks`
+                : `${period.totalWeeks} weeks done`}
+          </span>
+        </div>
+        <LinearProgress variant="determinate" value={period.fraction * 100} className="w-full campaign-progress" />
+        <div className="stat-grid">
+          <Stat label="Activities" value={campaign.activity_count} />
+          <Stat label="Time" value={formatDuration(campaign.duration_seconds)} />
+          <Stat label="Distance" value={formatDistance(campaign.distance_meters)} />
+          <Stat label="Per week" value={formatDuration(campaign.duration_seconds / weeksSoFar)} />
+        </div>
+      </div>
+      {campaign.notes && <div className="card w-full text-body2 campaign-notes">{campaign.notes}</div>}
+
+      <SectionHeading icon="flag">Goals</SectionHeading>
+      {campaign.goals.length ? (
+        <div className="w-full goals-grid">
+          {campaign.goals.map((g) => (
+            <GoalCard
+              key={g.id}
+              goal={g}
+              onEdit={() => setEditingGoal(g)}
+              onDelete={() => setDeletingGoal(g)}
+              raceChoices={raceChoices(g)}
+              onLinkRace={(activityId) => run(api.put(`/goals/${g.id}/activity`, { activity_id: activityId }), 'Failed to link the race')}
+              onUnlinkRace={() => run(api.delete(`/goals/${g.id}/activity`), 'Failed to unlink the race')}
+            />
+          ))}
+        </div>
+      ) : (
+        <EmptyCard icon="flag">This campaign has no goal yet.</EmptyCard>
+      )}
+      <Button startIcon={<Icon name="add" size={18} />} onClick={() => setEditingGoal(null)}>
+        Add a goal
+      </Button>
+
+      <SectionHeading icon="bar_chart">Training</SectionHeading>
+      <div className="w-full graphs-grid campaign-charts">
+        <ChartCard caption="Hours per week. Click a week to see its activities.">
+          <Plot data={volume[0]} layout={volume[1]} style={{ height: 380 }} />
+        </ChartCard>
+        <CampaignFitness campaign={campaign} />
+      </div>
+
+      <SectionHeading icon="list">
+        Activities ({counted.length}
+        {counted.length !== campaign.activities.length ? ` of ${campaign.activities.length}` : ''})
+      </SectionHeading>
+      <ActivityWeeks weeks={weeks} activities={campaign.activities} onToggle={toggle} />
+
+      <CampaignDialog open={editing} campaign={campaign} goals={goals} onClose={() => setEditing(false)} onSaved={load} />
+      <GoalDialog
+        open={editingGoal !== undefined}
+        goal={editingGoal ?? null}
+        campaigns={campaigns}
+        campaignId={campaign.id}
+        onClose={() => setEditingGoal(undefined)}
+        onSaved={load}
+      />
+      <ConfirmDialog
+        title={deletingGoal ? `Delete '${deletingGoal.name}'?` : null}
+        text="Its race stays marked as a race."
+        onClose={() => setDeletingGoal(null)}
+        onConfirm={() => {
+          const g = deletingGoal!
+          setDeletingGoal(null)
+          run(api.delete(`/goals/${g.id}`), 'Failed to delete')
+        }}
+      />
+      <ConfirmDialog
+        title={deleting ? `Delete '${campaign.name}'?` : null}
+        text="Its goals and activities stay; only the campaign goes."
+        onClose={() => setDeleting(false)}
+        onConfirm={removeCampaign}
+      />
+    </>
+  )
+}

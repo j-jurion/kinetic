@@ -1,0 +1,393 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Button, Checkbox, Chip, Dialog, DialogContent, FormControlLabel, InputAdornment, MenuItem, TextField } from '@mui/material'
+import { api } from '../lib/api'
+import { SPORTS, distanceLabel, sportLabel } from '@kinetic/shared/format'
+import {
+  GOAL_KIND_LABELS,
+  PRIORITY_LABELS,
+  PR_DISTANCES,
+  RACE_PRESETS,
+  campaignForm,
+  campaignPayload,
+  distanceInput,
+  distanceUnit,
+  goalForm,
+  goalPayload,
+  goalSummary,
+  mainGoal,
+  paceUnit,
+  parseDistanceInput,
+  roadToName,
+  switchTargetMode,
+} from '@kinetic/shared/goals'
+import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
+import { invalidTime } from '@kinetic/shared/forms'
+import { TIME_RULE } from '@kinetic/shared/time'
+import type { Campaign, Goal, GoalKind, GoalPriority } from '@kinetic/shared/types'
+import { Toggle } from './ChartCard'
+import { useNotify } from './Notify'
+
+const DIALOG_SX = { p: 2, width: 'min(600px, calc(100vw - 32px))', minWidth: { sm: 480 } }
+
+interface GoalDialogProps {
+  open: boolean
+  /** The goal to edit, or null for a new one. */
+  goal: Goal | null
+  campaigns: Campaign[]
+  /** The campaign a new goal goes in. */
+  campaignId?: number | null
+  onClose: () => void
+  onSaved: (goal: Goal) => void
+}
+
+/** Set or edit a goal: a race in a target time, or a PR. */
+export function GoalDialog({ open, goal, campaigns, campaignId = null, onClose, onSaved }: GoalDialogProps) {
+  const notify = useNotify()
+  const [form, setForm] = useState<GoalForm>(goalForm(null))
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (open) setForm(goalForm(goal, campaignId))
+  }, [open, goal, campaignId])
+
+  // A new distance or sport makes a pace mean another time: the exact time behind it goes
+  const set = <K extends keyof GoalForm>(key: K, value: GoalForm[K]) =>
+    setForm((f) => ({ ...f, [key]: value, ...(key === 'distance' || key === 'sport' ? { exactSeconds: null } : {}) }))
+  const isPr = form.kind === 'pr'
+  const sports = isPr ? Object.keys(PR_DISTANCES) : SPORTS
+  const meters = parseDistanceInput(form.distance, form.sport)
+  const targetInvalid = invalidTime(form.target)
+
+  const setKind = (kind: GoalKind) =>
+    setForm((f) => {
+      if (kind !== 'pr') return { ...f, kind }
+      // A PR is at one of the standard distances of a sport that records best efforts
+      const sport = PR_DISTANCES[f.sport] ? f.sport : 'running'
+      const distances = PR_DISTANCES[sport]
+      const current = parseDistanceInput(f.distance, sport)
+      const distance = distances.find((d) => d === current) ?? distances[1] ?? distances[0]
+      return { ...f, kind, sport, distance: distanceInput(distance, sport) }
+    })
+
+  const save = async () => {
+    const result = goalPayload(form)
+    if ('error' in result) {
+      notify(result.error, 'error')
+      return
+    }
+    setSaving(true)
+    try {
+      const saved = goal
+        ? await api.patch<Goal>(`/goals/${goal.id}`, result.payload)
+        : await api.post<Goal>('/goals', result.payload)
+      onClose()
+      onSaved(saved)
+    } catch (error) {
+      notify(`Failed to save: ${(error as Error).message}`, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth={false}>
+      <DialogContent className="column gap-4" sx={DIALOG_SX}>
+        <div className="row items-center justify-between w-full">
+          <div className="text-h6">{goal ? 'Edit goal' : 'New goal'}</div>
+          <Toggle<GoalKind>
+            label="Kind of goal"
+            value={form.kind}
+            onChange={setKind}
+            options={[
+              ['race', GOAL_KIND_LABELS.race],
+              ['pr', GOAL_KIND_LABELS.pr],
+            ]}
+          />
+        </div>
+        <TextField
+          label="Name"
+          placeholder={isPr ? 'Sub-20 5K' : 'Rotterdam Marathon'}
+          value={form.name}
+          onChange={(e) => set('name', e.target.value)}
+          className="w-full"
+          autoFocus
+        />
+        <div className="row no-wrap w-full gap-3">
+          <TextField select label="Sport" value={form.sport} onChange={(e) => set('sport', e.target.value)} className="flex-1">
+            {sports.map((s) => (
+              <MenuItem key={s} value={s}>
+                {sportLabel(s)}
+              </MenuItem>
+            ))}
+          </TextField>
+          {isPr ? (
+            <TextField
+              select
+              label="Distance"
+              value={meters ?? ''}
+              onChange={(e) => set('distance', distanceInput(Number(e.target.value), form.sport))}
+              className="flex-1"
+            >
+              {(PR_DISTANCES[form.sport] ?? []).map((d) => (
+                <MenuItem key={d} value={d}>
+                  {distanceLabel(d, form.sport)}
+                </MenuItem>
+              ))}
+            </TextField>
+          ) : (
+            <TextField
+              label="Distance"
+              value={form.distance}
+              onChange={(e) => set('distance', e.target.value)}
+              className="flex-1"
+              slotProps={{
+                input: { endAdornment: <InputAdornment position="end">{distanceUnit(form.sport)}</InputAdornment> },
+                htmlInput: { inputMode: 'decimal' },
+              }}
+            />
+          )}
+        </div>
+        {!isPr && RACE_PRESETS[form.sport] && (
+          <div className="row gap-2 w-full" style={{ marginTop: -8 }}>
+            {RACE_PRESETS[form.sport].map(([label, d]) => (
+              <Chip
+                key={label}
+                label={label}
+                size="small"
+                variant={meters === d ? 'filled' : 'outlined'}
+                color={meters === d ? 'primary' : 'default'}
+                onClick={() => set('distance', distanceInput(d, form.sport))}
+              />
+            ))}
+          </div>
+        )}
+        <div className="row no-wrap w-full gap-3 items-start">
+          <TextField
+            label={form.targetMode === 'pace' ? 'Target pace' : `Target time${isPr ? '' : ' (optional)'}`}
+            placeholder={form.targetMode === 'pace' ? 'M:SS' : 'H:MM:SS'}
+            value={form.target}
+            onChange={(e) => setForm((f) => ({ ...f, target: e.target.value, exactSeconds: null }))}
+            error={targetInvalid}
+            helperText={targetInvalid ? TIME_RULE : undefined}
+            className="flex-1"
+            slotProps={{
+              input:
+                form.targetMode === 'pace'
+                  ? { endAdornment: <InputAdornment position="end">{paceUnit(form.sport)}</InputAdornment> }
+                  : undefined,
+            }}
+          />
+          <div style={{ paddingTop: 8 }}>
+            <Toggle<TargetMode>
+              label="Enter the target as"
+              value={form.targetMode}
+              onChange={(mode) => setForm((f) => switchTargetMode(f, mode))}
+              options={[
+                ['time', 'Time'],
+                ['pace', 'Pace'],
+              ]}
+            />
+          </div>
+        </div>
+        <div className="row no-wrap w-full gap-3">
+          <TextField
+            label={isPr ? 'Deadline (dd-mm-yyyy, optional)' : 'Race date (dd-mm-yyyy)'}
+            value={form.date}
+            onChange={(e) => set('date', e.target.value)}
+            className="flex-1"
+          />
+          <TextField
+            select
+            label="Priority"
+            value={form.priority}
+            onChange={(e) => set('priority', e.target.value as GoalPriority)}
+            className="flex-1"
+          >
+            {(Object.keys(PRIORITY_LABELS) as GoalPriority[]).map((p) => (
+              <MenuItem key={p} value={p}>
+                {PRIORITY_LABELS[p]}
+              </MenuItem>
+            ))}
+          </TextField>
+        </div>
+        {!isPr && (
+          <TextField label="Location (optional)" value={form.location} onChange={(e) => set('location', e.target.value)} className="w-full" />
+        )}
+        <TextField
+          select
+          label="Campaign"
+          value={form.campaignId}
+          onChange={(e) => set('campaignId', e.target.value)}
+          className="w-full"
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+        >
+          <MenuItem value="">No campaign</MenuItem>
+          {campaigns.map((c) => (
+            <MenuItem key={c.id} value={String(c.id)}>
+              {c.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField label="Notes" value={form.notes} onChange={(e) => set('notes', e.target.value)} multiline minRows={2} className="w-full" />
+        <div className="row justify-end gap-2 w-full">
+          <Button color="inherit" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="contained" onClick={save} disabled={saving}>
+            {goal ? 'Save' : 'Set goal'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+interface CampaignDialogProps {
+  open: boolean
+  /** The campaign to edit, or null for a new one. */
+  campaign: Campaign | null
+  /** Every goal, to pick the campaign's goals from. */
+  goals: Goal[]
+  /** The goal a new campaign is made for. */
+  goal?: Goal | null
+  onClose: () => void
+  onSaved: (campaign: Campaign) => void
+}
+
+/** Start or edit a campaign: its goals, its period and its name ("Road to …" by default). */
+export function CampaignDialog({ open, campaign, goals, goal = null, onClose, onSaved }: CampaignDialogProps) {
+  const notify = useNotify()
+  const [form, setForm] = useState<CampaignForm>(campaignForm(null))
+  // A new campaign's dates follow its main goal until they are changed by hand
+  const [datesTouched, setDatesTouched] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    setForm(campaignForm(campaign, goal))
+    setDatesTouched(!!campaign)
+  }, [open, campaign, goal])
+
+  // Goals of other campaigns stay there; past goals are only offered when already picked
+  const choices = useMemo(
+    () => goals.filter((g) => g.campaign_id === null || g.campaign_id === campaign?.id),
+    [goals, campaign],
+  )
+  const picked = goals.filter((g) => form.goalIds.includes(g.id))
+  const main = mainGoal(picked)
+
+  const toggleGoal = (id: number) =>
+    setForm((f) => {
+      const goalIds = f.goalIds.includes(id) ? f.goalIds.filter((g) => g !== id) : [...f.goalIds, id]
+      if (datesTouched) return { ...f, goalIds }
+      const next = mainGoal(goals.filter((g) => goalIds.includes(g.id)))
+      const dates = campaignForm(null, next)
+      return { ...f, goalIds, start: dates.start, end: dates.end }
+    })
+
+  const setDate = (key: 'start' | 'end') => (value: string) => {
+    setDatesTouched(true)
+    setForm((f) => ({ ...f, [key]: value }))
+  }
+
+  const save = async () => {
+    const result = campaignPayload(form)
+    if ('error' in result) {
+      notify(result.error, 'error')
+      return
+    }
+    setSaving(true)
+    try {
+      const saved = campaign
+        ? await api.patch<Campaign>(`/campaigns/${campaign.id}`, { ...result.payload, name: result.payload.name ?? (main ? roadToName(main) : campaign.name) })
+        : await api.post<Campaign>('/campaigns', result.payload)
+      onClose()
+      onSaved(saved)
+    } catch (error) {
+      notify(`Failed to save: ${(error as Error).message}`, 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth={false}>
+      <DialogContent className="column gap-4" sx={DIALOG_SX}>
+        <div className="text-h6">{campaign ? 'Edit campaign' : 'New campaign'}</div>
+        <div className="column gap-0 w-full">
+          <div className="text-caption text-grey-6 q-mb-xs">Goals</div>
+          {choices.length === 0 ? (
+            <div className="text-body2 text-grey-6">No goals without a campaign. Set a goal first, or name the campaign below.</div>
+          ) : (
+            choices.map((g) => (
+              <FormControlLabel
+                key={g.id}
+                control={<Checkbox size="small" checked={form.goalIds.includes(g.id)} onChange={() => toggleGoal(g.id)} />}
+                label={
+                  <span>
+                    <span className="text-weight-medium">{g.name}</span>
+                    <span className="text-grey-6"> · {goalSummary(g) || sportLabel(g.sport)}</span>
+                  </span>
+                }
+              />
+            ))
+          )}
+        </div>
+        <TextField
+          label="Name"
+          placeholder={main ? roadToName(main) : 'Base building'}
+          value={form.name}
+          onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+          helperText={!form.name.trim() && main ? `Leave empty for “${roadToName(main)}”` : undefined}
+          className="w-full"
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <div className="row no-wrap w-full gap-3">
+          <TextField label="First day (dd-mm-yyyy)" value={form.start} onChange={(e) => setDate('start')(e.target.value)} className="flex-1" />
+          <TextField label="Last day (dd-mm-yyyy)" value={form.end} onChange={(e) => setDate('end')(e.target.value)} className="flex-1" />
+        </div>
+        <TextField label="Notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} multiline minRows={2} className="w-full" />
+        <div className="row justify-end gap-2 w-full">
+          <Button color="inherit" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="contained" onClick={save} disabled={saving}>
+            {campaign ? 'Save' : 'Start campaign'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Confirm deleting a goal or campaign. */
+export function ConfirmDialog({
+  title,
+  text,
+  action = 'Delete',
+  onClose,
+  onConfirm,
+}: {
+  title: string | null
+  text: string
+  action?: string
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  return (
+    <Dialog open={!!title} onClose={onClose}>
+      <DialogContent className="column gap-2" sx={{ p: 2 }}>
+        <div className="text-h6">{title}</div>
+        <div className="text-grey-6">{text}</div>
+        <div className="row justify-end gap-2 q-mt-md w-full">
+          <Button color="inherit" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="contained" color="error" onClick={onConfirm}>
+            {action}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

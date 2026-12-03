@@ -341,3 +341,66 @@ export interface MapData {
   routes: MapRoute[]
   counts: { drawn: number; total: number; without_gps: number }
 }
+
+// ── Goals and campaigns ──────────────────────────────────────────────────────
+
+export type GoalKind = 'race' | 'pr'
+export type GoalPriority = 'A' | 'B' | 'C'
+/**
+ * upcoming: still to come or not reached yet · awaiting: race day passed, no race linked ·
+ * achieved / missed: within / over the target · done: a race without a target time was run.
+ */
+export type GoalStatus = 'upcoming' | 'awaiting' | 'achieved' | 'missed' | 'done'
+
+/** A race in a target time or a PR to set (GET /api/goals). */
+export interface Goal {
+  id: number
+  kind: GoalKind
+  name: string
+  sport: string
+  distance_meters: number | null
+  target_seconds: number | null
+  /** The race day (YYYY-MM-DD); for a PR goal an optional deadline. */
+  date: string | null
+  location: string | null
+  priority: GoalPriority
+  notes: string | null
+  campaign_id: number | null
+  campaign_name: string | null
+  /** The race of a race goal, found automatically on its date or picked by hand. */
+  activity_id: number | null
+  marked_race: boolean
+  created_at: string
+  status: GoalStatus
+  /** The race time, or the fastest effort in a PR goal's period. */
+  result_seconds: number | null
+  result_activity_id: number | null
+  result_date: string | null
+}
+
+/** A period of training towards goals (GET /api/campaigns). */
+export interface Campaign {
+  id: number
+  name: string
+  start_date: string
+  end_date: string
+  notes: string | null
+  created_at: string
+  updated_at: string
+  goals: Goal[]
+  /** Totals of its activities, excluded ones left out. */
+  activity_count: number
+  distance_meters: number
+  duration_seconds: number
+  elevation_gain_meters: number
+}
+
+export interface CampaignActivity extends Activity {
+  /** Taken out of the campaign by hand. */
+  excluded: boolean
+}
+
+/** A campaign with every activity in its period (GET /api/campaigns/{id}). */
+export interface CampaignDetail extends Campaign {
+  activities: CampaignActivity[]
+}
