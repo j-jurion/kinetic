@@ -18,6 +18,10 @@ export const NAV_SECTIONS: [string, NavItem[]][] = [
     ],
   ],
   [
+    'Plan',
+    [['Goals', 'sports_score', '/goals']],
+  ],
+  [
     'Insights',
     [
       ['Graphs', 'bar_chart', '/graphs'],
@@ -43,6 +47,7 @@ export function pageTitle(path: string): string {
   if (path.startsWith('/activity/')) return 'Activity'
   if (path.startsWith('/best-efforts')) return 'Best Efforts'
   if (path.startsWith('/sync')) return 'Sync'
+  if (path.startsWith('/campaigns/')) return 'Campaign'
   const item = NAV_ITEMS.find(([, , to]) => to !== '/' && path.startsWith(to))
   return item ? item[0] : ''
 }

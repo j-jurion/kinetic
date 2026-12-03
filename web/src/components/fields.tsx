@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { IconButton, InputAdornment, MenuItem, TextField } from '@mui/material'
+import { Button, IconButton, InputAdornment, MenuItem, TextField } from '@mui/material'
 import { sportFilterOptions, yearOptions } from '@kinetic/shared/format'
 import { Icon } from './icons'
 
@@ -182,5 +182,19 @@ export function EmptyCard({ icon, iconClass = '', children }: { icon: string; ic
       </span>
       <div className="text-grey-6">{children}</div>
     </div>
+  )
+}
+
+/** Shown instead of a page whose data could not be loaded, with a way to try again. */
+export function LoadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <EmptyCard icon="cloud_off">
+      <div className="column items-center gap-2">
+        <span>{message}</span>
+        <Button variant="contained" size="small" onClick={onRetry}>
+          Try again
+        </Button>
+      </div>
+    </EmptyCard>
   )
 }

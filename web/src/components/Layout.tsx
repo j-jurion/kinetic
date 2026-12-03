@@ -152,7 +152,9 @@ export function Layout() {
                 end={to === '/'}
                 className={({ isActive }) => {
                   const active =
-                    isActive || (to === '/activities' && location.pathname.startsWith('/activity/'))
+                    isActive ||
+                    (to === '/activities' && location.pathname.startsWith('/activity/')) ||
+                    (to === '/goals' && location.pathname.startsWith('/campaigns/'))
                   return `nav-item ${active ? 'active' : ''}`
                 }}
               >
