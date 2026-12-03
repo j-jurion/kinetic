@@ -1,20 +1,14 @@
-import { useMemo } from 'react'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 import { formatDate, formatDuration, kindLabel } from '@kinetic/shared/format'
 import { formatRank } from '@kinetic/shared/forms'
-import { breakdownEvents } from '@kinetic/shared/performance'
-import type { MultisportEvent, RaceRow } from '@kinetic/shared/types'
+import type { RaceRow } from '@kinetic/shared/types'
 import { SportIcon } from '../components/Icon'
-import { RaceBreakdownCharts } from '../components/RaceBreakdown'
 import { Card, Caption, Empty, Loading, PageHeader, Screen, T } from '../components/ui'
 import { useApi } from '../lib/useApi'
 
 export default function RacesScreen() {
   const { data: results, reload } = useApi<RaceRow[]>('/races')
-  // Triathlons and duathlons from their recorded legs, so no splits need typing in
-  const { data: multisportEvents } = useApi<MultisportEvent[]>('/multisport')
-  const multisport = useMemo(() => breakdownEvents(results ?? [], multisportEvents ?? []), [results, multisportEvents])
 
   if (!results) return <Loading />
   return (
@@ -24,7 +18,6 @@ export default function RacesScreen() {
         title="Races"
         subtitle={`${results.length} ${results.length === 1 ? 'result' : 'results'} on record — official times, rankings and splits.`}
       />
-      {multisport.length > 0 && <RaceBreakdownCharts events={multisport} />}
       {results.length === 0 && <Empty icon="emoji_events">No race results recorded yet.</Empty>}
       {results.map((r) => {
         const a = r.activity
