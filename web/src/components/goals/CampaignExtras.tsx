@@ -16,6 +16,7 @@ import {
   phaseProgress,
   predictionText,
   predictionTrend,
+  volumeText,
   splitTable,
   tuneUpGoal,
 } from '@kinetic/shared/campaignTools'
@@ -23,7 +24,7 @@ import type { CampaignPhase, SplitStrategy } from '@kinetic/shared/campaignTools
 import { campaignWeeks } from '@kinetic/shared/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals'
 import { campaignCompareChart, predictionChart } from '@kinetic/shared/charts/campaigns'
-import type { BestEffortRow, Campaign, CampaignActivity, CampaignDetail, Goal } from '@kinetic/shared/types'
+import type { BestEffortRow, Campaign, CampaignActivity, CampaignDetail, Goal, TrainingActivity, TrainingOverview } from '@kinetic/shared/types'
 import { ChartCard, Toggle } from '../ChartCard'
 import { Stat } from '../fields'
 import { Icon, SportIcon } from '../icons'
@@ -72,16 +73,27 @@ export function PhaseProgress({ phases, totalWeeks }: { phases: CampaignPhase[];
 /** The main goal's predicted finish time over the campaign, from the best efforts of the 12 weeks before. */
 export function PredictionCard({ goal, campaign }: { goal: Goal; campaign: Campaign }) {
   const [efforts, setEfforts] = useState<BestEffortRow[] | null>(null)
+  const [runs, setRuns] = useState<TrainingActivity[] | null>(null)
   useEffect(() => {
     api
       .get<BestEffortRow[]>(`/best-efforts${qs({ sport: effortSport(goal.sport) })}`)
       .then(setEfforts)
       .catch(() => setEfforts([]))
   }, [goal.sport])
-  const points = useMemo(() => (efforts ? predictionTrend(goal, campaign, efforts) : []), [efforts, goal, campaign])
+  useEffect(() => {
+    api
+      .get<TrainingOverview>('/training')
+      .then((t) => setRuns(t.activities))
+      .catch(() => setRuns([]))
+  }, [])
+  const points = useMemo(
+    () => (efforts && runs ? predictionTrend(goal, campaign, efforts, new Date(), runs) : []),
+    [efforts, runs, goal, campaign],
+  )
   const chart = useMemo(() => predictionChart(points, goal.target_seconds), [points, goal.target_seconds])
-  if (!efforts) return null
+  if (!efforts || !runs) return null
   const latest = points[points.length - 1]
+  const volume = latest ? volumeText(latest, goal.distance_meters!) : null
   return (
     <ChartCard
       caption={
@@ -89,8 +101,9 @@ export function PredictionCard({ goal, campaign }: { goal: Goal; campaign: Campa
           <>
             {predictionText(goal, latest.seconds)}, from{' '}
             <Link to={`/activity/${latest.source.activity_id}`}>{latest.source.activity_name}</Link> on {formatDate(latest.source.date)} (
-            {formatDuration(latest.source.duration_seconds)}). Riegel&apos;s formula on your best effort of the last 12 weeks at the
-            distance closest to {goal.name}; a guide, not a promise.
+            {formatDuration(latest.source.duration_seconds)}){volume && <>, running {volume}</>}. Riegel&apos;s formula on your best
+            effort of the last 12 weeks at the distance closest to {goal.name}, slowed down when your weekly distance is short for the
+            race; a guide, not a promise.
           </>
         ) : (
           'No efforts of 3 km or more in the last 12 weeks to predict a finish time from yet.'
