@@ -17,7 +17,7 @@ import { Icon, SportIcon } from '../../components/Icon'
 import { useNotify } from '../../components/Notify'
 import { GoalCard } from '../../components/goals/GoalCard'
 import { CampaignSheet, GoalSheet, confirmRemove } from '../../components/goals/GoalSheets'
-import { CompareCampaigns, PaceBandSheet, PhaseStrip, PredictionCard, TuneUpRaces } from '../../components/goals/CampaignExtras'
+import { CompareCampaigns, PaceBandSheet, PhaseProgress, PredictionCard, TuneUpRaces } from '../../components/goals/CampaignExtras'
 import { Button, Caption, Card, Empty, IconButton, Loading, PageHeader, Screen, SectionHeading, Stat, StatGrid, T, useColors } from '../../components/ui'
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
@@ -214,9 +214,13 @@ export default function CampaignScreen() {
                 : `${period.totalWeeks} weeks done`}
           </Caption>
         </View>
-        <View style={{ height: 6, borderRadius: 3, backgroundColor: c.soft }}>
-          <View style={{ height: 6, borderRadius: 3, backgroundColor: c.primary, width: `${period.fraction * 100}%` }} />
-        </View>
+        {phases.length ? (
+          <PhaseProgress phases={phases} totalWeeks={period.totalWeeks} />
+        ) : (
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: c.soft }}>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: c.primary, width: `${period.fraction * 100}%` }} />
+          </View>
+        )}
         <StatGrid>
           <Stat label="Activities" value={campaign.activity_count} />
           <Stat label="Time" value={formatDuration(campaign.duration_seconds)} />
@@ -224,7 +228,6 @@ export default function CampaignScreen() {
           <Stat label="Per week" value={formatDuration(campaign.duration_seconds / weeksSoFar)} />
         </StatGrid>
       </Card>
-      <PhaseStrip phases={phases} totalWeeks={period.totalWeeks} />
       {!!campaign.notes && (
         <Card>
           <T muted>{campaign.notes}</T>

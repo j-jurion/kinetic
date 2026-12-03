@@ -16,7 +16,7 @@ import { ChartCard } from '../components/ChartCard'
 import { EmptyCard, LoadFailed, Stat } from '../components/fields'
 import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
 import { GoalCard } from '../components/goals/GoalCard'
-import { CompareCampaigns, PaceBandDialog, PhaseStrip, PredictionCard, TuneUpRaces } from '../components/goals/CampaignExtras'
+import { CompareCampaigns, PaceBandDialog, PhaseProgress, PredictionCard, TuneUpRaces } from '../components/goals/CampaignExtras'
 import { useGoalFriends } from '../lib/goalTools'
 import { Icon, SportIcon } from '../components/icons'
 import { useNotify } from '../components/Notify'
@@ -240,7 +240,11 @@ export function CampaignPage() {
                 : `${period.totalWeeks} weeks done`}
           </span>
         </div>
-        <LinearProgress variant="determinate" value={period.fraction * 100} className="w-full campaign-progress" />
+        {phases.length ? (
+          <PhaseProgress phases={phases} totalWeeks={period.totalWeeks} />
+        ) : (
+          <LinearProgress variant="determinate" value={period.fraction * 100} className="w-full campaign-progress" />
+        )}
         <div className="stat-grid">
           <Stat label="Activities" value={campaign.activity_count} />
           <Stat label="Time" value={formatDuration(campaign.duration_seconds)} />
@@ -248,7 +252,6 @@ export function CampaignPage() {
           <Stat label="Per week" value={formatDuration(campaign.duration_seconds / weeksSoFar)} />
         </div>
       </div>
-      <PhaseStrip phases={phases} totalWeeks={period.totalWeeks} />
       {campaign.notes && <div className="card w-full text-body2 campaign-notes">{campaign.notes}</div>}
 
       <SectionHeading icon="flag">Goals</SectionHeading>

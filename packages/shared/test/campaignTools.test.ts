@@ -8,6 +8,7 @@ import {
   goalsCalendar,
   halves,
   phaseOn,
+  phaseProgress,
   predictFrom,
   predictionText,
   predictionTrend,
@@ -57,6 +58,8 @@ describe('phases', () => {
     expect(phases[3].end).toEqual(at(2026, 4, 13))
     expect(phaseOn(phases, at(2026, 3, 30, 12))?.name).toBe('Taper')
     expect(phaseOn(phases, at(2026, 5, 1))).toBeNull()
+    expect(phases.map((p) => phaseProgress(p, at(2026, 3, 30, 12)))).toEqual([1, 1, 1, expect.closeTo(1 / 3 + 0.5 / 21, 2)])
+    expect(phaseProgress(phases[0], at(2025, 12, 1))).toBe(0)
   })
   it('keeps the taper in a short campaign', () => {
     const phases = campaignPhases({ start_date: '2026-03-23', end_date: '2026-04-12' }, goal())

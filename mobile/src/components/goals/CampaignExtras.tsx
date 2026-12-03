@@ -13,6 +13,7 @@ import {
   effortSport,
   halves,
   phaseOn,
+  phaseProgress,
   predictionText,
   predictionTrend,
   splitTable,
@@ -30,37 +31,34 @@ import { Button, Caption, Card, FormSheet, Select, Stat, StatGrid, T, Toggle, us
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
 
-/** The campaign's phases as a strip of weeks, the current one marked, with what it is for. */
-export function PhaseStrip({ phases, totalWeeks }: { phases: CampaignPhase[]; totalWeeks: number }) {
+/**
+ * The campaign's progress bar, split into its phases: each in its colour, filled up to today,
+ * with the current phase marked and what it is for.
+ */
+export function PhaseProgress({ phases, totalWeeks }: { phases: CampaignPhase[]; totalWeeks: number }) {
   const c = useColors()
   const current = phaseOn(phases)
-  if (!phases.length) return null
+  const now = new Date()
   return (
-    <Card style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', gap: 4 }} accessibilityRole="list" accessibilityLabel="Campaign phases">
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 3 }} accessibilityRole="list" accessibilityLabel="Campaign phases">
         {phases.map((p) => {
           const weeks = p.lastWeek - p.firstWeek + 1
+          const done = phaseProgress(p, now)
           const on = current?.name === p.name
-          const range = weeks === 1 ? `Wk ${p.firstWeek}` : `Wk ${p.firstWeek}–${p.lastWeek}`
+          const color = PHASE_COLORS[p.name]
           return (
             <View
               key={p.name}
               accessible
-              accessibilityLabel={`${p.name}, weeks ${p.firstWeek} to ${p.lastWeek}${on ? ', now' : ''}`}
-              style={{
-                flexGrow: weeks,
-                flexBasis: 0,
-                minWidth: 44,
-                paddingVertical: 6,
-                paddingHorizontal: 6,
-                borderRadius: 8,
-                borderTopWidth: 4,
-                borderColor: PHASE_COLORS[p.name],
-                backgroundColor: on ? `${PHASE_COLORS[p.name]}33` : c.soft,
-              }}
+              accessibilityLabel={`${p.name}, weeks ${p.firstWeek} to ${p.lastWeek}${on ? ', now' : done === 1 ? ', done' : ''}`}
+              style={{ flexGrow: weeks, flexBasis: 0, minWidth: 0, gap: 3 }}
             >
-              <T style={{ fontWeight: on ? '800' : '600', fontSize: 13 }} numberOfLines={1}>{p.name}</T>
-              <T muted style={{ fontSize: 12 }} numberOfLines={1}>{range}</T>
+              <View style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: `${color}38` }}>
+                <View style={{ height: 8, width: `${done * 100}%`, backgroundColor: color }} />
+              </View>
+              <T style={{ fontSize: 12, fontWeight: on ? '800' : '600', color: on ? color : c.muted }} numberOfLines={1}>{p.name}</T>
+              <T muted style={{ fontSize: 11 }} numberOfLines={1}>{weeks === 1 ? `Wk ${p.firstWeek}` : `Wk ${p.firstWeek}–${p.lastWeek}`}</T>
             </View>
           )
         })}
@@ -69,7 +67,7 @@ export function PhaseStrip({ phases, totalWeeks }: { phases: CampaignPhase[]; to
         {current ? PHASE_ADVICE[current.name] : `${totalWeeks} weeks, from base building to a taper before race day.`} Phases follow from the
         campaign&apos;s length and the main goal&apos;s distance.
       </Caption>
-    </Card>
+    </View>
   )
 }
 
