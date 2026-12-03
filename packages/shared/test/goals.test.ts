@@ -12,6 +12,7 @@ import {
   goalSummary,
   goalsLoadError,
   mainGoal,
+  nextGoals,
   paceFromTime,
   roadToName,
   signedDuration,
@@ -307,5 +308,20 @@ describe('timeline', () => {
     const layout = timelineLayout([], [pr], at(2026, 3, 1))!
     expect(layout.markers).toHaveLength(1)
     expect(layout.lanes).toBe(1)
+  })
+})
+
+describe('next goals', () => {
+  const today = at(2026, 12, 3)
+  it('puts the next A goal first, and mentions a goal before it', () => {
+    const seville = goal({ name: 'Seville', date: '2027-02-21', status: 'upcoming' })
+    const egmond = goal({ name: 'Egmond', date: '2027-01-10', priority: 'B', status: 'upcoming' })
+    const past = goal({ name: 'Berlin', date: '2026-09-27', status: 'achieved' })
+    expect(nextGoals([past, seville, egmond], today)).toEqual({ main: seville, sooner: egmond })
+  })
+  it('falls back to any open goal, and has none without one', () => {
+    const pr = goal({ kind: 'pr', date: null, priority: 'C', status: 'upcoming' })
+    expect(nextGoals([pr], today)).toEqual({ main: pr, sooner: null })
+    expect(nextGoals([goal({ status: 'missed' })], today)).toEqual({ main: null, sooner: null })
   })
 })

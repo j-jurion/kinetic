@@ -152,6 +152,19 @@ export function countdownText(days: number): string {
   return `in ${Math.floor(days / 7)} weeks`
 }
 
+/** The goals to show first: the next A goal, and an open goal that comes before it. */
+export function nextGoals(goals: Goal[], today = new Date()): { main: Goal | null; sooner: Goal | null } {
+  const open = goals
+    .filter((g) => g.status === 'upcoming' && (!g.date || daysUntil(g.date, today) >= 0))
+    .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.priority.localeCompare(b.priority))
+  const main = open.find((g) => g.priority === 'A') ?? open[0] ?? null
+  const sooner = main ? (open.find((g) => g !== main && g.date && main.date && g.date < main.date) ?? null) : null
+  return { main, sooner }
+}
+
+/** "Week 9 of 16": where an activity falls in a campaign. */
+export const campaignWeekText = (c: { week: number; weeks: number }) => `Week ${c.week} of ${c.weeks}`
+
 // ── Campaign period ──────────────────────────────────────────────────────────
 
 export type CampaignState = 'upcoming' | 'active' | 'finished'

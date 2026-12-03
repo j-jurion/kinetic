@@ -225,12 +225,38 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     with Session(engine) as session:
         assert session.get(Goal, pr["id"]).campaign_id is None
 
+    # ── An activity's goals and campaigns ─────────────────────────────────────
+    plan = client.get(f"/api/activities/{race}/plan").json()
+    assert [g["name"] for g in plan["goals"]] == ["Rotterdam Marathon"], plan
+    assert plan["campaigns"] == [{
+        "id": campaign["id"], "name": "Road to Rotterdam Marathon", "start_date": "2026-01-04",
+        "end_date": "2026-04-12", "week": 15, "weeks": 15, "excluded": False,
+    }], plan
+    # A leg answers for its event; an excluded event says so
+    swim_leg = client.get(f"/api/activities/{tri}/detail").json()["children"][0]["id"]
+    put(f"/api/campaigns/{campaign['id']}/exclusions/{tri}", status=204)
+    plan = client.get(f"/api/activities/{swim_leg}/plan").json()
+    assert plan["goals"] == [] and plan["campaigns"][0]["excluded"], plan
+    delete(f"/api/campaigns/{campaign['id']}/exclusions/{tri}")
+    # The fastest effort of a reached PR goal; nothing outside any campaign
+    plan = client.get(f"/api/activities/{five_k}/plan").json()
+    assert {g["name"] for g in plan["goals"]} >= {"Sub-21 5K"} and plan["campaigns"] == [], plan
+    # Opening a race that was synced after its goal links them
+    late = post("/api/goals", {"name": "Late 10K", "distance_meters": 10000, "date": "2026-05-03"})
+    late_race = add("Late 10K", datetime(2026, 5, 3, 9))
+    plan = client.get(f"/api/activities/{late_race}/plan").json()
+    assert [g["id"] for g in plan["goals"]] == [late["id"]], plan
+    # The races list shows the goal a race was run for
+    rows = {r["activity"]["id"]: r for r in client.get("/api/races").json()}
+    assert rows[race]["goal"]["name"] == "Rotterdam Marathon", rows[race]
+
     # ── Other accounts ────────────────────────────────────────────────────────
     login("bob")
     assert client.get("/api/goals").json() == []
     assert client.get("/api/campaigns").json() == []
     assert client.get(f"/api/campaigns/{campaign['id']}").status_code == 404
     assert client.get(f"/api/goals/{goal_id}").status_code == 404
+    assert client.get(f"/api/activities/{race}/plan").status_code == 404
     assert client.patch(f"/api/goals/{goal_id}", json={"name": "Mine"},
                         headers=origin).status_code == 404
     post("/api/goals", {"name": "Sneaky", "date": "2026-04-12",
