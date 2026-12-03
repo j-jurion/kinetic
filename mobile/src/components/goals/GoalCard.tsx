@@ -8,6 +8,7 @@ import {
   countdownText,
   daysUntil,
   goalSummary,
+  namesText,
   signedDuration,
   targetMargin,
   targetPace,
@@ -102,9 +103,13 @@ interface Props {
   raceChoices?: Activity[]
   onLinkRace?: (activityId: number) => void
   onUnlinkRace?: () => void
+  /** Friends with the same race. */
+  friends?: string[]
+  /** Opens the pace band; offered when the goal has a distance and a target. */
+  onPaceBand?: () => void
 }
 
-export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign, raceChoices, onLinkRace, onUnlinkRace }: Props) {
+export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
   const c = useColors()
   const pace = targetPace(goal)
   const margin = targetMargin(goal)
@@ -124,6 +129,11 @@ export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign
             <GoalStatusPill status={goal.status} />
           </View>
           {!!summary && <Caption>{summary}</Caption>}
+          {!!friends?.length && (
+            <Caption>
+              {namesText(friends)} {friends.length === 1 ? 'has' : 'have'} this race too
+            </Caption>
+          )}
           {showCampaign && goal.campaign_id !== null && (
             <Button
               title={goal.campaign_name ?? 'Campaign'}
@@ -134,6 +144,9 @@ export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign
           )}
         </View>
         <View style={{ flexDirection: 'row' }}>
+          {onPaceBand && !!goal.distance_meters && !!goal.target_seconds && (
+            <IconButton icon="speed" size={20} onPress={onPaceBand} label={`Pace band for ${goal.name}`} />
+          )}
           {onEdit && <IconButton icon="edit" size={20} onPress={onEdit} label={`Edit ${goal.name}`} />}
           {onDelete && <IconButton icon="delete_outline" size={20} onPress={onDelete} label={`Delete ${goal.name}`} />}
         </View>

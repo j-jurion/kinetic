@@ -6,6 +6,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+from sqlmodel import Session as AnyAccountSession
 from sqlmodel import col, select
 
 from app.campaigns import (
@@ -24,6 +25,7 @@ from app.models import (
     Activity,
     Campaign,
     CampaignExclusion,
+    Friend,
     Goal,
     GoalKind,
     GoalLinkDismissal,
@@ -31,6 +33,7 @@ from app.models import (
     SportType,
 )
 from app.ownership import UserSession as Session
+from app.ownership import current_owner
 from app.routes.common import activity_dump, dump, fetch_activity
 
 router = APIRouter()
@@ -218,6 +221,69 @@ def create_goal(data: GoalIn) -> dict:
         session.refresh(goal)
         sync_race_links(session, [goal])
         return _goal_dump(session, goal)
+
+
+# A friend's race is the same race when its distance is within this share of the goal's
+_SAME_RACE = 0.1
+
+
+def _same_race(mine: Goal, theirs: Goal) -> bool:
+    if mine.date != theirs.date or not same_sport(mine.sport, theirs.sport):
+        return False
+    if not mine.distance_meters or not theirs.distance_meters:
+        return True
+    return abs(mine.distance_meters - theirs.distance_meters) <= _SAME_RACE * mine.distance_meters
+
+
+@router.get("/goals/friends")
+def goals_with_friends() -> list[dict]:
+    """Race goals that friends have too: the same race day, sport and distance.
+
+    Only friends linked to their own account count, and only while the friendship is mutual
+    (as for activities done together, see app/together.py). Their goals are read only to find
+    these matches: the answer names the friend, nothing of the friend's goal.
+    """
+    owner_id = current_owner.get()
+    with Session(engine) as session:
+        mine = list(
+            session.exec(
+                select(Goal).where(Goal.kind == GoalKind.race, col(Goal.date).is_not(None))
+            ).all()
+        )
+        linked = list(session.exec(select(Friend).where(col(Friend.user_id).is_not(None))).all())
+    if not mine or not linked:
+        return []
+    with AnyAccountSession(engine) as session:
+        mutual = set(
+            session.exec(
+                select(Friend.owner_id).where(
+                    col(Friend.owner_id).in_([f.user_id for f in linked]),
+                    Friend.user_id == owner_id,
+                )
+            ).all()
+        )
+        friends = [f for f in linked if f.user_id in mutual]
+        if not friends:
+            return []
+        theirs = list(
+            session.exec(
+                select(Goal).where(
+                    col(Goal.owner_id).in_([f.user_id for f in friends]),
+                    Goal.kind == GoalKind.race,
+                    col(Goal.date).in_({g.date for g in mine}),
+                )
+            ).all()
+        )
+    result = []
+    for goal in mine:
+        names = [
+            {"id": f.id, "name": f.name}
+            for f in friends
+            if any(t.owner_id == f.user_id and _same_race(goal, t) for t in theirs)
+        ]
+        if names:
+            result.append({"goal_id": goal.id, "friends": names})
+    return result
 
 
 @router.get("/goals/{goal_id}")

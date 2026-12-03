@@ -6,7 +6,9 @@ import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/form
 import { campaignPeriod, campaignStateText, campaignWeeks, countdownText, daysUntil, goalsLoadError, mainGoal } from '@kinetic/shared/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals'
 import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training'
-import { campaignVolumeChart } from '@kinetic/shared/charts/campaigns'
+import { campaignVolumeChart, withPhaseBands } from '@kinetic/shared/charts/campaigns'
+import { campaignPhases, canPredict, phaseOn, tuneUpRaces } from '@kinetic/shared/campaignTools'
+import type { CampaignPhase } from '@kinetic/shared/campaignTools'
 import { fitnessChart } from '@kinetic/shared/charts/training'
 import { parseDate } from '@kinetic/shared/format'
 import type { Campaign, CampaignActivity, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
@@ -14,6 +16,8 @@ import { ChartCard } from '../components/ChartCard'
 import { EmptyCard, LoadFailed, Stat } from '../components/fields'
 import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
 import { GoalCard } from '../components/goals/GoalCard'
+import { CompareCampaigns, PaceBandDialog, PhaseStrip, PredictionCard, TuneUpRaces } from '../components/goals/CampaignExtras'
+import { useGoalFriends } from '../lib/goalTools'
 import { Icon, SportIcon } from '../components/icons'
 import { useNotify } from '../components/Notify'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
@@ -87,7 +91,7 @@ function ActivityWeeks({
 }
 
 /** Fitness and form over the campaign, from the training overview (loaded on its own). */
-function CampaignFitness({ campaign }: { campaign: Campaign }) {
+function CampaignFitness({ campaign, phases }: { campaign: Campaign; phases: CampaignPhase[] }) {
   const [overview, setOverview] = useState<TrainingOverview | null>(null)
   useEffect(() => {
     api.get<TrainingOverview>('/training').then(setOverview).catch(() => setOverview(null))
@@ -98,8 +102,12 @@ function CampaignFitness({ campaign }: { campaign: Campaign }) {
     const end = addDays(startOfDay(parseDate(campaign.end_date)!), 1)
     const days = fitnessSeries(overview.activities).filter((d) => d.date >= start && d.date < end)
     if (!days.length) return null
-    return { first: days[0], last: days[days.length - 1], chart: fitnessChart(days, activitiesByDay(overview.activities)) }
-  }, [overview, campaign.start_date, campaign.end_date])
+    return {
+      first: days[0],
+      last: days[days.length - 1],
+      chart: withPhaseBands(fitnessChart(days, activitiesByDay(overview.activities)), phases, { labels: false }),
+    }
+  }, [overview, campaign.start_date, campaign.end_date, phases])
   if (!view) return null
   const band = formBand(view.last.tsb)
   return (
@@ -127,6 +135,8 @@ export function CampaignPage() {
   const [editingGoal, setEditingGoal] = useState<Goal | null | undefined>(undefined)
   const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [paceBand, setPaceBand] = useState<Goal | null>(null)
+  const friends = useGoalFriends()
   const latest = useLatestRequest()
 
   const load = useCallback(() => {
@@ -149,7 +159,8 @@ export function CampaignPage() {
   useEffect(load, [load])
 
   const weeks = useMemo(() => (campaign ? campaignWeeks(campaign, campaign.activities) : []), [campaign])
-  const volume = useMemo(() => campaignVolumeChart(weeks), [weeks])
+  const phases = useMemo(() => (campaign ? campaignPhases(campaign, mainGoal(campaign.goals)) : []), [campaign])
+  const volume = useMemo(() => withPhaseBands(campaignVolumeChart(weeks), phases), [weeks, phases])
 
   if (missing) return <EmptyCard icon="route">This campaign does not exist (any more).</EmptyCard>
   if (error && !campaign) return <LoadFailed message={error} onRetry={load} />
@@ -191,13 +202,15 @@ export function CampaignPage() {
     }
   }
 
+  const phase = period.state === 'active' ? phaseOn(phases) : null
+  const tuneUps = tuneUpRaces(campaign.activities, campaign.goals)
   const countdown = main?.date && period.state !== 'finished' ? `${main.name} ${countdownText(daysUntil(main.date)).toLowerCase()}` : null
 
   return (
     <>
       <PageHeader
         icon="route"
-        kicker={`Campaign · ${campaignStateText(period)}`}
+        kicker={`Campaign · ${campaignStateText(period)}${phase ? ` · ${phase.name}` : ''}`}
         title={campaign.name}
         subtitle={
           <>
@@ -235,6 +248,7 @@ export function CampaignPage() {
           <Stat label="Per week" value={formatDuration(campaign.duration_seconds / weeksSoFar)} />
         </div>
       </div>
+      <PhaseStrip phases={phases} totalWeeks={period.totalWeeks} />
       {campaign.notes && <div className="card w-full text-body2 campaign-notes">{campaign.notes}</div>}
 
       <SectionHeading icon="flag">Goals</SectionHeading>
@@ -249,6 +263,8 @@ export function CampaignPage() {
               raceChoices={raceChoices(g)}
               onLinkRace={(activityId) => run(api.put(`/goals/${g.id}/activity`, { activity_id: activityId }), 'Failed to link the race')}
               onUnlinkRace={() => run(api.delete(`/goals/${g.id}/activity`), 'Failed to unlink the race')}
+              onPaceBand={() => setPaceBand(g)}
+              friends={friends.get(g.id)}
             />
           ))}
         </div>
@@ -258,14 +274,22 @@ export function CampaignPage() {
       <Button startIcon={<Icon name="add" size={18} />} onClick={() => setEditingGoal(null)}>
         Add a goal
       </Button>
+      <TuneUpRaces races={tuneUps} campaignId={campaign.id} onAdded={load} />
+      {main && canPredict(main) && period.state !== 'upcoming' && (
+        <>
+          <SectionHeading icon="query_stats">Prediction</SectionHeading>
+          <PredictionCard goal={main} campaign={campaign} />
+        </>
+      )}
 
       <SectionHeading icon="bar_chart">Training</SectionHeading>
       <div className="w-full graphs-grid campaign-charts">
-        <ChartCard caption="Hours per week. Click a week to see its activities.">
+        <ChartCard caption="Hours per week, with the campaign's phases behind them. Click a week to see its activities.">
           <Plot data={volume[0]} layout={volume[1]} style={{ height: 380 }} />
         </ChartCard>
-        <CampaignFitness campaign={campaign} />
+        <CampaignFitness campaign={campaign} phases={phases} />
       </div>
+      <CompareCampaigns campaign={campaign} weeks={weeks} campaigns={campaigns} />
 
       <SectionHeading icon="list">
         Activities ({counted.length}
@@ -273,6 +297,7 @@ export function CampaignPage() {
       </SectionHeading>
       <ActivityWeeks weeks={weeks} activities={campaign.activities} onToggle={toggle} />
 
+      <PaceBandDialog goal={paceBand} onClose={() => setPaceBand(null)} />
       <CampaignDialog open={editing} campaign={campaign} goals={goals} onClose={() => setEditing(false)} onSaved={load} />
       <GoalDialog
         open={editingGoal !== undefined}

@@ -2,8 +2,10 @@
 
 import type { Data, Layout, Shape } from 'plotly.js-dist-min'
 import { weekUrl, withLinks } from '../chartLinks'
-import { formatDate, parseDate } from '../format'
+import { distanceLabel, formatDate, formatDuration, parseDate } from '../format'
 import type { CampaignWeek } from '../goals'
+import { PHASE_COLORS, alignedWeeks } from '../campaignTools'
+import type { CampaignPhase, PredictionPoint } from '../campaignTools'
 import type { Campaign, Goal } from '../types'
 import { DISCIPLINES, DISCIPLINE_COLORS, addDays, dayKey } from '../training'
 import { noDataLayout } from './theme'
@@ -73,6 +75,63 @@ function dayRange(traces: Data[]): [string, string] | null {
   return [days[0].slice(0, 10), days[days.length - 1].slice(0, 10)]
 }
 
+interface Band {
+  label: string
+  /** First day and the day after the last, YYYY-MM-DD. */
+  start: string
+  end: string
+  color: string
+}
+
+/**
+ * A date chart with bands drawn behind it (labelled unless ``labels`` is false) and dotted
+ * lines on some days. Bands are clipped to the days the chart shows, so they never widen it.
+ */
+function withBands(chart: Chart, bands: Band[], lines: { day: string; color: string }[], labels: boolean, opacity: number): Chart {
+  const [traces, layout] = chart
+  const range = dayRange(traces)
+  if (!range) return chart
+  const [first, last] = range
+  // Labels are placed on the paper: Plotly widens a date axis to fit labels placed on it
+  const span = Date.parse(last) - Date.parse(first)
+  const paperX = (day: string) => (span > 0 ? (Date.parse(day) - Date.parse(first)) / span : 0)
+  const shapes: Partial<Shape>[] = []
+  const annotations: NonNullable<Layout['annotations']> = []
+  for (const band of bands) {
+    const x0 = band.start > first ? band.start : first
+    const x1 = band.end < last ? band.end : last
+    if (x0 >= x1) continue
+    shapes.push({
+      type: 'rect', xref: 'x', yref: 'paper', x0, x1, y0: 0, y1: 1,
+      fillcolor: band.color, opacity, line: { width: 0 }, layer: 'below',
+    })
+    if (!labels) continue
+    // Near the right edge a label ends where its band does, so it is not cut off
+    const atEnd = paperX(x0) > 0.8
+    annotations.push({
+      xref: 'paper', yref: 'paper', x: paperX(atEnd ? x1 : x0), y: 1, xanchor: atEnd ? 'right' : 'left',
+      yanchor: 'top', showarrow: false, text: band.label, font: { size: 10, color: band.color },
+      xshift: atEnd ? -4 : 4, yshift: -2,
+    })
+  }
+  for (const line of lines) {
+    if (line.day < first || line.day > last) continue
+    shapes.push({
+      type: 'line', xref: 'x', yref: 'paper', x0: line.day, x1: line.day, y0: 0, y1: 1,
+      line: { color: line.color, width: 1.5, dash: 'dot' }, layer: 'below',
+    })
+  }
+  if (!shapes.length) return chart
+  return [
+    traces,
+    {
+      ...layout,
+      shapes: [...(layout.shapes ?? []), ...shapes],
+      annotations: [...(layout.annotations ?? []), ...annotations],
+    },
+  ]
+}
+
 /**
  * A date chart with the campaigns drawn behind it as bands (labelled unless ``labels`` is
  * false), and race goals as dotted lines. Bands are clipped to the days the chart shows, so
@@ -84,49 +143,91 @@ export function withCampaignBands(
   goals: Pick<Goal, 'kind' | 'date'>[] = [],
   { labels = true }: { labels?: boolean } = {},
 ): Chart {
-  const [traces, layout] = chart
-  const range = dayRange(traces)
-  if (!range) return chart
-  const [first, last] = range
-  // Labels are placed on the paper: Plotly widens a date axis to fit labels placed on it
-  const span = Date.parse(last) - Date.parse(first)
-  const paperX = (day: string) => (span > 0 ? (Date.parse(day) - Date.parse(first)) / span : 0)
-  const shapes: Partial<Shape>[] = []
-  const annotations: NonNullable<Layout['annotations']> = []
-  for (const campaign of campaigns) {
+  const bands = campaigns.flatMap((campaign): Band[] => {
     const end = parseDate(campaign.end_date)
-    if (!end) continue
-    const x0 = campaign.start_date > first ? campaign.start_date : first
-    const after = dayKey(addDays(end, 1))
-    const x1 = after < last ? after : last
-    if (x0 >= x1) continue
-    shapes.push({
-      type: 'rect', xref: 'x', yref: 'paper', x0, x1, y0: 0, y1: 1,
-      fillcolor: BAND_COLOR, opacity: 0.07, line: { width: 0 }, layer: 'below',
-    })
-    if (!labels) continue
-    // Near the right edge a label ends where its band does, so it is not cut off
-    const atEnd = paperX(x0) > 0.8
-    annotations.push({
-      xref: 'paper', yref: 'paper', x: paperX(atEnd ? x1 : x0), y: 1, xanchor: atEnd ? 'right' : 'left',
-      yanchor: 'top', showarrow: false, text: campaign.name, font: { size: 10, color: BAND_COLOR },
-      xshift: atEnd ? -4 : 4, yshift: -2,
-    })
-  }
-  for (const goal of goals) {
-    if (goal.kind !== 'race' || !goal.date || goal.date < first || goal.date > last) continue
-    shapes.push({
-      type: 'line', xref: 'x', yref: 'paper', x0: goal.date, x1: goal.date, y0: 0, y1: 1,
-      line: { color: BAND_COLOR, width: 1.5, dash: 'dot' }, layer: 'below',
-    })
-  }
-  if (!shapes.length) return chart
+    return end ? [{ label: campaign.name, start: campaign.start_date, end: dayKey(addDays(end, 1)), color: BAND_COLOR }] : []
+  })
+  const lines = goals.filter((g) => g.kind === 'race' && g.date).map((g) => ({ day: g.date!, color: BAND_COLOR }))
+  return withBands(chart, bands, lines, labels, 0.07)
+}
+
+/** A date chart with a campaign's phases (base, build, peak, taper) as coloured bands. */
+export function withPhaseBands(chart: Chart, phases: CampaignPhase[], { labels = true }: { labels?: boolean } = {}): Chart {
+  const bands = phases.map((p): Band => ({ label: p.name, start: dayKey(p.start), end: dayKey(p.end), color: PHASE_COLORS[p.name] }))
+  return withBands(chart, bands, [], labels, 0.08)
+}
+
+/** The predicted finish time over the campaign against the target (a dashed line). */
+export function predictionChart(points: PredictionPoint[], target: number | null): Chart {
+  const title = 'Predicted finish time'
+  if (!points.length) return [[], noDataLayout(title)]
+  const minutes = (s: number) => s / 60
+  const sources = points.map(
+    (p) => `${formatDuration(Math.round(p.seconds))}<br>from ${p.source.activity_name}: ${distanceLabel(p.source.distance_meters, 'running')} in ${formatDuration(p.source.duration_seconds)}`,
+  )
+  const values = points.map((p) => minutes(p.seconds))
+  const all = target ? [...values, minutes(target)] : values
+  const pad = Math.max(2, (Math.max(...all) - Math.min(...all)) * 0.15)
+  return [
+    [
+      {
+        type: 'scatter',
+        mode: 'lines+markers',
+        x: points.map((p) => dayKey(p.day)),
+        y: values,
+        name: 'Predicted',
+        line: { color: BAND_COLOR, width: 2.5 },
+        marker: { size: 6 },
+        customdata: sources as never,
+        hovertemplate: '%{x|%d-%m-%Y}<br>Predicted %{customdata}<extra></extra>',
+      },
+    ],
+    {
+      title: { text: title },
+      hovermode: 'closest',
+      xaxis: { type: 'date', tickformat: '%d %b' },
+      yaxis: { title: { text: 'Minutes' }, range: [Math.min(...all) - pad, Math.max(...all) + pad] },
+      showlegend: false,
+      margin: { l: 55, r: 20, t: 50, b: 40 },
+      shapes: target
+        ? [{ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: minutes(target), y1: minutes(target), line: { color: '#22c55e', width: 1.5, dash: 'dash' } }]
+        : [],
+      annotations: target
+        ? [{ xref: 'paper', x: 1, xanchor: 'right', yref: 'y', y: minutes(target), yanchor: 'bottom', showarrow: false, text: `Target ${formatDuration(target)}`, font: { size: 10, color: '#22c55e' } }]
+        : [],
+    },
+  ]
+}
+
+const COMPARE_COLORS = ['#f97316', '#8b5cf6', '#9ca3af']
+
+/** Hours per week of campaigns lined up by weeks to race day. */
+export function campaignCompareChart(series: { name: string; weeks: CampaignWeek[] }[]): Chart {
+  const title = 'Weekly hours, by weeks to race day'
+  if (!series.some((s) => s.weeks.length)) return [[], noDataLayout(title)]
+  const traces: Data[] = series.map((s, i) => {
+    const weeks = alignedWeeks(s.weeks).filter((w) => !w.week.future)
+    return {
+      type: 'scatter',
+      mode: 'lines+markers',
+      x: weeks.map((w) => w.offset),
+      y: weeks.map((w) => w.week.seconds / 3600),
+      name: s.name,
+      line: { color: COMPARE_COLORS[i % COMPARE_COLORS.length], width: i ? 1.5 : 2.5, dash: i ? 'dot' : 'solid' },
+      marker: { size: i ? 4 : 6 },
+      customdata: weeks.map((w) => `Week ${w.week.number}`) as never,
+      hovertemplate: `${s.name}<br>%{customdata}: %{y:.1f} h<extra></extra>`,
+    }
+  })
   return [
     traces,
     {
-      ...layout,
-      shapes: [...(layout.shapes ?? []), ...shapes],
-      annotations: [...(layout.annotations ?? []), ...annotations],
+      title: { text: title },
+      hovermode: 'x unified',
+      xaxis: { title: { text: 'Weeks to race day' }, dtick: 2, zeroline: false },
+      yaxis: { title: { text: 'Hours' }, rangemode: 'tozero' },
+      legend: { orientation: 'h', y: -0.25, x: 0 },
+      margin: { l: 55, r: 20, t: 50, b: 60 },
     },
   ]
 }

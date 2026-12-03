@@ -7,7 +7,9 @@ import { formatDate, formatDistance, formatDuration, parseDate } from '@kinetic/
 import { campaignPeriod, campaignStateText, campaignWeeks, countdownText, daysUntil, goalsLoadError, mainGoal } from '@kinetic/shared/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals'
 import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training'
-import { campaignVolumeChart } from '@kinetic/shared/charts/campaigns'
+import { campaignVolumeChart, withPhaseBands } from '@kinetic/shared/charts/campaigns'
+import { campaignPhases, canPredict, phaseOn, tuneUpRaces } from '@kinetic/shared/campaignTools'
+import type { CampaignPhase } from '@kinetic/shared/campaignTools'
 import { fitnessChart } from '@kinetic/shared/charts/training'
 import type { Campaign, CampaignActivity, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { ChartCard } from '../../components/ChartCard'
@@ -15,9 +17,11 @@ import { Icon, SportIcon } from '../../components/Icon'
 import { useNotify } from '../../components/Notify'
 import { GoalCard } from '../../components/goals/GoalCard'
 import { CampaignSheet, GoalSheet, confirmRemove } from '../../components/goals/GoalSheets'
+import { CompareCampaigns, PaceBandSheet, PhaseStrip, PredictionCard, TuneUpRaces } from '../../components/goals/CampaignExtras'
 import { Button, Caption, Card, Empty, IconButton, Loading, PageHeader, Screen, SectionHeading, Stat, StatGrid, T, useColors } from '../../components/ui'
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
+import { useGoalFriends } from '../../lib/goalFriends'
 
 /** Days around a race goal's date in which its race may be picked by hand. */
 const PICK_DAYS = 3
@@ -80,7 +84,7 @@ function ActivityWeeks({ weeks, activities, onToggle }: { weeks: CampaignWeek[];
 }
 
 /** Fitness and form over the campaign. */
-function CampaignFitness({ campaign }: { campaign: Campaign }) {
+function CampaignFitness({ campaign, phases }: { campaign: Campaign; phases: CampaignPhase[] }) {
   const { data: overview } = useApi<TrainingOverview>('/training')
   const view = useMemo(() => {
     if (!overview) return null
@@ -88,8 +92,8 @@ function CampaignFitness({ campaign }: { campaign: Campaign }) {
     const end = addDays(startOfDay(parseDate(campaign.end_date)!), 1)
     const days = fitnessSeries(overview.activities).filter((d) => d.date >= start && d.date < end)
     if (!days.length) return null
-    return { first: days[0], last: days[days.length - 1], chart: fitnessChart(days, activitiesByDay(overview.activities)) }
-  }, [overview, campaign.start_date, campaign.end_date])
+    return { first: days[0], last: days[days.length - 1], chart: withPhaseBands(fitnessChart(days, activitiesByDay(overview.activities)), phases, { labels: false }) }
+  }, [overview, campaign.start_date, campaign.end_date, phases])
   if (!view) return null
   return (
     <ChartCard
@@ -115,9 +119,12 @@ export default function CampaignScreen() {
   const campaigns = useApi<Campaign[]>('/campaigns')
   const [editing, setEditing] = useState(false)
   const [editingGoal, setEditingGoal] = useState<Goal | null | undefined>(undefined)
+  const [paceBand, setPaceBand] = useState<Goal | null>(null)
+  const friends = useGoalFriends()
 
   const weeks = useMemo(() => (campaign ? campaignWeeks(campaign, campaign.activities) : []), [campaign])
-  const volume = useMemo(() => campaignVolumeChart(weeks), [weeks])
+  const phases = useMemo(() => (campaign ? campaignPhases(campaign, mainGoal(campaign.goals)) : []), [campaign])
+  const volume = useMemo(() => withPhaseBands(campaignVolumeChart(weeks), phases), [weeks, phases])
 
   const reloadAll = () => {
     reload()
@@ -141,6 +148,8 @@ export default function CampaignScreen() {
   const main = mainGoal(campaign.goals)
   const counted = campaign.activities.filter((a) => !a.excluded)
   const weeksSoFar = Math.max(1, Math.min(period.totalWeeks, Math.ceil(Math.max(1, period.elapsedDays) / 7)))
+  const phase = period.state === 'active' ? phaseOn(phases) : null
+  const tuneUps = tuneUpRaces(campaign.activities, campaign.goals)
   const countdown = main?.date && period.state !== 'finished' ? `${main.name} ${countdownText(daysUntil(main.date)).toLowerCase()}` : null
 
   const run = async (action: Promise<unknown>, failed: string) => {
@@ -189,7 +198,7 @@ export default function CampaignScreen() {
         }}
       />
       <PageHeader
-        kicker={`Campaign · ${campaignStateText(period)}`}
+        kicker={`Campaign · ${campaignStateText(period)}${phase ? ` · ${phase.name}` : ''}`}
         title={campaign.name}
         subtitle={`${formatDate(campaign.start_date)} – ${formatDate(campaign.end_date)}${countdown ? ` · ${countdown}` : ''}`}
       />
@@ -215,6 +224,7 @@ export default function CampaignScreen() {
           <Stat label="Per week" value={formatDuration(campaign.duration_seconds / weeksSoFar)} />
         </StatGrid>
       </Card>
+      <PhaseStrip phases={phases} totalWeeks={period.totalWeeks} />
       {!!campaign.notes && (
         <Card>
           <T muted>{campaign.notes}</T>
@@ -232,16 +242,26 @@ export default function CampaignScreen() {
             raceChoices={raceChoices(g)}
             onLinkRace={(activityId) => run(api.put(`/goals/${g.id}/activity`, { activity_id: activityId }), 'Failed to link the race')}
             onUnlinkRace={() => run(api.delete(`/goals/${g.id}/activity`), 'Failed to unlink the race')}
+            onPaceBand={() => setPaceBand(g)}
+            friends={friends.get(g.id)}
           />
         ))
       ) : (
         <Empty icon="flag">This campaign has no goal yet.</Empty>
       )}
       <Button title="Add a goal" icon="add" variant="text" onPress={() => setEditingGoal(null)} />
+      <TuneUpRaces races={tuneUps} campaignId={campaign.id} onAdded={reloadAll} />
+      {main && canPredict(main) && period.state !== 'upcoming' && (
+        <>
+          <SectionHeading icon="query_stats" title="Prediction" />
+          <PredictionCard goal={main} campaign={campaign} />
+        </>
+      )}
 
       <SectionHeading icon="bar_chart" title="Training" />
-      <ChartCard chart={volume} caption="Hours per week of the campaign, per discipline." />
-      <CampaignFitness campaign={campaign} />
+      <ChartCard chart={volume} caption="Hours per week of the campaign, per discipline, with its phases behind them." />
+      <CampaignFitness campaign={campaign} phases={phases} />
+      <CompareCampaigns campaign={campaign} weeks={weeks} campaigns={campaigns.data ?? []} />
 
       <SectionHeading
         icon="list"
@@ -250,6 +270,7 @@ export default function CampaignScreen() {
       />
       <ActivityWeeks weeks={weeks} activities={campaign.activities} onToggle={toggle} />
 
+      <PaceBandSheet goal={paceBand} onClose={() => setPaceBand(null)} />
       <CampaignSheet visible={editing} campaign={campaign} goals={goals.data ?? []} onClose={() => setEditing(false)} onSaved={reloadAll} />
       <GoalSheet
         visible={editingGoal !== undefined}
