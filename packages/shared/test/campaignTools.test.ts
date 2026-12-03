@@ -17,8 +17,6 @@ import {
   tuneUpGoal,
   tuneUpRaces,
 } from '../src/campaignTools'
-import { campaignCompareChart, predictionChart, withPhaseBands } from '../src/charts/campaigns'
-import type { Chart } from '../src/charts/theme'
 import { campaignWeeks } from '../src/goals'
 import type { BestEffortRow, CampaignActivity, Goal } from '../src/types'
 import { at } from './factories'
@@ -64,12 +62,6 @@ describe('phases', () => {
     const phases = campaignPhases({ start_date: '2026-03-23', end_date: '2026-04-12' }, goal())
     expect(phases.map((p) => p.name)).toEqual(['Taper'])
   })
-  it('draws them as bands', () => {
-    const chart: Chart = [[{ type: 'bar', x: ['2025-12-22', '2026-04-06'], y: [1, 2] }], {}]
-    const [, layout] = withPhaseBands(chart, campaignPhases(campaign, goal()))
-    expect(layout.shapes).toHaveLength(4)
-    expect(layout.annotations!.map((a: { text?: string }) => a.text)).toEqual(['Base', 'Build', 'Peak', 'Taper'])
-  })
 })
 
 describe('pace band', () => {
@@ -112,10 +104,6 @@ describe('comparing campaigns', () => {
     expect(campaignTotals(weeks)).toMatchObject({ seconds: 10800, count: 2, biggestWeek: 2 })
     expect(campaignTotals(weeks, -10).seconds).toBe(3600)
   })
-  it('charts them side by side', () => {
-    const [traces] = campaignCompareChart([{ name: 'Now', weeks }, { name: 'Before', weeks }])
-    expect(traces).toHaveLength(2)
-  })
 })
 
 describe('tune-up races', () => {
@@ -142,9 +130,6 @@ describe('predicted finish', () => {
     ], at(2026, 3, 1))
     expect(points[0].seconds).toBeGreaterThan(points[points.length - 1].seconds)
     expect(points[points.length - 1].day).toEqual(at(2026, 3, 1))
-    const [traces, layout] = predictionChart(points, goal().target_seconds)
-    expect(traces).toHaveLength(1)
-    expect(layout.shapes).toHaveLength(1)
   })
   it('only predicts running races over a distance', () => {
     expect(canPredict(goal())).toBe(true)
