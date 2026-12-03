@@ -6,6 +6,7 @@ import {
   countdownText,
   daysUntil,
   goalSummary,
+  namesText,
   signedDuration,
   targetMargin,
   targetPace,
@@ -50,10 +51,14 @@ interface Props {
   raceChoices?: Activity[]
   onLinkRace?: (activityId: number) => void
   onUnlinkRace?: () => void
+  /** Friends who have the same race as a goal. */
+  friends?: string[]
+  /** Opens the splits to reach the target. */
+  onPaceBand?: () => void
 }
 
 /** A goal with its target, countdown or result, and what can be done with it. */
-export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign, raceChoices, onLinkRace, onUnlinkRace }: Props) {
+export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
   const pace = targetPace(goal)
   const margin = targetMargin(goal)
   const days = goal.date ? daysUntil(goal.date) : null
@@ -78,8 +83,20 @@ export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign
               <Icon name="route" size={14} /> {goal.campaign_name}
             </Link>
           )}
+          {!!friends?.length && (
+            <span className="text-caption goal-friends">
+              <Icon name="group" size={14} /> {namesText(friends)} {friends.length === 1 ? 'has' : 'have'} this race too
+            </span>
+          )}
         </div>
         <div className="row items-center no-wrap gap-0 goal-actions">
+          {onPaceBand && !!goal.distance_meters && !!goal.target_seconds && (
+            <Tooltip title="Pace band">
+              <IconButton size="small" onClick={onPaceBand} aria-label={`Pace band for ${goal.name}`}>
+                <Icon name="speed" size={18} />
+              </IconButton>
+            </Tooltip>
+          )}
           {onEdit && (
             <Tooltip title="Edit goal">
               <IconButton size="small" onClick={onEdit} aria-label={`Edit ${goal.name}`}>

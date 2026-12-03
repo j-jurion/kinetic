@@ -217,7 +217,7 @@ export function GarminSection({ status, refreshStatus }: { status: GarminStatus;
             </div>
           </div>
           <div className="row items-center gap-3 w-full">
-            <DateField label="Sync since (dd-mm-yyyy)" value={since} onChange={setSince} />
+            <DateField label="Sync since" value={since} onChange={setSince} />
             <DateField label="Until (optional)" value={until} onChange={setUntil} />
           </div>
           <Button

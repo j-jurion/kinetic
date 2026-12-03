@@ -12,6 +12,7 @@ import { FriendPicker } from './FriendPicker'
 import { Icon } from './Icon'
 import { useNotify } from './Notify'
 import { Button, Caption, Field, FormSheet, Select, T, useColors } from './ui'
+import { DateField } from './DateField'
 
 /** Add an activity by hand (activity null) or edit one. */
 export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
@@ -64,7 +65,7 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
   return (
     <FormSheet visible={visible} title={activity ? 'Edit activity' : 'Add activity'} onClose={onClose} onSave={save} busy={saving}>
       <Field label="Name" value={form.name} onChangeText={set('name')} />
-      <Field label="Date & time (dd-mm-yyyy HH:MM)" value={form.date} onChangeText={set('date')} />
+      <DateField label="Date & time" withTime value={form.date} onChange={set('date')} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Select label="Sport" value={form.sport} options={SPORTS.map((s): [string, string] => [s, sportLabel(s)])} onChange={set('sport')} />
         <Select label="Kind" value={form.kind} options={KINDS.map((k): [string, string] => [k, k])} onChange={set('kind')} />

@@ -7,7 +7,13 @@ import { GoalIcon } from './GoalCard'
 import '../../styles/goals.css'
 
 /** The goal you are working towards: countdown, target and how far its campaign has come. */
-export function NextGoalCard({ goal, sooner, campaigns }: { goal: Goal; sooner: Goal | null; campaigns: Campaign[] }) {
+export function NextGoalCard({ goal, sooner, campaigns, prediction }: {
+  goal: Goal
+  sooner: Goal | null
+  campaigns: Campaign[]
+  /** The predicted finish time, as predictionSummary words it. */
+  prediction?: string | null
+}) {
   const campaign = campaigns.find((c) => c.id === goal.campaign_id) ?? null
   const period = campaign ? campaignPeriod(campaign) : null
   const days = goal.date ? daysUntil(goal.date) : null
@@ -45,6 +51,7 @@ export function NextGoalCard({ goal, sooner, campaigns }: { goal: Goal; sooner: 
           )}
         </div>
       )}
+      {prediction && <span className="text-caption text-grey-6">{prediction}</span>}
       {sooner?.date && (
         <span className="text-caption text-grey-6">
           First up: {sooner.name}, {countdownText(daysUntil(sooner.date)).toLowerCase()}.

@@ -12,9 +12,11 @@ import { useNotify } from '../components/Notify'
 import { CampaignTimeline } from '../components/goals/CampaignTimeline'
 import { GoalCard, GoalIcon } from '../components/goals/GoalCard'
 import { CampaignSheet, GoalSheet, confirmRemove } from '../components/goals/GoalSheets'
+import { PaceBandSheet } from '../components/goals/CampaignExtras'
 import { Button, Caption, Card, CardTitle, Empty, Loading, PageHeader, Screen, SectionHeading, T, Toggle, useColors } from '../components/ui'
 import { api } from '../lib/api'
 import { useApi } from '../lib/useApi'
+import { useGoalFriends } from '../lib/goalFriends'
 
 /** A campaign as a row: its main goal, period, totals and progress. */
 export function CampaignRow({ campaign }: { campaign: Campaign }) {
@@ -52,6 +54,8 @@ export default function GoalsScreen() {
   const [range, setRange] = useState<TimelineRange>('all')
   const [editingGoal, setEditingGoal] = useState<Goal | null | undefined>(undefined)
   const [campaignFor, setCampaignFor] = useState<Goal | null | undefined>(undefined)
+  const [paceBand, setPaceBand] = useState<Goal | null>(null)
+  const friends = useGoalFriends()
 
   const reload = () => {
     goals.reload()
@@ -92,6 +96,8 @@ export default function GoalsScreen() {
       onEdit={() => setEditingGoal(g)}
       onDelete={() => remove(g)}
       onStartCampaign={() => setCampaignFor(g)}
+      onPaceBand={() => setPaceBand(g)}
+      friends={friends.get(g.id)}
     />
   )
 
@@ -153,6 +159,7 @@ export default function GoalsScreen() {
         </>
       )}
 
+      <PaceBandSheet goal={paceBand} onClose={() => setPaceBand(null)} />
       <GoalSheet
         visible={editingGoal !== undefined}
         goal={editingGoal ?? null}
