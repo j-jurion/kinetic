@@ -129,6 +129,14 @@ export interface RaceResult {
 export interface RaceRow extends RaceResult {
   activity: Activity
   parent_sport: string | null
+  /** The goal the race was run for. */
+  goal?: RaceGoal | null
+}
+
+export interface RaceGoal {
+  id: number
+  name: string
+  target_seconds: number | null
 }
 
 export interface ActivityDetail {
@@ -403,4 +411,22 @@ export interface CampaignActivity extends Activity {
 /** A campaign with every activity in its period (GET /api/campaigns/{id}). */
 export interface CampaignDetail extends Campaign {
   activities: CampaignActivity[]
+}
+
+/** A campaign an activity falls in, and in which of its weeks. */
+export interface ActivityCampaign {
+  id: number
+  name: string
+  start_date: string
+  end_date: string
+  week: number
+  weeks: number
+  /** Taken out of the campaign by hand. */
+  excluded: boolean
+}
+
+/** The goals an activity is the race or the record of, and its campaigns (GET /api/activities/{id}/plan). */
+export interface ActivityPlan {
+  goals: Goal[]
+  campaigns: ActivityCampaign[]
 }

@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { formatDate, formatDuration, kindLabel } from '@kinetic/shared/format'
 import { formatRank } from '@kinetic/shared/forms'
+import { signedDuration } from '@kinetic/shared/goals'
 import type { RaceRow } from '@kinetic/shared/types'
 import { EmptyCard } from '../components/fields'
-import { MultisportMarker, SportIcon } from '../components/icons'
+import { Icon, MultisportMarker, SportIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
+import '../styles/goals.css'
 import '../styles/races.css'
 import { PageLoading } from '../components/PageLoading'
 
@@ -43,8 +45,12 @@ export function RacesPage() {
               r.age_group ? `Age group ${r.age_group}` : '',
               splitSummary,
             ].filter(Boolean)
+            const time = r.official_time_seconds ?? a.duration_seconds
+            const target = r.goal?.target_seconds ?? null
+            const margin = target !== null && time ? time - target : null
             const metrics: [string, string | null][] = [
               ['Official time', r.official_time_seconds ? formatDuration(r.official_time_seconds) : null],
+              ['Target', target !== null ? formatDuration(target) : null],
               ['Overall', formatRank(r.overall_rank, r.overall_total)],
               ['Gender', formatRank(r.gender_rank, r.gender_total)],
               ['Age group rank', formatRank(r.age_group_rank, r.age_group_total)],
@@ -62,6 +68,17 @@ export function RacesPage() {
                       {formatDate(a.date)}&nbsp;&nbsp;·&nbsp;&nbsp;{kindLabel(a.kind)}
                     </div>
                     {details.length > 0 && <div className="text-caption text-grey-6">{details.join(' · ')}</div>}
+                    {r.goal && (
+                      <div className="text-caption race-goal">
+                        <Icon name="sports_score" size={14} className="text-primary" />
+                        <span className="text-grey-6">Goal: {r.goal.name}</span>
+                        {margin !== null && (
+                          <span className={`text-weight-bold race-goal-margin--${margin <= 0 ? 'ahead' : 'behind'}`}>
+                            {signedDuration(margin)}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className="row items-center no-wrap gap-6 text-right ml-auto activity-metrics">
                     {metrics.map(

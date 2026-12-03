@@ -10,11 +10,13 @@ import { distanceLabel, distanceSlug, filteredUrl, formatDate, formatDuration, s
 import { formBand } from '@kinetic/shared/training'
 import type { FormBand } from '@kinetic/shared/training'
 import { TRAINING_CAPTIONS, signed, trainingView } from '@kinetic/shared/trainingPage'
-import type { ActivityRow, BestEffortRow, TrainingOverview } from '@kinetic/shared/types'
+import { nextGoals } from '@kinetic/shared/goals'
+import type { ActivityRow, BestEffortRow, Campaign, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { useBackgroundJobs } from '../lib/backgroundJobs'
 import { ActivityRowCard } from '../components/ActivityMonths'
 import { ChartCard } from '../components/ChartCard'
+import { NextGoalCard } from '../components/goals/NextGoalCard'
 import { EmptyCard, Stat } from '../components/fields'
 import { Icon, SportIcon } from '../components/icons'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
@@ -156,6 +158,9 @@ export function DashboardPage() {
   const latestActivities = useLatestRequest()
   const latestTraining = useLatestRequest()
   const latestEfforts = useLatestRequest()
+  const latestPlan = useLatestRequest()
+  // Goals are extra: a server without them (or a failed request) leaves the card out
+  const [plan, setPlan] = useState<{ goals: Goal[]; campaigns: Campaign[] } | null>(null)
   // Reload when a background sync or upload brings in activities
   const { dataVersion } = useBackgroundJobs()
 
@@ -164,12 +169,20 @@ export function DashboardPage() {
     latestActivities(api.get<ActivityRow[]>(`/activities${qs({ since: dashboardSince() })}`), setActivities)
     latestTraining(api.get<TrainingOverview>('/training'), setTraining)
     latestEfforts(api.get<BestEffortRow[]>('/best-efforts'), setEfforts)
-  }, [latestActivities, latestTraining, latestEfforts, dataVersion])
+    latestPlan(
+      Promise.all([api.get<Goal[]>('/goals'), api.get<Campaign[]>('/campaigns')]).then(
+        ([goals, campaigns]) => ({ goals, campaigns }),
+        () => null,
+      ),
+      setPlan,
+    )
+  }, [latestActivities, latestTraining, latestEfforts, latestPlan, dataVersion])
 
   const summary = useMemo(() => (activities ? dashboardSummary(activities) : null), [activities])
   const view = useMemo(() => (training ? trainingView(training, '3m') : null), [training])
   const records = useMemo(() => (efforts ? latestRecords(efforts) : null), [efforts])
   const band = view?.now ? formBand(view.now.tsb) : null
+  const next = useMemo(() => (plan ? nextGoals(plan.goals) : null), [plan])
 
   const today = new Date()
   const dateText = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -190,6 +203,15 @@ export function DashboardPage() {
         <>
           <SectionHeading icon="date_range">This week</SectionHeading>
           <PeriodStats period={summary.week} previousLabel="last week" />
+        </>
+      )}
+
+      {plan && next?.main && activities && (
+        <>
+          <SectionHeading icon="sports_score" more={['Goals', '/goals']}>
+            Next goal
+          </SectionHeading>
+          <NextGoalCard goal={next.main} sooner={next.sooner} campaigns={plan.campaigns} />
         </>
       )}
 
