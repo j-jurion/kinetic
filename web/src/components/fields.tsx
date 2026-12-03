@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { InputAdornment, MenuItem, TextField } from '@mui/material'
+import { IconButton, InputAdornment, MenuItem, TextField } from '@mui/material'
 import { sportFilterOptions, yearOptions } from '@kinetic/shared/format'
 import { Icon } from './icons'
 
@@ -59,6 +59,46 @@ export function SelectField({
         </MenuItem>
       ))}
     </TextField>
+  )
+}
+
+/** A search box with a clear button, styled like the filter dropdowns. */
+export function SearchField(props: {
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  width?: number | string
+  className?: string
+}) {
+  return (
+    <TextField
+      label="Search"
+      placeholder={props.placeholder ?? 'Name or notes'}
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value)}
+      onKeyDown={(e) => e.key === 'Escape' && props.onChange('')}
+      size="small"
+      className={props.className ?? 'filter-field'}
+      sx={{ width: props.width ?? 200 }}
+      slotProps={{
+        inputLabel: { shrink: true },
+        htmlInput: { 'aria-label': 'Search activities' },
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <Icon name="search" size={20} className="field-prepend" />
+            </InputAdornment>
+          ),
+          endAdornment: props.value ? (
+            <InputAdornment position="end">
+              <IconButton size="small" edge="end" aria-label="Clear search" onClick={() => props.onChange('')}>
+                <Icon name="close" size={18} />
+              </IconButton>
+            </InputAdornment>
+          ) : undefined,
+        },
+      }}
+    />
   )
 }
 

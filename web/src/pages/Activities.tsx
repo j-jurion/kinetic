@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Chip } from '@mui/material'
 import { useSearchParams } from 'react-router-dom'
 import { hours, km, parseDayKey, periodLabel } from '@kinetic/shared/activityList'
@@ -6,7 +6,7 @@ import type { Activity } from '@kinetic/shared/types'
 import { usePagedActivities } from '../lib/usePagedActivities'
 import { useBackgroundJobs } from '../lib/backgroundJobs'
 import { ActivityEditDialog, ConfirmDeleteDialog, UploadDialog } from '../components/ActivityDialogs'
-import { EmptyCard, SportSelect, Stat, YearSelect } from '../components/fields'
+import { EmptyCard, SearchField, SportSelect, Stat, YearSelect } from '../components/fields'
 import { Icon } from '../components/icons'
 import { ActivityMonths } from '../components/ActivityMonths'
 import { LoadMore } from '../components/LoadMore'
@@ -27,6 +27,13 @@ export function ActivitiesPage() {
   }
   const [sport, setSport] = useState(params.get('sport') ?? '')
   const [year, setYear] = useState<number | null>(null)
+  // What is typed shows at once; the list follows once typing pauses
+  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [search])
   const [editing, setEditing] = useState<Activity | null | undefined>(undefined)
   const [deleting, setDeleting] = useState<Activity | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -35,12 +42,13 @@ export function ActivitiesPage() {
 
   // A page at a time, with the totals of every activity the filters list
   const { activities, totals: summary, hasMore, loadingMore, loadMore, reload: refresh } = usePagedActivities(
-    { sport, year, since, until },
+    { sport, year, since, until, search: query },
     dataVersion,
   )
 
   const filterFields = (
     <>
+      <SearchField value={search} onChange={setSearch} />
       <SportSelect value={sport} onChange={setSport} />
       <YearSelect value={year} onChange={setYear} />
     </>
@@ -84,7 +92,7 @@ export function ActivitiesPage() {
       {activities === null && <PageLoading />}
       {activities && activities.length === 0 && (
         <EmptyCard icon="directions_run">
-          {since || until || sport || year
+          {since || until || sport || year || query
             ? 'No activities match these filters.'
             : 'No activities yet. Upload a .fit file or add one manually.'}
         </EmptyCard>
