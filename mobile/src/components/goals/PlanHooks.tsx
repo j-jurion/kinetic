@@ -94,7 +94,7 @@ export function NextGoalCard({ goal, sooner, campaigns, prediction }: {
   goal: Goal
   sooner: Goal | null
   campaigns: Campaign[]
-  /** Predicted finish time, e.g. "Predicted 3h 12m 30s, 2:30 under target". */
+  /** The predicted finish time, as predictionSummary words it. */
   prediction?: string | null
 }) {
   const c = useColors()
@@ -140,7 +140,7 @@ export function NextGoalCard({ goal, sooner, campaigns, prediction }: {
           )}
         </View>
       )}
-      {!!prediction && <Caption>{prediction}, from your best effort of the last 12 weeks.</Caption>}
+      {!!prediction && <Caption>{prediction}</Caption>}
       {sooner?.date && <Caption>First up: {sooner.name}, {countdownText(daysUntil(sooner.date)).toLowerCase()}.</Caption>}
     </Card>
   )

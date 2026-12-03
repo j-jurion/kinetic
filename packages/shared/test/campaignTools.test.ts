@@ -17,6 +17,10 @@ import {
   taperWeeks,
   tuneUpGoal,
   tuneUpRaces,
+  predictionSummary,
+  volumeExponent,
+  volumeText,
+  weeklyRunning,
 } from '../src/campaignTools'
 import { campaignWeeks } from '../src/goals'
 import type { BestEffortRow, CampaignActivity, Goal } from '../src/types'
@@ -140,8 +144,44 @@ describe('predicted finish', () => {
     expect(canPredict(goal({ kind: 'pr' }))).toBe(false)
     expect(predictionText(goal(), 11550)).toBe('Predicted 3h 12m 30s, 2:30 under target')
     const efforts = [effort(21097.5, 5400, '2026-02-15'), { ...effort(40000, 3600, '2026-02-15'), sport: 'cycling' } as BestEffortRow]
-    expect(predictToday(goal(), efforts, at(2026, 3, 1))).toBeCloseTo(5400 * 2 ** 1.06, -1)
+    expect(predictToday(goal(), efforts, at(2026, 3, 1))?.seconds).toBeCloseTo(5400 * 2 ** 1.06, -1)
     expect(predictToday(goal(), efforts, at(2026, 9, 1))).toBeNull()
+  })
+})
+
+describe('weekly distance in the prediction', () => {
+  const run = (date: string, km: number, sport = 'running') => ({ date, sport, distance_meters: km * 1000 })
+  it('averages the running of the last 12 weeks', () => {
+    const runs = [run('2026-02-20T08:00:00', 30), run('2026-01-10T08:00:00', 30), run('2026-02-21T08:00:00', 100, 'cycling'), run('2025-10-01T08:00:00', 500)]
+    expect(weeklyRunning(runs, at(2026, 3, 1))).toBeCloseTo(5000)
+  })
+  it('keeps Riegel with enough distance and slows down with too little', () => {
+    expect(volumeExponent(MARATHON, null)).toBe(1.06)
+    expect(volumeExponent(MARATHON, 1.5 * MARATHON)).toBe(1.06)
+    expect(volumeExponent(MARATHON, 100000)).toBe(1.06)
+    expect(volumeExponent(MARATHON, 0)).toBeCloseTo(1.16)
+    expect(volumeExponent(MARATHON, 0.75 * MARATHON)).toBeCloseTo(1.11)
+  })
+  it('only adjusts a race longer than the effort', () => {
+    const half = [effort(21097.5, 5400, '2026-02-15')]
+    const low = predictFrom(half, MARATHON, 20000)!
+    const high = predictFrom(half, MARATHON, 70000)!
+    expect(low.seconds).toBeGreaterThan(high.seconds)
+    expect(high.seconds).toBeCloseTo(5400 * 2 ** 1.06, -1)
+    expect(predictFrom(half, 10000, 0)!.exponent).toBe(1.06)
+    expect(volumeText(low, MARATHON)).toBe('20 km a week, which adds 9 min')
+    expect(volumeText(high, MARATHON)).toBe('70 km a week, enough for the distance')
+    expect(volumeText({ ...high, weeklyMeters: null }, MARATHON)).toBeNull()
+    expect(predictionSummary(goal(), high)).toMatch(/^Predicted .*, from your best effort and 70 km a week over the last 12 weeks\.$/)
+  })
+  it('follows the weekly distance week by week', () => {
+    const efforts = [effort(21097.5, 5400, '2026-01-04')]
+    const runs = Array.from({ length: 8 }, (_, i) => run(`2026-0${i < 4 ? 1 : 2}-${String(5 + (i % 4) * 7).padStart(2, '0')}T08:00:00`, 60))
+    const points = predictionTrend(goal(), { start_date: '2026-01-05', end_date: '2026-04-12' }, efforts, at(2026, 3, 1), runs)
+    expect(points[0].weeklyMeters).toBeCloseTo(5000)
+    expect(points[points.length - 1].weeklyMeters).toBeCloseTo(40000)
+    expect(points[0].seconds).toBeGreaterThan(points[points.length - 1].seconds)
+    expect(predictToday(goal(), efforts, at(2026, 3, 1), runs)?.weeklyMeters).toBeCloseTo(40000)
   })
 })
 

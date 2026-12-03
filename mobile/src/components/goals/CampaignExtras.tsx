@@ -16,6 +16,7 @@ import {
   phaseProgress,
   predictionText,
   predictionTrend,
+  volumeText,
   splitTable,
   tuneUpGoal,
 } from '@kinetic/shared/campaignTools'
@@ -23,7 +24,7 @@ import type { CampaignPhase, SplitStrategy } from '@kinetic/shared/campaignTools
 import { campaignWeeks } from '@kinetic/shared/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals'
 import { campaignCompareChart, predictionChart } from '@kinetic/shared/charts/campaigns'
-import type { BestEffortRow, Campaign, CampaignActivity, CampaignDetail, Goal } from '@kinetic/shared/types'
+import type { BestEffortRow, Campaign, CampaignActivity, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { ChartCard } from '../ChartCard'
 import { SportIcon } from '../Icon'
 import { useNotify } from '../Notify'
@@ -74,16 +75,21 @@ export function PhaseProgress({ phases, totalWeeks }: { phases: CampaignPhase[];
 /** The main goal's predicted finish time over the campaign, from the best efforts of the 12 weeks before. */
 export function PredictionCard({ goal, campaign }: { goal: Goal; campaign: Campaign }) {
   const { data: efforts, error } = useApi<BestEffortRow[]>(`/best-efforts?sport=${encodeURIComponent(effortSport(goal.sport))}`)
-  const points = useMemo(() => (efforts ? predictionTrend(goal, campaign, efforts) : []), [efforts, goal, campaign])
+  const { data: training } = useApi<TrainingOverview>('/training')
+  const points = useMemo(
+    () => (efforts && training ? predictionTrend(goal, campaign, efforts, new Date(), training.activities) : []),
+    [efforts, training, goal, campaign],
+  )
   const chart = useMemo(() => (points.length ? predictionChart(points, goal.target_seconds) : null), [points, goal.target_seconds])
-  if (!efforts || error) return null
+  if (!efforts || !training || error) return null
   const latest = points[points.length - 1]
+  const volume = latest ? volumeText(latest, goal.distance_meters!) : null
   return (
     <ChartCard
       chart={chart}
       caption={
         latest
-          ? `${predictionText(goal, latest.seconds)}, from ${latest.source.activity_name} on ${formatDate(latest.source.date)} (${formatDuration(latest.source.duration_seconds)}). Riegel's formula on your best effort of the last 12 weeks at the distance closest to ${goal.name}; a guide, not a promise.`
+          ? `${predictionText(goal, latest.seconds)}, from ${latest.source.activity_name} on ${formatDate(latest.source.date)} (${formatDuration(latest.source.duration_seconds)})${volume ? `, running ${volume}` : ''}. Riegel's formula on your best effort of the last 12 weeks at the distance closest to ${goal.name}, slowed down when your weekly distance is short for the race; a guide, not a promise.`
           : 'No efforts of 3 km or more in the last 12 weeks to predict a finish time from yet.'
       }
     />

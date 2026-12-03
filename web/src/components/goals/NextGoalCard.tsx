@@ -11,7 +11,7 @@ export function NextGoalCard({ goal, sooner, campaigns, prediction }: {
   goal: Goal
   sooner: Goal | null
   campaigns: Campaign[]
-  /** Predicted finish time, e.g. "Predicted 3h 12m 30s, 2:30 under target". */
+  /** The predicted finish time, as predictionSummary words it. */
   prediction?: string | null
 }) {
   const campaign = campaigns.find((c) => c.id === goal.campaign_id) ?? null
@@ -51,7 +51,7 @@ export function NextGoalCard({ goal, sooner, campaigns, prediction }: {
           )}
         </div>
       )}
-      {prediction && <span className="text-caption text-grey-6">{prediction}, from your best effort of the last 12 weeks.</span>}
+      {prediction && <span className="text-caption text-grey-6">{prediction}</span>}
       {sooner?.date && (
         <span className="text-caption text-grey-6">
           First up: {sooner.name}, {countdownText(daysUntil(sooner.date)).toLowerCase()}.
