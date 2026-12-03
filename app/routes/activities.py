@@ -101,11 +101,20 @@ def _activities_query(
     friend: Optional[int],
     since: Optional[date] = None,
     until: Optional[date] = None,
+    q: Optional[str] = None,
 ):
     """The activities a list shows: without a sport filter only top-level activities (a
     multisport event stands for its legs); with one, the legs of that sport on their own.
-    ``since`` and ``until`` keep the activities from and to those days, both included."""
+    ``since`` and ``until`` keep the activities from and to those days, both included, and
+    ``q`` those whose name or notes contain every word of it (case ignored)."""
     stmt = select(Activity)
+    for word in (q or "").split():
+        escaped = word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        stmt = stmt.where(
+            col(Activity.name).ilike(pattern, escape="\\")
+            | col(Activity.notes).ilike(pattern, escape="\\")
+        )
     if since is not None:
         stmt = stmt.where(col(Activity.date) >= datetime.combine(since, time.min))
     if until is not None:
@@ -141,6 +150,7 @@ def list_activities(
     friend: Optional[int] = None,
     since: Optional[date] = None,
     until: Optional[date] = None,
+    q: Optional[str] = None,
     limit: Optional[int] = Query(default=None, ge=1, le=500),
     before: Optional[str] = None,
 ) -> list[dict]:
@@ -149,13 +159,13 @@ def list_activities(
     Without a sport filter only top-level activities are listed (a multisport event stands
     for its legs); with a filter, legs of that sport are listed on their own. ``friend``
     keeps the activities that friend is tagged on, ``since`` and ``until`` those from and to
-    a day (both included).
+    a day (both included), ``q`` those whose name or notes contain every word of it.
 
     Without ``limit`` every activity is listed. With it, a page of at most ``limit``; the next
     page starts after the last one: pass its date and id as ``before="<date>,<id>"``.
     """
     with Session(engine) as session:
-        stmt = _activities_query(sport, year, friend, since, until)
+        stmt = _activities_query(sport, year, friend, since, until, q)
         if before is not None:
             when, activity_id = _parse_cursor(before)
             stmt = stmt.where(
@@ -192,12 +202,13 @@ def activity_totals(
     friend: Optional[int] = None,
     since: Optional[date] = None,
     until: Optional[date] = None,
+    q: Optional[str] = None,
 ) -> dict:
     """Count, distance, time and climbing of the activities ``/activities`` lists with the same
     filters, so a paged list can show the totals of all of them. A multisport leg counts only
     when its event is not listed as well."""
     with Session(engine) as session:
-        listed = _activities_query(sport, year, friend, since, until).subquery()
+        listed = _activities_query(sport, year, friend, since, until, q).subquery()
         row = session.exec(
             select(
                 func.count(listed.c.id),
