@@ -30,7 +30,9 @@ import {
   weeklyVolume,
 } from './sports'
 import type { MultisportEvent, RideMetric, SportKey, SportSummary, SwimMetric } from './sports'
-import type { TrainingActivity, TrainingOverview } from './types'
+import type { MultisportEvent as RecordedEvent, RaceRow, TrainingActivity, TrainingOverview } from './types'
+import { breakdownEvents } from './performance'
+import type { BreakdownEvent } from './performance'
 import { brickChart, gradeAdjustedChart, heatChart, trendChart } from './charts/training'
 import type { Chart } from './charts/training'
 import { eventSplitsChart, eventsPerYearChart, volumeChart } from './charts/sports'
@@ -204,10 +206,20 @@ export function eventRows(events: MultisportEvent[]): EventRow[] {
   }))
 }
 
+/**
+ * The triathlons and duathlons for the breakdown and transition charts, oldest first, from the
+ * start of the range on: official race splits where typed in, else the legs the watch recorded.
+ */
+export function breakdownInRange(races: RaceRow[], recorded: RecordedEvent[], from: Date | null): BreakdownEvent[] {
+  return breakdownEvents(races, recorded).filter((e) => inRange(e.date, from))
+}
+
 /** Explanations under the Sports charts. */
 export const SPORTS_CAPTIONS = {
   eventSplits: 'Time per leg of each triathlon, duathlon or other multisport event; transitions are the time between the legs.',
   eventsPerYear: 'Multisport events per year in the selected range.',
+  breakdown: 'Each event leg by leg, in the order raced. Official race splits are used where you entered them.',
+  transitions: 'T1 (swim or run to bike) and T2 (bike to run) over time: shorter is quicker through transition.',
   bricks:
     'Runs straight off the bike: multisport run legs after a ride, or runs starting within 30 minutes of a ride ending. ' +
     'Compared with the average pace of your other runs within ±30% of the distance.',
