@@ -1,7 +1,7 @@
 """Goals (a race in a target time, or a PR) and the campaigns that train towards them."""
 
 from datetime import date as Date
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
@@ -400,3 +400,57 @@ def include_activity(campaign_id: int, activity_id: int) -> None:
         if exclusion is not None:
             session.delete(exclusion)
             session.commit()
+
+
+# ── An activity's goals and campaigns ─────────────────────────────────────────
+
+
+@router.get("/activities/{activity_id}/plan")
+def activity_plan(activity_id: int) -> dict:
+    """The goals an activity is the race or the record of, and the campaigns it falls in.
+
+    A multisport leg answers for its event: the event is what counts towards a campaign and
+    what a race goal links to.
+    """
+    with Session(engine) as session:
+        activity = fetch_activity(session, activity_id)
+        event = session.get(Activity, activity.parent_id) if activity.parent_id else activity
+        event = event or activity
+        day = event.date.date()
+        # Link race goals on the activity's day here too, not only on the goals page
+        sync_race_links(
+            session,
+            list(
+                session.exec(
+                    select(Goal)
+                    .where(Goal.kind == GoalKind.race, col(Goal.activity_id).is_(None))
+                    .where(col(Goal.date) >= day - timedelta(days=1))
+                    .where(col(Goal.date) <= day + timedelta(days=1))
+                ).all()
+            ),
+        )
+        ids = {activity.id, event.id}
+        campaigns = {c.id: c for c in session.exec(select(Campaign)).all()}
+        goals = []
+        for goal in _ordered_goals(session.exec(select(Goal)).all()):
+            if goal.kind == GoalKind.race and goal.activity_id not in ids:
+                continue
+            dumped = _goal_dump(session, goal, campaigns)
+            if dumped["result_activity_id"] in ids:
+                goals.append(dumped)
+        member = [c for c in campaigns.values() if c.start_date <= day <= c.end_date]
+        return {
+            "goals": goals,
+            "campaigns": [
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "start_date": c.start_date.isoformat(),
+                    "end_date": c.end_date.isoformat(),
+                    "week": (day - c.start_date).days // 7 + 1,
+                    "weeks": -(-((c.end_date - c.start_date).days + 1) // 7),
+                    "excluded": event.id in excluded_ids(session, require_id(c.id)),
+                }
+                for c in sorted(member, key=lambda c: c.start_date)
+            ],
+        }

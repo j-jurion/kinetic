@@ -12,6 +12,7 @@ import {
   goalSummary,
   goalsLoadError,
   mainGoal,
+  nextGoals,
   paceFromTime,
   roadToName,
   signedDuration,
@@ -24,6 +25,8 @@ import {
 import type { GoalForm } from '../src/goals'
 import type { Campaign, Goal } from '../src/types'
 import { at } from './factories'
+import { withCampaignBands } from '../src/charts/campaigns'
+import type { Chart } from '../src/charts/theme'
 
 let nextId = 1
 
@@ -307,5 +310,47 @@ describe('timeline', () => {
     const layout = timelineLayout([], [pr], at(2026, 3, 1))!
     expect(layout.markers).toHaveLength(1)
     expect(layout.lanes).toBe(1)
+  })
+})
+
+describe('next goals', () => {
+  const today = at(2026, 12, 3)
+  it('puts the next A goal first, and mentions a goal before it', () => {
+    const seville = goal({ name: 'Seville', date: '2027-02-21', status: 'upcoming' })
+    const egmond = goal({ name: 'Egmond', date: '2027-01-10', priority: 'B', status: 'upcoming' })
+    const past = goal({ name: 'Berlin', date: '2026-09-27', status: 'achieved' })
+    expect(nextGoals([past, seville, egmond], today)).toEqual({ main: seville, sooner: egmond })
+  })
+  it('falls back to any open goal, and has none without one', () => {
+    const pr = goal({ kind: 'pr', date: null, priority: 'C', status: 'upcoming' })
+    expect(nextGoals([pr], today)).toEqual({ main: pr, sooner: null })
+    expect(nextGoals([goal({ status: 'missed' })], today)).toEqual({ main: null, sooner: null })
+  })
+})
+
+describe('campaign bands', () => {
+  const chart: Chart = [[{ type: 'scatter', x: ['2026-03-01', '2026-06-30'], y: [1, 2] }], { shapes: [{ type: 'line' }] }]
+  it('draws campaigns clipped to the chart, with race goals as lines', () => {
+    const [, layout] = withCampaignBands(
+      chart,
+      [
+        { name: 'Spring', start_date: '2026-01-05', end_date: '2026-04-12' },
+        { name: 'Autumn', start_date: '2026-08-01', end_date: '2026-09-27' },
+      ],
+      [goal({ date: '2026-04-12' }), goal({ date: '2026-09-27' })],
+    )
+    expect(layout.shapes).toHaveLength(3)
+    expect(layout.shapes![1]).toMatchObject({ type: 'rect', x0: '2026-03-01', x1: '2026-04-13' })
+    expect(layout.shapes![2]).toMatchObject({ type: 'line', x0: '2026-04-12' })
+    expect(layout.annotations!.map((a: { text?: string }) => a.text)).toEqual(['Spring'])
+    // On the paper, so the label does not widen the axis
+    expect(layout.annotations![0]).toMatchObject({ xref: 'paper', x: 0 })
+  })
+  it('leaves the labels out when asked', () => {
+    const [, layout] = withCampaignBands(chart, [{ name: 'Spring', start_date: '2026-01-05', end_date: '2026-04-12' }], [], { labels: false })
+    expect(layout.annotations).toEqual([])
+  })
+  it('leaves a chart without campaigns in range alone', () => {
+    expect(withCampaignBands(chart, [{ name: 'Old', start_date: '2025-01-01', end_date: '2025-02-01' }])).toBe(chart)
   })
 })
