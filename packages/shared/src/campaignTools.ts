@@ -85,6 +85,13 @@ export function phaseOn(phases: CampaignPhase[], day = new Date()): CampaignPhas
   return phases.find((p) => d >= p.start && d < p.end) ?? null
 }
 
+/** How far through a phase a moment is, from 0 (not started) to 1 (done). */
+export function phaseProgress(phase: Pick<CampaignPhase, 'start' | 'end'>, now = new Date()): number {
+  const span = phase.end.getTime() - phase.start.getTime()
+  if (span <= 0) return 0
+  return Math.min(1, Math.max(0, (now.getTime() - phase.start.getTime()) / span))
+}
+
 // ── Pace band ────────────────────────────────────────────────────────────────
 
 export type SplitStrategy = 'even' | 'negative'

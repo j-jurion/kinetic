@@ -13,6 +13,7 @@ import {
   effortSport,
   halves,
   phaseOn,
+  phaseProgress,
   predictionText,
   predictionTrend,
   splitTable,
@@ -29,27 +30,33 @@ import { Icon, SportIcon } from '../icons'
 import { useNotify } from '../Notify'
 import { Plot } from '../Plot'
 
-/** The campaign's phases as a strip of weeks, the current one marked, with what it is for. */
-export function PhaseStrip({ phases, totalWeeks }: { phases: CampaignPhase[]; totalWeeks: number }) {
+/**
+ * The campaign's progress bar, split into its phases: each in its colour, filled up to today,
+ * with the current phase marked and what it is for.
+ */
+export function PhaseProgress({ phases, totalWeeks }: { phases: CampaignPhase[]; totalWeeks: number }) {
   const current = phaseOn(phases)
-  if (!phases.length) return null
+  const now = new Date()
   return (
-    <div className="card w-full phase-card">
-      <div className="phase-strip" role="list" aria-label="Campaign phases">
+    <div className="column gap-2 w-full">
+      <div className="phase-bar" role="list" aria-label="Campaign phases">
         {phases.map((p) => {
           const weeks = p.lastWeek - p.firstWeek + 1
+          const done = phaseProgress(p, now)
+          const on = current?.name === p.name
           return (
             <div
               key={p.name}
               role="listitem"
-              className={`phase ${current?.name === p.name ? 'phase--current' : ''}`}
+              aria-label={`${p.name}, week ${p.firstWeek}${weeks > 1 ? ` to ${p.lastWeek}` : ''}${on ? ', now' : done === 1 ? ', done' : ''}`}
+              className={`phase-seg ${on ? 'phase-seg--current' : ''}`}
               style={{ flexGrow: weeks, '--phase': PHASE_COLORS[p.name] } as React.CSSProperties}
-              title={`${p.name}: week ${p.firstWeek}${weeks > 1 ? `–${p.lastWeek}` : ''}`}
             >
+              <div className="phase-track">
+                <div className="phase-fill" style={{ width: `${done * 100}%` }} />
+              </div>
               <span className="phase-name">{p.name}</span>
-              <span className="phase-weeks">
-                {weeks === 1 ? `Week ${p.firstWeek}` : `Weeks ${p.firstWeek}–${p.lastWeek}`}
-              </span>
+              <span className="phase-weeks">{weeks === 1 ? `Week ${p.firstWeek}` : `Weeks ${p.firstWeek}–${p.lastWeek}`}</span>
             </div>
           )
         })}
