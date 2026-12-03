@@ -116,3 +116,19 @@
 .race-goal-margin--behind { color: var(--negative); }
 .next-goal { gap: 12px; }
 .next-goal-countdown { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+
+/* ── Campaign extras ───────────────────────────────────────────────────── */
+.phase-card { gap: 8px; }
+.phase-strip { display: flex; width: 100%; gap: 3px; }
+.phase {
+  display: flex; flex-direction: column; min-width: 0; flex-basis: 0; padding: 6px 8px; border-radius: 8px;
+  background: color-mix(in srgb, var(--phase) 14%, transparent); border-top: 3px solid var(--phase);
+}
+.phase--current { background: color-mix(in srgb, var(--phase) 30%, transparent); box-shadow: inset 0 0 0 1px var(--phase); }
+.phase-name { font-weight: 800; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phase-weeks { font-size: .7rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pace-band { max-height: 55vh; overflow-y: auto; border: 1px solid var(--card-border); border-radius: 10px; }
+.pace-band table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .85rem; }
+.pace-band th { position: sticky; top: 0; background: var(--surface); text-align: left; font-size: .72rem; color: var(--text-muted); padding: 6px 10px; }
+.pace-band td { padding: 4px 10px; border-top: 1px solid var(--card-border); }
+.goal-friends { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); }

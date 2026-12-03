@@ -90,7 +90,13 @@ export function ActivityPlanChips({ activityId }: { activityId: number }) {
 }
 
 /** The goal you are working towards: countdown, target and how far its campaign has come. */
-export function NextGoalCard({ goal, sooner, campaigns }: { goal: Goal; sooner: Goal | null; campaigns: Campaign[] }) {
+export function NextGoalCard({ goal, sooner, campaigns, prediction }: {
+  goal: Goal
+  sooner: Goal | null
+  campaigns: Campaign[]
+  /** Predicted finish time, e.g. "Predicted 3h 12m 30s, 2:30 under target". */
+  prediction?: string | null
+}) {
   const c = useColors()
   const campaign = campaigns.find((cp) => cp.id === goal.campaign_id) ?? null
   const period = campaign ? campaignPeriod(campaign) : null
@@ -134,6 +140,7 @@ export function NextGoalCard({ goal, sooner, campaigns }: { goal: Goal; sooner: 
           )}
         </View>
       )}
+      {!!prediction && <Caption>{prediction}, from your best effort of the last 12 weeks.</Caption>}
       {sooner?.date && <Caption>First up: {sooner.name}, {countdownText(daysUntil(sooner.date)).toLowerCase()}.</Caption>}
     </Card>
   )
