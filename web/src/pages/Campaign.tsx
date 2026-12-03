@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, IconButton, LinearProgress, Tooltip } from '@mui/material'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api } from '../lib/api'
+import { ApiError, api } from '../lib/api'
 import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format'
-import { campaignPeriod, campaignStateText, campaignWeeks, countdownText, daysUntil, mainGoal } from '@kinetic/shared/goals'
+import { campaignPeriod, campaignStateText, campaignWeeks, countdownText, daysUntil, goalsLoadError, mainGoal } from '@kinetic/shared/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals'
 import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training'
 import { campaignVolumeChart } from '@kinetic/shared/charts/campaigns'
@@ -11,7 +11,7 @@ import { fitnessChart } from '@kinetic/shared/charts/training'
 import { parseDate } from '@kinetic/shared/format'
 import type { Campaign, CampaignActivity, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { ChartCard } from '../components/ChartCard'
-import { EmptyCard, Stat } from '../components/fields'
+import { EmptyCard, LoadFailed, Stat } from '../components/fields'
 import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
 import { GoalCard } from '../components/goals/GoalCard'
 import { Icon, SportIcon } from '../components/icons'
@@ -120,6 +120,7 @@ export function CampaignPage() {
   const notify = useNotify()
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null)
   const [missing, setMissing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [goals, setGoals] = useState<Goal[]>([])
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [editing, setEditing] = useState(false)
@@ -129,12 +130,18 @@ export function CampaignPage() {
   const latest = useLatestRequest()
 
   const load = useCallback(() => {
+    setError(null)
     latest(
-      api.get<CampaignDetail>(`/campaigns/${id}`).catch(() => {
-        setMissing(true)
-        return null
-      }),
-      setCampaign,
+      api.get<CampaignDetail>(`/campaigns/${id}`).then(
+        (detail): CampaignDetail | Error => detail,
+        (failure: Error) => failure,
+      ),
+      (result) => {
+        if (!(result instanceof Error)) setCampaign(result)
+        // The campaign's own 404 says so; any other 404 is a server without campaigns
+        else if (result instanceof ApiError && result.message === 'Campaign not found') setMissing(true)
+        else setError(goalsLoadError(result))
+      },
     )
     api.get<Goal[]>('/goals').then(setGoals).catch(() => {})
     api.get<Campaign[]>('/campaigns').then(setCampaigns).catch(() => {})
@@ -145,6 +152,7 @@ export function CampaignPage() {
   const volume = useMemo(() => campaignVolumeChart(weeks), [weeks])
 
   if (missing) return <EmptyCard icon="route">This campaign does not exist (any more).</EmptyCard>
+  if (error && !campaign) return <LoadFailed message={error} onRetry={load} />
   if (!campaign) return <PageLoading />
 
   const period = campaignPeriod(campaign)

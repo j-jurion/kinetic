@@ -3,11 +3,11 @@ import { Button, LinearProgress } from '@mui/material'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { formatDate, formatDuration } from '@kinetic/shared/format'
-import { campaignPeriod, campaignStateText, mainGoal } from '@kinetic/shared/goals'
+import { campaignPeriod, campaignStateText, goalsLoadError, mainGoal } from '@kinetic/shared/goals'
 import type { TimelineRange } from '@kinetic/shared/goals'
 import type { Campaign, Goal } from '@kinetic/shared/types'
 import { Toggle } from '../components/ChartCard'
-import { EmptyCard } from '../components/fields'
+import { EmptyCard, LoadFailed } from '../components/fields'
 import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
 import { CampaignTimeline } from '../components/goals/CampaignTimeline'
 import { GoalCard, GoalIcon } from '../components/goals/GoalCard'
@@ -57,22 +57,29 @@ function CampaignRow({ campaign }: { campaign: Campaign }) {
 export function GoalsPage() {
   const notify = useNotify()
   const [data, setData] = useState<Data | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [range, setRange] = useState<TimelineRange>('all')
   const [editingGoal, setEditingGoal] = useState<Goal | null | undefined>(undefined)
   const [campaignFor, setCampaignFor] = useState<Goal | null | undefined>(undefined)
   const [deleting, setDeleting] = useState<Goal | null>(null)
   const latest = useLatestRequest()
 
-  const load = useCallback(
-    () =>
-      latest(
-        Promise.all([api.get<Goal[]>('/goals'), api.get<Campaign[]>('/campaigns')]).then(([goals, campaigns]) => ({ goals, campaigns })),
-        setData,
+  const load = useCallback(() => {
+    setError(null)
+    latest(
+      Promise.all([api.get<Goal[]>('/goals'), api.get<Campaign[]>('/campaigns')]).then(
+        ([goals, campaigns]): Data | Error => ({ goals, campaigns }),
+        (failure: Error) => failure,
       ),
-    [latest],
-  )
+      (result) => {
+        if (result instanceof Error) setError(goalsLoadError(result))
+        else setData(result)
+      },
+    )
+  }, [latest])
   useEffect(load, [load])
 
+  if (error && !data) return <LoadFailed message={error} onRetry={load} />
   if (!data) return <PageLoading />
   const { goals, campaigns } = data
   const open = goals.filter((g) => g.status === 'upcoming' || g.status === 'awaiting')
