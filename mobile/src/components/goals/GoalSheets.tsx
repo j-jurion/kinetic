@@ -28,6 +28,7 @@ import type { Campaign, Goal, GoalKind, GoalPriority } from '@kinetic/shared/typ
 import { api } from '../../lib/api'
 import { useNotify } from '../Notify'
 import { Caption, Field, FilterChip, FormSheet, Select, T, Toggle, useColors } from '../ui'
+import { DateField } from '../DateField'
 
 const NO_CAMPAIGN = 'none'
 
@@ -153,11 +154,11 @@ export function GoalSheet({ visible, goal, campaigns, campaignId = null, onClose
         />
       </View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-        <Field
+        <DateField
           label={isPr ? 'Deadline (optional)' : 'Race date'}
-          placeholder="dd-mm-yyyy"
+          optional={isPr}
           value={form.date}
-          onChangeText={(v) => set('date', v)}
+          onChange={(v) => set('date', v)}
           style={{ flex: 1 }}
         />
         <Select
@@ -273,8 +274,8 @@ export function CampaignSheet({ visible, campaign, goals, goal = null, onClose, 
       />
       {!form.name.trim() && main && <Caption>Leave empty for “{roadToName(main)}”.</Caption>}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Field label="First day" placeholder="dd-mm-yyyy" value={form.start} onChangeText={setDate('start')} style={{ flex: 1 }} />
-        <Field label="Last day" placeholder="dd-mm-yyyy" value={form.end} onChangeText={setDate('end')} style={{ flex: 1 }} />
+        <DateField label="First day" value={form.start} onChange={setDate('start')} style={{ flex: 1 }} />
+        <DateField label="Last day" value={form.end} onChange={setDate('end')} style={{ flex: 1 }} />
       </View>
       <Field label="Notes" value={form.notes} onChangeText={(v) => setForm((f) => ({ ...f, notes: v }))} multiline />
     </FormSheet>

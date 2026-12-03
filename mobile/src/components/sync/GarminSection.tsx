@@ -4,6 +4,7 @@ import { formatDate, parseDateInput } from '@kinetic/shared/format'
 import { Icon } from '../Icon'
 import { useNotify } from '../Notify'
 import { Button, Caption, Card, CardTitle, Field, FormSheet, Stat, StatGrid, T, useColors } from '../ui'
+import { DateField } from '../DateField'
 import { api, postStream } from '../../lib/api'
 
 export interface GarminStatus {
@@ -141,8 +142,8 @@ export function GarminSection({ status, refreshStatus }: { status: GarminStatus;
         <CardTitle>Sync activities</CardTitle>
         <Caption>Activities already imported are skipped.</Caption>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Field label="Since (dd-mm-yyyy)" value={since} onChangeText={setSince} style={{ flex: 1 }} />
-          <Field label="Until (optional)" value={until} onChangeText={setUntil} style={{ flex: 1 }} />
+          <DateField label="Since" value={since} onChange={setSince} style={{ flex: 1 }} />
+          <DateField label="Until (optional)" optional value={until} onChange={setUntil} style={{ flex: 1 }} />
         </View>
         <Button title={syncing ? 'Syncing…' : 'Sync now'} icon="sync" onPress={sync} busy={syncing} />
         {progress.length > 0 && (

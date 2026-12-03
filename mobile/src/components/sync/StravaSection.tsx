@@ -4,7 +4,8 @@ import * as DocumentPicker from 'expo-document-picker'
 import { parseDateRange } from '@kinetic/shared/format'
 import type { ImportProgress, ImportSummary } from '@kinetic/shared/stravaImport'
 import { useNotify } from '../Notify'
-import { Button, Caption, Card, CardTitle, Field, Stat, StatGrid, T, useColors } from '../ui'
+import { Button, Caption, Card, CardTitle, Stat, StatGrid, T, useColors } from '../ui'
+import { DateField } from '../DateField'
 import { activitiesFromFiles, importStravaActivities, openStravaZip, type PickedFile } from '../../lib/stravaExport'
 
 type Source = { kind: 'zip'; file: PickedFile } | { kind: 'files'; files: PickedFile[] }
@@ -112,8 +113,8 @@ export function StravaSection() {
           {describe(source)} · .fit, .gpx or .tcx, gzipped or not
         </T>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Field label="From (dd-mm-yyyy)" placeholder="optional" value={since} onChangeText={setSince} style={{ flex: 1 }} />
-          <Field label="Until (dd-mm-yyyy)" placeholder="optional" value={until} onChangeText={setUntil} style={{ flex: 1 }} />
+          <DateField label="From (optional)" optional value={since} onChange={setSince} style={{ flex: 1 }} />
+          <DateField label="Until (optional)" optional value={until} onChange={setUntil} style={{ flex: 1 }} />
         </View>
         <Button title={importing ? 'Importing…' : 'Import activities'} icon="download" onPress={runImport} busy={importing} disabled={!source} />
         {importing && <Button title="Cancel" variant="text" onPress={() => abort.current?.abort()} />}
