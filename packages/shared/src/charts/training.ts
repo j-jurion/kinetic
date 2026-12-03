@@ -17,7 +17,6 @@ import {
   linearFit,
 } from '../training'
 import type {
-  BrickRun,
   CalendarGrid,
   Discipline,
   FitnessDay,
@@ -465,44 +464,6 @@ export function gradeAdjustedChart(runs: GradeAdjusted[]): Chart {
       yaxis: { title: { text: 'Pace − GAP (s/km)' }, zeroline: true },
       showlegend: false,
       margin: { l: 60, r: 20, t: 50, b: 40 },
-    },
-  ]
-}
-
-/** Brick runs against normal runs of similar distance, as paired bars. */
-export function brickChart(bricks: BrickRun[]): Chart {
-  const title = 'Brick runs vs normal runs'
-  const compared = bricks.filter((b) => b.normalPace !== null)
-  if (!compared.length) return [[], noDataLayout(title)]
-  const x = compared.map((b) => `${formatDate(b.activity.date)} · ${((b.activity.distance_meters ?? 0) / 1000).toFixed(1)} km`)
-  const axis = paceAxis(compared.flatMap((b) => [b.pace, b.normalPace!]), true)
-  const links = compared.map((b) => activityUrl(b.activity.id))
-  const bar = (name: string, paces: number[], color: string): Data => withLinks({
-    type: 'bar',
-    x,
-    // Bars grow up from the slow end of the reversed axis
-    y: paces.map((p) => p - (axis?.slow ?? 0)),
-    name,
-    marker: { color },
-    customdata: compared.map((b, i) => [formatClock(paces[i]), b.activity.name, formatDate(b.activity.date)]) as never,
-    hovertemplate: `<b>%{customdata[1]}</b><br>%{customdata[2]}<br>${name}: %{customdata[0]} /km<extra></extra>`,
-    base: axis ? (paces.map(() => axis.slow) as never) : undefined,
-  } as Data, links)
-  return [
-    [
-      bar('Brick run', compared.map((b) => b.pace), sportColor('triathlon')),
-      bar('Normal runs, similar distance', compared.map((b) => b.normalPace!), NEUTRAL),
-    ],
-    {
-      title: { text: title },
-      barmode: 'group',
-      xaxis: { type: 'category' },
-      yaxis: {
-        title: { text: 'Pace (min/km)' },
-        ...(axis ? { range: axis.range, tickvals: axis.tickvals, ticktext: axis.ticktext } : { autorange: 'reversed' }),
-      },
-      legend: LEGEND_BELOW,
-      margin: { l: 60, r: 20, t: 50, b: 60 },
     },
   ]
 }
