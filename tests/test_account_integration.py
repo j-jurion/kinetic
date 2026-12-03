@@ -28,6 +28,9 @@ class AccountIntegrationTests(unittest.TestCase):
     def test_races_measured_short_count_for_their_distance(self):
         self._run_scenario("race_efforts_scenario.py")
 
+    def test_goals_and_campaigns(self):
+        self._run_scenario("goals_scenario.py")
+
     def _run_scenario(self, script: str):
         root = Path(__file__).resolve().parent.parent
         env = os.environ.copy()

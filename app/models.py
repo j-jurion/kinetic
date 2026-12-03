@@ -1,3 +1,4 @@
+from datetime import date as Date
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
@@ -240,6 +241,79 @@ class RaceResultSplit(SQLModel, table=True):
     rank: Optional[int] = None
 
     race_result: Optional[RaceResult] = Relationship(back_populates="splits")
+
+
+# ── Goals and campaigns ───────────────────────────────────────────────────────
+
+
+class GoalKind(str, Enum):
+    race = "race"  # a race on a date, with a target time
+    pr = "pr"  # a best effort at a standard distance, faster than a target time
+
+
+class GoalPriority(str, Enum):
+    a = "A"
+    b = "B"
+    c = "C"
+
+
+class Campaign(SQLModel, table=True):
+    """A period of training towards one or more goals ("Road to Rotterdam").
+
+    Its activities are not stored: every top-level activity from ``start_date`` through
+    ``end_date`` belongs to it, except the ones excluded (see app/campaigns.py).
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_id: Optional[str] = Field(default=None, index=True)
+    name: str
+    start_date: Date
+    end_date: Date
+    notes: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class Goal(SQLModel, table=True):
+    """A race to finish in a target time, or a PR to set, optionally part of a campaign.
+
+    A race goal links to the activity of the race (``activity_id``), found automatically on
+    its date or picked by hand. ``marked_race`` records that linking marked that activity as
+    a race, so unlinking it can undo that.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_id: Optional[str] = Field(default=None, index=True)
+    campaign_id: Optional[int] = Field(default=None, foreign_key="campaign.id", index=True)
+    kind: GoalKind = GoalKind.race
+    name: str
+    sport: SportType = SportType.running
+    # Race distance; a PR goal is at one of the standard best-effort distances
+    distance_meters: Optional[float] = None
+    target_seconds: Optional[float] = None
+    # The race day; for a PR goal an optional deadline
+    date: Optional[Date] = None
+    location: Optional[str] = None
+    priority: GoalPriority = GoalPriority.a
+    notes: Optional[str] = None
+    # No foreign key, like TogetherDismissal: deleting the activity clears it
+    activity_id: Optional[int] = None
+    marked_race: bool = False
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class CampaignExclusion(SQLModel, table=True):
+    """An activity in a campaign's period that the account took out of the campaign."""
+
+    campaign_id: int = Field(foreign_key="campaign.id", primary_key=True)
+    activity_id: int = Field(primary_key=True)
+
+
+class GoalLinkDismissal(SQLModel, table=True):
+    """An activity the account unlinked from a race goal, so it is not linked again."""
+
+    goal_id: int = Field(foreign_key="goal.id", primary_key=True)
+    activity_id: int = Field(primary_key=True)
 
 
 # Keeps Activity.has_route and map_route_json in step with route_json (registered here so it
