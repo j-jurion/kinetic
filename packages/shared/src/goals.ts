@@ -1,0 +1,541 @@
+// Goals and campaigns: forms, labels, countdowns, weekly totals and the campaigns timeline,
+// shared by the web and mobile apps. The API is in app/routes/campaigns.py.
+
+import { distanceLabel, formatDate, formatDuration, formatPace, isSwimming, parseDate, parseDateInput } from './format'
+import { formatTimeInput, isValidTime, parseTimeInput, TIME_RULE } from './time'
+import { DISCIPLINES, addDays, discipline, startOfDay } from './training'
+import type { Discipline } from './training'
+import type { Activity, Campaign, Goal, GoalKind, GoalPriority, GoalStatus } from './types'
+
+// ── Labels ───────────────────────────────────────────────────────────────────
+
+export const GOAL_STATUS_LABELS: Record<GoalStatus, string> = {
+  upcoming: 'Upcoming',
+  awaiting: 'Awaiting race',
+  achieved: 'Achieved',
+  missed: 'Missed',
+  done: 'Finished',
+}
+
+export const GOAL_KIND_LABELS: Record<GoalKind, string> = { race: 'Race', pr: 'Personal record' }
+
+export const PRIORITY_LABELS: Record<GoalPriority, string> = {
+  A: 'A — main goal',
+  B: 'B — important',
+  C: 'C — tune-up',
+}
+
+/** Standard distances of PR goals: the best-effort distances (app/fit_parser.py). */
+const RUNNING_PR_DISTANCES = [1000, 5000, 10000, 15000, 21097.5, 30000, 42195]
+export const PR_DISTANCES: Record<string, number[]> = {
+  running: RUNNING_PR_DISTANCES,
+  trail_running: RUNNING_PR_DISTANCES,
+  cycling: [1000, 5000, 10000, 20000, 40000, 50000, 100000],
+  swimming: [100, 200, 400, 800, 1500, 3000],
+}
+
+/** Common race distances to pick from, per sport: [label, metres]. */
+export const RACE_PRESETS: Record<string, [string, number][]> = {
+  running: [
+    ['5 km', 5000],
+    ['10 km', 10000],
+    ['Half marathon', 21097.5],
+    ['Marathon', 42195],
+  ],
+  triathlon: [
+    ['Sprint', 25750],
+    ['Olympic', 51500],
+    ['Half (70.3)', 113000],
+    ['Full (140.6)', 226000],
+  ],
+  swimming: [
+    ['1500 m', 1500],
+    ['3.8 km', 3800],
+  ],
+}
+
+/** "Road to Rotterdam Marathon": the default name of a campaign towards a goal. */
+export const roadToName = (goal: Pick<Goal, 'name'>) => `Road to ${goal.name}`
+
+/** The goal a campaign is named after: the highest priority, then the soonest. */
+export function mainGoal<T extends Pick<Goal, 'priority' | 'date'>>(goals: T[]): T | null {
+  return [...goals].sort((a, b) => a.priority.localeCompare(b.priority) || (a.date ?? '9').localeCompare(b.date ?? '9'))[0] ?? null
+}
+
+// ── Times and paces ──────────────────────────────────────────────────────────
+
+/** Distances are typed in metres for swimming, in kilometres for every other sport. */
+export const distanceUnit = (sport: string) => (isSwimming(sport) ? 'm' : 'km')
+export const paceUnit = (sport: string) => (isSwimming(sport) ? '/100m' : '/km')
+const paceReference = (sport: string) => (isSwimming(sport) ? 100 : 1000)
+
+export function distanceInput(meters: number | null, sport: string): string {
+  if (!meters) return ''
+  return isSwimming(sport) ? String(Math.round(meters)) : String(+(meters / 1000).toFixed(4))
+}
+
+export function parseDistanceInput(text: string, sport: string): number | null {
+  const value = Number(text.trim().replace(',', '.'))
+  if (!text.trim() || !Number.isFinite(value) || value <= 0) return null
+  return isSwimming(sport) ? value : value * 1000
+}
+
+/** The target time from a pace (M:SS per km, or per 100 m for swimming) over a distance. */
+export function timeFromPace(pace: string, meters: number, sport: string): number | null {
+  const seconds = parseTimeInput(pace)
+  return seconds === null ? null : Math.round((seconds * meters) / paceReference(sport))
+}
+
+/** The pace of a time over a distance, as typed: M:SS. */
+export function paceFromTime(seconds: number, meters: number, sport: string): string {
+  return formatTimeInput(Math.round((seconds * paceReference(sport)) / meters))
+}
+
+/** The target pace of a goal, e.g. "4:37 /km", or null without a target or distance. */
+export function targetPace(goal: Pick<Goal, 'target_seconds' | 'distance_meters' | 'sport'>): string | null {
+  if (!goal.target_seconds || !goal.distance_meters) return null
+  return formatPace(goal.distance_meters, goal.target_seconds, goal.sport)
+}
+
+/** A difference in time with its sign: "+2:31", "−0:45", "+1h 02m 10s". */
+export function signedDuration(seconds: number): string {
+  const sign = seconds > 0 ? '+' : seconds < 0 ? '−' : '±'
+  return `${sign}${formatDuration(Math.abs(Math.round(seconds)))}`
+}
+
+/** How far the result is from the target (negative is faster), or null. */
+export function targetMargin(goal: Pick<Goal, 'target_seconds' | 'result_seconds'>): number | null {
+  if (goal.target_seconds == null || goal.result_seconds == null) return null
+  return goal.result_seconds - goal.target_seconds
+}
+
+/** "Marathon · 12-04-2026 · Rotterdam": what a goal is, in one line. */
+export function goalSummary(goal: Pick<Goal, 'distance_meters' | 'sport' | 'date' | 'location' | 'kind'>): string {
+  return [
+    goal.distance_meters ? distanceLabel(goal.distance_meters, goal.sport) : '',
+    goal.date ? (goal.kind === 'pr' ? `by ${formatDate(goal.date)}` : formatDate(goal.date)) : '',
+    goal.location ?? '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+// ── Countdowns ───────────────────────────────────────────────────────────────
+
+const DAY_MS = 24 * 3600 * 1000
+
+/** Calendar days from today to a date (negative when it has passed). */
+export function daysUntil(date: string, today = new Date()): number {
+  const day = parseDate(date)
+  if (!day) return 0
+  return Math.round((startOfDay(day).getTime() - startOfDay(today).getTime()) / DAY_MS)
+}
+
+/** "Today", "Tomorrow", "in 12 days", "in 7 weeks", "3 days ago". */
+export function countdownText(days: number): string {
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Tomorrow'
+  if (days === -1) return 'Yesterday'
+  if (days < 0) return `${-days} days ago`
+  if (days < 14) return `in ${days} days`
+  return `in ${Math.floor(days / 7)} weeks`
+}
+
+// ── Campaign period ──────────────────────────────────────────────────────────
+
+export type CampaignState = 'upcoming' | 'active' | 'finished'
+
+export interface CampaignPeriod {
+  state: CampaignState
+  totalDays: number
+  totalWeeks: number
+  /** Days done, from 0 before the start to totalDays after the end. */
+  elapsedDays: number
+  /** The week the campaign is in, 1 to totalWeeks (1 before the start, the last after it). */
+  week: number
+  /** Share of the period done, 0–1. */
+  fraction: number
+  /** Days until the last day (0 on it); negative once finished. */
+  daysLeft: number
+  /** Days until the first day (0 on it); negative once started. */
+  daysToStart: number
+}
+
+export function campaignPeriod(campaign: Pick<Campaign, 'start_date' | 'end_date'>, today = new Date()): CampaignPeriod {
+  const start = startOfDay(parseDate(campaign.start_date) ?? today)
+  const end = startOfDay(parseDate(campaign.end_date) ?? today)
+  const now = startOfDay(today)
+  const totalDays = Math.round((end.getTime() - start.getTime()) / DAY_MS) + 1
+  const totalWeeks = Math.max(1, Math.ceil(totalDays / 7))
+  const sinceStart = Math.round((now.getTime() - start.getTime()) / DAY_MS)
+  const elapsedDays = Math.min(totalDays, Math.max(0, sinceStart))
+  const state: CampaignState = sinceStart < 0 ? 'upcoming' : sinceStart >= totalDays ? 'finished' : 'active'
+  return {
+    state,
+    totalDays,
+    totalWeeks,
+    elapsedDays,
+    week: Math.min(totalWeeks, Math.floor(Math.max(0, Math.min(sinceStart, totalDays - 1)) / 7) + 1),
+    fraction: totalDays > 0 ? elapsedDays / totalDays : 0,
+    daysLeft: Math.round((end.getTime() - now.getTime()) / DAY_MS),
+    daysToStart: -sinceStart,
+  }
+}
+
+/** "Starts in 3 weeks", "Week 9 of 16", "Finished". */
+export function campaignStateText(period: CampaignPeriod): string {
+  if (period.state === 'upcoming') return `Starts ${countdownText(period.daysToStart).replace(/^T/, 't')}`
+  if (period.state === 'finished') return 'Finished'
+  return `Week ${period.week} of ${period.totalWeeks}`
+}
+
+export interface CampaignWeek {
+  start: Date
+  /** 1-based week of the campaign. */
+  number: number
+  seconds: number
+  meters: number
+  count: number
+  /** Seconds per discipline. */
+  disciplines: Record<Discipline, number>
+  /** The week today is in. */
+  current: boolean
+  /** Starts after today. */
+  future: boolean
+}
+
+/**
+ * Weekly totals of a campaign's activities, a week being 7 days from the campaign's first
+ * day (so week 1 is a full week, whatever weekday it starts on). Excluded activities are left
+ * out; weeks after today are included, empty.
+ */
+export function campaignWeeks(
+  campaign: Pick<Campaign, 'start_date' | 'end_date'>,
+  activities: (Pick<Activity, 'date' | 'sport' | 'duration_seconds' | 'distance_meters'> & { excluded?: boolean })[],
+  today = new Date(),
+): CampaignWeek[] {
+  const start = startOfDay(parseDate(campaign.start_date) ?? today)
+  const { totalWeeks } = campaignPeriod(campaign, today)
+  const now = startOfDay(today)
+  const weeks: CampaignWeek[] = []
+  for (let i = 0; i < totalWeeks; i++) {
+    const weekStartDay = addDays(start, i * 7)
+    weeks.push({
+      start: weekStartDay,
+      number: i + 1,
+      seconds: 0,
+      meters: 0,
+      count: 0,
+      disciplines: Object.fromEntries(DISCIPLINES.map((d) => [d, 0])) as Record<Discipline, number>,
+      current: now >= weekStartDay && now < addDays(weekStartDay, 7),
+      future: weekStartDay > now,
+    })
+  }
+  for (const a of activities) {
+    if (a.excluded) continue
+    const date = parseDate(a.date)
+    if (!date) continue
+    const index = Math.floor(Math.round((startOfDay(date).getTime() - start.getTime()) / DAY_MS) / 7)
+    const week = weeks[index]
+    if (!week) continue
+    week.seconds += a.duration_seconds || 0
+    week.meters += a.distance_meters || 0
+    week.count += 1
+    week.disciplines[discipline(a.sport)] += a.duration_seconds || 0
+  }
+  return weeks
+}
+
+// ── Forms ────────────────────────────────────────────────────────────────────
+
+export type TargetMode = 'time' | 'pace'
+
+export interface GoalForm {
+  kind: GoalKind
+  name: string
+  sport: string
+  /** km, or m for swimming */
+  distance: string
+  targetMode: TargetMode
+  /** H:MM:SS, or M:SS per km (per 100 m) in pace mode */
+  target: string
+  /**
+   * The exact target time behind a pace that was converted from it (a pace is rounded to the
+   * second); cleared when the target is typed, so switching back and forth loses nothing.
+   */
+  exactSeconds: number | null
+  /** dd-mm-yyyy */
+  date: string
+  location: string
+  priority: GoalPriority
+  notes: string
+  /** A campaign id, or '' for none */
+  campaignId: string
+}
+
+export function goalForm(goal: Goal | null, campaignId: number | null = null): GoalForm {
+  return {
+    kind: goal?.kind ?? 'race',
+    name: goal?.name ?? '',
+    sport: goal?.sport ?? 'running',
+    distance: distanceInput(goal?.distance_meters ?? null, goal?.sport ?? 'running'),
+    targetMode: 'time',
+    target: formatTimeInput(goal?.target_seconds),
+    exactSeconds: null,
+    date: goal?.date ? formatDate(goal.date) : '',
+    location: goal?.location ?? '',
+    priority: goal?.priority ?? 'A',
+    notes: goal?.notes ?? '',
+    campaignId: String(goal ? (goal.campaign_id ?? '') : (campaignId ?? '')),
+  }
+}
+
+/** The form with its target shown as a time or a pace, converted when there is a distance. */
+export function switchTargetMode(form: GoalForm, mode: TargetMode): GoalForm {
+  if (form.targetMode === mode) return form
+  const meters = parseDistanceInput(form.distance, form.sport)
+  if (!meters || !isValidTime(form.target)) return { ...form, targetMode: mode, target: '', exactSeconds: null }
+  if (mode === 'pace') {
+    const seconds = parseTimeInput(form.target)!
+    return { ...form, targetMode: mode, target: paceFromTime(seconds, meters, form.sport), exactSeconds: seconds }
+  }
+  const seconds = form.exactSeconds ?? timeFromPace(form.target, meters, form.sport)
+  return { ...form, targetMode: mode, target: formatTimeInput(seconds), exactSeconds: null }
+}
+
+/** Whether a distance is one of a sport's PR distances. */
+export const isPrDistance = (meters: number | null, sport: string) =>
+  meters !== null && (PR_DISTANCES[sport] ?? []).some((d) => Math.abs(d - meters) < 0.5)
+
+/** The API body of a goal form, or what is wrong with it. */
+export function goalPayload(form: GoalForm): { payload: Record<string, unknown> } | { error: string } {
+  const name = form.name.trim()
+  if (!name) return { error: 'Give the goal a name' }
+  const distance = form.distance.trim() ? parseDistanceInput(form.distance, form.sport) : null
+  if (form.distance.trim() && distance === null) return { error: 'The distance must be a number' }
+  if (form.kind === 'pr' && !isPrDistance(distance, form.sport)) {
+    return { error: 'Pick one of the best-effort distances for a PR goal' }
+  }
+  let date: string | null = null
+  if (form.date.trim()) {
+    const parsed = parseDateInput(form.date)
+    if (!parsed) return { error: 'Use dd-mm-yyyy for the date' }
+    date = parsed.slice(0, 10)
+  } else if (form.kind === 'race') {
+    return { error: 'A race goal needs the race date' }
+  }
+  let target: number | null = null
+  if (form.target.trim()) {
+    if (!isValidTime(form.target)) return { error: TIME_RULE }
+    if (form.targetMode === 'pace') {
+      if (!distance) return { error: 'A target pace needs a distance' }
+      target = form.exactSeconds ?? timeFromPace(form.target, distance, form.sport)
+    } else {
+      target = parseTimeInput(form.target)
+    }
+  }
+  if (form.kind === 'pr' && !target) return { error: 'A PR goal needs a target time' }
+  return {
+    payload: {
+      kind: form.kind,
+      name,
+      sport: form.sport,
+      distance_meters: distance,
+      target_seconds: target,
+      date,
+      location: form.location.trim() || null,
+      priority: form.priority,
+      notes: form.notes.trim() || null,
+      campaign_id: form.campaignId ? Number(form.campaignId) : null,
+    },
+  }
+}
+
+export interface CampaignForm {
+  /** Empty: "Road to" the main goal */
+  name: string
+  start: string
+  end: string
+  notes: string
+  goalIds: number[]
+}
+
+/** Weeks a new campaign runs up to its goal. */
+export const DEFAULT_CAMPAIGN_WEEKS = 16
+
+/** A campaign's form; a new one runs the 16 weeks up to the goal it is made for. */
+export function campaignForm(campaign: Campaign | null, goal: Goal | null = null, today = new Date()): CampaignForm {
+  if (campaign) {
+    return {
+      name: campaign.name,
+      start: formatDate(campaign.start_date),
+      end: formatDate(campaign.end_date),
+      notes: campaign.notes ?? '',
+      goalIds: campaign.goals.map((g) => g.id),
+    }
+  }
+  const goalDay = goal?.date ? parseDate(goal.date) : null
+  const end = goalDay ?? addDays(today, DEFAULT_CAMPAIGN_WEEKS * 7 - 1)
+  const start = goalDay ? addDays(goalDay, -DEFAULT_CAMPAIGN_WEEKS * 7 + 1) : startOfDay(today)
+  return { name: '', start: formatDate(start), end: formatDate(end), notes: '', goalIds: goal ? [goal.id] : [] }
+}
+
+export function campaignPayload(form: CampaignForm): { payload: Record<string, unknown> } | { error: string } {
+  const start = parseDateInput(form.start)?.slice(0, 10)
+  const end = parseDateInput(form.end)?.slice(0, 10)
+  if (!start || !end) return { error: 'Use dd-mm-yyyy for the dates' }
+  if (end < start) return { error: 'The campaign cannot end before it starts' }
+  if (!form.name.trim() && !form.goalIds.length) return { error: 'Name the campaign or pick a goal for it' }
+  return {
+    payload: {
+      name: form.name.trim() || null,
+      start_date: start,
+      end_date: end,
+      notes: form.notes.trim() || null,
+      goal_ids: form.goalIds,
+    },
+  }
+}
+
+// ── Timeline ─────────────────────────────────────────────────────────────────
+
+export type TimelineRange = 'year' | 'all'
+
+export interface TimelineBar {
+  campaign: Campaign
+  lane: number
+  /** Position and width in % of the timeline. */
+  left: number
+  width: number
+  state: CampaignState
+  /** Share of the bar done, 0–1. */
+  fraction: number
+  /** The main goal's status, which colours a finished campaign. */
+  status: GoalStatus | null
+}
+
+export interface TimelineMarker {
+  goal: Goal
+  lane: number
+  left: number
+}
+
+export interface TimelineTick {
+  left: number
+  label: string
+  /** The first month of a year, labelled with the year. */
+  year: boolean
+}
+
+export interface TimelineLayout {
+  start: Date
+  end: Date
+  lanes: number
+  bars: TimelineBar[]
+  markers: TimelineMarker[]
+  ticks: TimelineTick[]
+  /** Position of today, or null when outside the timeline. */
+  today: number | null
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MIN_SPAN_DAYS = 180
+const PAD_DAYS = 14
+
+/** The day a goal is shown on: its date, or for a PR goal without one the day it was reached. */
+export function goalDay(goal: Goal): Date | null {
+  return parseDate(goal.date ?? (goal.kind === 'pr' ? goal.result_date : null))
+}
+
+/**
+ * Where campaigns (bars) and goals (markers) go on a horizontal timeline. Campaigns that
+ * overlap go in separate lanes; goals sit on their campaign's lane, goals without a campaign
+ * on a lane of their own at the bottom. ``year`` shows the six months around today, ``all``
+ * everything with some room around it.
+ */
+export function timelineLayout(
+  campaigns: Campaign[],
+  goals: Goal[],
+  today = new Date(),
+  range: TimelineRange = 'all',
+): TimelineLayout | null {
+  const now = startOfDay(today)
+  const dated = goals.map((g) => [g, goalDay(g)] as const).filter((pair): pair is [Goal, Date] => pair[1] !== null)
+  if (!campaigns.length && !dated.length) return null
+
+  let start: Date
+  let end: Date
+  if (range === 'year') {
+    start = addDays(now, -182)
+    end = addDays(now, 183)
+  } else {
+    const days = [
+      now,
+      ...campaigns.flatMap((c) => [parseDate(c.start_date), parseDate(c.end_date)]),
+      ...dated.map(([, d]) => d),
+    ].filter((d): d is Date => d !== null)
+    start = addDays(new Date(Math.min(...days.map((d) => d.getTime()))), -PAD_DAYS)
+    end = addDays(new Date(Math.max(...days.map((d) => d.getTime()))), PAD_DAYS)
+    const short = MIN_SPAN_DAYS - (end.getTime() - start.getTime()) / DAY_MS
+    if (short > 0) {
+      start = addDays(start, -Math.ceil(short / 2))
+      end = addDays(end, Math.ceil(short / 2))
+    }
+  }
+  start = startOfDay(start)
+  end = startOfDay(end)
+  // In whole days, so a 23- or 25-hour day around daylight saving time does not shift anything
+  const dayIndex = (d: Date) => Math.round((startOfDay(d).getTime() - start.getTime()) / DAY_MS)
+  const span = dayIndex(end)
+  const at = (d: Date) => (dayIndex(d) / span) * 100
+  const clip = (x: number) => Math.min(100, Math.max(0, x))
+
+  // Lanes: each campaign in the first lane free since before it starts
+  const laneEnds: string[] = []
+  const bars: TimelineBar[] = []
+  const laneOf = new Map<number, number>()
+  for (const campaign of [...campaigns].sort((a, b) => a.start_date.localeCompare(b.start_date))) {
+    let lane = laneEnds.findIndex((last) => last < campaign.start_date)
+    if (lane < 0) lane = laneEnds.length
+    laneEnds[lane] = campaign.end_date
+    laneOf.set(campaign.id, lane)
+    const first = parseDate(campaign.start_date)!
+    // To the end of its last day
+    const last = addDays(parseDate(campaign.end_date)!, 1)
+    if (last <= start || first >= end) continue
+    const left = clip(at(first))
+    const period = campaignPeriod(campaign, today)
+    bars.push({
+      campaign,
+      lane,
+      left,
+      width: clip(at(last)) - left,
+      state: period.state,
+      fraction: period.fraction,
+      status: mainGoal(campaign.goals)?.status ?? null,
+    })
+  }
+  const loose = dated.some(([g]) => g.campaign_id === null || !laneOf.has(g.campaign_id))
+  const lanes = laneEnds.length + (loose ? 1 : 0)
+  const markers: TimelineMarker[] = dated
+    .filter(([, d]) => d >= start && d < end)
+    .map(([goal, d]) => ({
+      goal,
+      lane: goal.campaign_id !== null && laneOf.has(goal.campaign_id) ? laneOf.get(goal.campaign_id)! : laneEnds.length,
+      // In the middle of its day
+      left: at(d) + 50 / span,
+    }))
+
+  // A tick per month, or per quarter when the timeline is long
+  const months = (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth()
+  const step = months > 30 ? 3 : 1
+  const ticks: TimelineTick[] = []
+  for (let d = new Date(start.getFullYear(), start.getMonth() + 1, 1); d < end; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+    if (d.getMonth() % step !== 0) continue
+    const year = d.getMonth() === 0
+    ticks.push({ left: at(d), label: year ? String(d.getFullYear()) : MONTHS[d.getMonth()], year })
+  }
+
+  return { start, end, lanes, bars, markers, ticks, today: now >= start && now < end ? at(now) : null }
+}
+
