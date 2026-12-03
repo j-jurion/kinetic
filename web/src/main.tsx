@@ -18,6 +18,7 @@ import { TopActivitiesPage } from './pages/TopActivities'
 import { FriendsPage } from './pages/Friends'
 import { FriendDetailPage } from './pages/FriendDetail'
 import { SyncPage } from './pages/Sync'
+import { GoalsPage } from './pages/Goals'
 import { PageLoading } from './components/PageLoading'
 import { reloadIfStale, reloadOnFailedPreload } from './lib/staleVersion'
 
@@ -26,6 +27,7 @@ const GraphsPage = lazy(reloadIfStale(() => import('./pages/Graphs').then((m) =>
 const DashboardPage = lazy(reloadIfStale(() => import('./pages/Dashboard').then((m) => ({ default: m.DashboardPage }))))
 const TrainingPage = lazy(reloadIfStale(() => import('./pages/Training').then((m) => ({ default: m.TrainingPage }))))
 const SportsPage = lazy(reloadIfStale(() => import('./pages/Sports').then((m) => ({ default: m.SportsPage }))))
+const CampaignPage = lazy(reloadIfStale(() => import('./pages/Campaign').then((m) => ({ default: m.CampaignPage }))))
 const BestEffortDistancePage = lazy(
   reloadIfStale(() => import('./pages/BestEffortDistance').then((m) => ({ default: m.BestEffortDistancePage }))),
 )
@@ -46,6 +48,8 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/activities" element={<ActivitiesPage />} />
                 <Route path="/activity/:id" element={<ActivityDetailPage />} />
                 <Route path="/races" element={<RacesPage />} />
+                <Route path="/goals" element={<GoalsPage />} />
+                <Route path="/campaigns/:id" element={<Suspense fallback={<PageLoading />}><CampaignPage /></Suspense>} />
                 <Route path="/map" element={<MapPage />} />
                 <Route path="/graphs" element={<Suspense fallback={<PageLoading />}><GraphsPage /></Suspense>} />
                 <Route path="/training" element={<Suspense fallback={<PageLoading />}><TrainingPage /></Suspense>} />

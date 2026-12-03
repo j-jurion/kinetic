@@ -1,0 +1,311 @@
+import { describe, expect, it } from 'vitest'
+import {
+  campaignForm,
+  campaignPayload,
+  campaignPeriod,
+  campaignStateText,
+  campaignWeeks,
+  countdownText,
+  daysUntil,
+  goalForm,
+  goalPayload,
+  goalSummary,
+  goalsLoadError,
+  mainGoal,
+  paceFromTime,
+  roadToName,
+  signedDuration,
+  switchTargetMode,
+  targetMargin,
+  targetPace,
+  timeFromPace,
+  timelineLayout,
+} from '../src/goals'
+import type { GoalForm } from '../src/goals'
+import type { Campaign, Goal } from '../src/types'
+import { at } from './factories'
+
+let nextId = 1
+
+function goal(fields: Partial<Goal> = {}): Goal {
+  return {
+    id: nextId++,
+    kind: 'race',
+    name: 'Rotterdam Marathon',
+    sport: 'running',
+    distance_meters: 42195,
+    target_seconds: 3 * 3600 + 15 * 60,
+    date: '2026-04-12',
+    location: null,
+    priority: 'A',
+    notes: null,
+    campaign_id: null,
+    campaign_name: null,
+    activity_id: null,
+    marked_race: false,
+    created_at: '2026-01-01T00:00:00',
+    status: 'upcoming',
+    result_seconds: null,
+    result_activity_id: null,
+    result_date: null,
+    ...fields,
+  }
+}
+
+function campaign(fields: Partial<Campaign> = {}): Campaign {
+  return {
+    id: nextId++,
+    name: 'Road to Rotterdam',
+    start_date: '2026-01-05',
+    end_date: '2026-04-12',
+    notes: null,
+    created_at: '2026-01-01T00:00:00',
+    updated_at: '2026-01-01T00:00:00',
+    goals: [],
+    activity_count: 0,
+    distance_meters: 0,
+    duration_seconds: 0,
+    elevation_gain_meters: 0,
+    ...fields,
+  }
+}
+
+const form = (fields: Partial<GoalForm> = {}): GoalForm => ({ ...goalForm(null), name: 'Rotterdam', date: '12-04-2026', ...fields })
+
+describe('goal labels', () => {
+  it('names a campaign after its main goal', () => {
+    expect(roadToName(goal())).toBe('Road to Rotterdam Marathon')
+    const b = goal({ priority: 'B', date: '2026-03-01' })
+    const a = goal({ priority: 'A', date: '2026-04-12' })
+    const later = goal({ priority: 'A', date: '2026-09-01' })
+    expect(mainGoal([b, later, a])).toBe(a)
+    expect(mainGoal([])).toBeNull()
+  })
+
+  it('sums a goal up in one line', () => {
+    expect(goalSummary(goal({ location: 'Rotterdam' }))).toBe('Marathon · 12-04-2026 · Rotterdam')
+    expect(goalSummary(goal({ kind: 'pr', distance_meters: 5000, date: null }))).toBe('5 km')
+    expect(goalSummary(goal({ kind: 'pr', distance_meters: 5000, date: '2026-06-30' }))).toBe('5 km · by 30-06-2026')
+  })
+
+  it('gives the target pace and the margin of the result', () => {
+    expect(targetPace(goal())).toBe('4:37 /km')
+    expect(targetPace(goal({ target_seconds: null }))).toBeNull()
+    expect(targetPace(goal({ sport: 'swimming', distance_meters: 1500, target_seconds: 1500 }))).toBe('1:40 /100m')
+    expect(targetMargin(goal({ result_seconds: 11500 }))).toBe(-200)
+    expect(targetMargin(goal())).toBeNull()
+    expect(signedDuration(-200)).toBe('−3:20')
+    expect(signedDuration(151)).toBe('+2:31')
+    expect(signedDuration(0)).toBe('±0:00')
+  })
+})
+
+describe('load errors', () => {
+  it('explains a server without goals', () => {
+    expect(goalsLoadError({ status: 404, message: 'Not Found' })).toMatch(/older version/)
+    expect(goalsLoadError({ status: 500, message: 'Request failed (500)' })).toBe('Goals could not be loaded: Request failed (500).')
+    expect(goalsLoadError(new TypeError('Failed to fetch'))).toBe('Goals could not be loaded: Failed to fetch.')
+  })
+})
+
+describe('countdowns', () => {
+  it('counts calendar days', () => {
+    expect(daysUntil('2026-04-12', at(2026, 4, 11, 23))).toBe(1)
+    expect(daysUntil('2026-04-12', at(2026, 4, 12, 9))).toBe(0)
+    // Across the change to summer time
+    expect(daysUntil('2026-04-12', at(2026, 3, 1))).toBe(42)
+    expect(daysUntil('2026-04-12', at(2026, 4, 15))).toBe(-3)
+  })
+
+  it('says it in words', () => {
+    expect(countdownText(0)).toBe('Today')
+    expect(countdownText(1)).toBe('Tomorrow')
+    expect(countdownText(-1)).toBe('Yesterday')
+    expect(countdownText(13)).toBe('in 13 days')
+    expect(countdownText(47)).toBe('in 6 weeks')
+    expect(countdownText(-3)).toBe('3 days ago')
+  })
+})
+
+describe('campaign period', () => {
+  const c = campaign() // Mon 5 Jan – Sun 12 Apr 2026: 98 days, 14 weeks
+
+  it('knows the week it is in', () => {
+    expect(campaignPeriod(c, at(2026, 1, 1))).toMatchObject({ state: 'upcoming', week: 1, elapsedDays: 0, totalWeeks: 14 })
+    expect(campaignPeriod(c, at(2026, 1, 5, 8))).toMatchObject({ state: 'active', week: 1, elapsedDays: 0 })
+    expect(campaignPeriod(c, at(2026, 1, 12))).toMatchObject({ state: 'active', week: 2, elapsedDays: 7 })
+    expect(campaignPeriod(c, at(2026, 4, 12, 20))).toMatchObject({ state: 'active', week: 14, daysLeft: 0 })
+    expect(campaignPeriod(c, at(2026, 5, 1))).toMatchObject({ state: 'finished', week: 14, fraction: 1 })
+  })
+
+  it('says where it is in words', () => {
+    expect(campaignStateText(campaignPeriod(c, at(2026, 1, 4)))).toBe('Starts tomorrow')
+    expect(campaignStateText(campaignPeriod(c, at(2025, 12, 1)))).toBe('Starts in 5 weeks')
+    expect(campaignStateText(campaignPeriod(c, at(2026, 3, 1)))).toBe('Week 8 of 14')
+    expect(campaignStateText(campaignPeriod(c, at(2026, 4, 13)))).toBe('Finished')
+  })
+
+  it('totals each week, leaving out excluded activities', () => {
+    const run = { sport: 'running', duration_seconds: 3600, distance_meters: 10000 }
+    const weeks = campaignWeeks(
+      c,
+      [
+        { ...run, date: '2026-01-05T07:00:00' },
+        { ...run, date: '2026-01-11T18:00:00' },
+        { ...run, date: '2026-01-12T07:00:00', sport: 'cycling', distance_meters: 40000 },
+        { ...run, date: '2026-01-13T07:00:00', excluded: true },
+        { ...run, date: '2026-04-13T07:00:00' }, // after the campaign
+      ],
+      at(2026, 1, 14),
+    )
+    expect(weeks).toHaveLength(14)
+    expect(weeks[0]).toMatchObject({ number: 1, count: 2, seconds: 7200, meters: 20000, current: false, future: false })
+    expect(weeks[0].disciplines.Run).toBe(7200)
+    expect(weeks[1]).toMatchObject({ count: 1, current: true })
+    expect(weeks[1].disciplines.Bike).toBe(3600)
+    expect(weeks[2]).toMatchObject({ count: 0, future: true })
+  })
+
+  it('counts weeks from the first day, whatever weekday that is', () => {
+    const weeks = campaignWeeks(campaign({ start_date: '2026-01-07', end_date: '2026-01-20' }), [
+      { date: '2026-01-13T23:00:00', sport: 'running', duration_seconds: 60, distance_meters: 0 },
+      { date: '2026-01-14T06:00:00', sport: 'running', duration_seconds: 60, distance_meters: 0 },
+    ], at(2026, 1, 7))
+    expect(weeks.map((w) => w.count)).toEqual([1, 1])
+  })
+})
+
+describe('goal form', () => {
+  it('reads a goal back the way it was typed', () => {
+    const f = goalForm(goal({ campaign_id: 4, location: 'Rotterdam' }))
+    expect(f).toMatchObject({ distance: '42.195', target: '3:15:00', date: '12-04-2026', campaignId: '4' })
+    expect(goalForm(null, 7).campaignId).toBe('7')
+    expect(goalForm(goal({ sport: 'swimming', distance_meters: 1500 })).distance).toBe('1500')
+  })
+
+  it('makes the API body', () => {
+    const result = goalPayload(form({ distance: '42,195', target: '3:15:00', location: ' Rotterdam ' }))
+    expect(result).toEqual({
+      payload: {
+        kind: 'race',
+        name: 'Rotterdam',
+        sport: 'running',
+        distance_meters: 42195,
+        target_seconds: 11700,
+        date: '2026-04-12',
+        location: 'Rotterdam',
+        priority: 'A',
+        notes: null,
+        campaign_id: null,
+      },
+    })
+  })
+
+  it('turns a target pace into a time', () => {
+    const result = goalPayload(form({ distance: '10', targetMode: 'pace', target: '4:30' }))
+    expect('payload' in result && result.payload.target_seconds).toBe(2700)
+    expect(timeFromPace('1:40', 1500, 'swimming')).toBe(1500)
+    expect(paceFromTime(2700, 10000, 'running')).toBe('4:30')
+  })
+
+  it('switches between time and pace', () => {
+    const paced = switchTargetMode(form({ distance: '42.195', target: '3:15:00' }), 'pace')
+    expect(paced).toMatchObject({ targetMode: 'pace', target: '4:37' })
+    // The pace is rounded, but the time it came from is kept when nothing was typed
+    expect(switchTargetMode(paced, 'time').target).toBe('3:15:00')
+    const saved = goalPayload(paced)
+    expect('payload' in saved && saved.payload.target_seconds).toBe(11700)
+    // A typed pace counts as typed
+    const typed = { ...paced, target: '4:37', exactSeconds: null }
+    expect(switchTargetMode(typed, 'time').target).toBe('3:14:48')
+    // Without a distance there is nothing to convert
+    expect(switchTargetMode(form({ target: '3:15:00' }), 'pace').target).toBe('')
+  })
+
+  it('says what is wrong', () => {
+    const error = (f: GoalForm) => ('error' in goalPayload(f) ? (goalPayload(f) as { error: string }).error : null)
+    expect(error(form({ name: ' ' }))).toBe('Give the goal a name')
+    expect(error(form({ date: '' }))).toBe('A race goal needs the race date')
+    expect(error(form({ date: '31-02-2026' }))).toBe('Use dd-mm-yyyy for the date')
+    expect(error(form({ distance: 'far' }))).toBe('The distance must be a number')
+    expect(error(form({ target: '3:75' }))).toMatch(/M:SS/)
+    expect(error(form({ targetMode: 'pace', target: '4:30' }))).toBe('A target pace needs a distance')
+    expect(error(form({ kind: 'pr', distance: '7' }))).toBe('Pick one of the best-effort distances for a PR goal')
+    expect(error(form({ kind: 'pr', distance: '5', date: '' }))).toBe('A PR goal needs a target time')
+    expect(error(form({ kind: 'pr', distance: '5', date: '', target: '19:59' }))).toBeNull()
+  })
+})
+
+describe('campaign form', () => {
+  it('runs a new campaign the 16 weeks up to its goal', () => {
+    const g = goal()
+    expect(campaignForm(null, g)).toEqual({ name: '', start: '22-12-2025', end: '12-04-2026', notes: '', goalIds: [g.id] })
+    expect(campaignForm(null, null, at(2026, 1, 1))).toMatchObject({ start: '01-01-2026', end: '22-04-2026', goalIds: [] })
+  })
+
+  it('makes the API body', () => {
+    expect(campaignPayload({ name: '', start: '05-01-2026', end: '12-04-2026', notes: '', goalIds: [3] })).toEqual({
+      payload: { name: null, start_date: '2026-01-05', end_date: '2026-04-12', notes: null, goal_ids: [3] },
+    })
+    expect(campaignPayload({ name: 'Base', start: '05-01-2026', end: '01-01-2026', notes: '', goalIds: [] })).toEqual({
+      error: 'The campaign cannot end before it starts',
+    })
+    expect(campaignPayload({ name: '', start: '05-01-2026', end: '12-04-2026', notes: '', goalIds: [] })).toEqual({
+      error: 'Name the campaign or pick a goal for it',
+    })
+    expect(campaignPayload({ name: 'x', start: 'soon', end: '12-04-2026', notes: '', goalIds: [] })).toEqual({
+      error: 'Use dd-mm-yyyy for the dates',
+    })
+  })
+})
+
+describe('timeline', () => {
+  it('is empty without campaigns or dated goals', () => {
+    expect(timelineLayout([], [goal({ kind: 'pr', date: null })])).toBeNull()
+  })
+
+  it('puts overlapping campaigns in their own lanes, goals on their campaign', () => {
+    const spring = campaign({ id: 1, start_date: '2026-01-05', end_date: '2026-04-12' })
+    const overlap = campaign({ id: 2, start_date: '2026-03-01', end_date: '2026-05-31' })
+    const autumn = campaign({ id: 3, start_date: '2026-06-01', end_date: '2026-09-27' })
+    const race = goal({ campaign_id: 1, date: '2026-04-12' })
+    const loose = goal({ campaign_id: null, date: '2026-07-01' })
+    const layout = timelineLayout([autumn, overlap, spring], [race, loose], at(2026, 2, 1))!
+    expect(layout.bars.map((b) => [b.campaign.id, b.lane])).toEqual([
+      [1, 0],
+      [2, 1],
+      [3, 0],
+    ])
+    expect(layout.lanes).toBe(3)
+    expect(layout.markers.map((m) => [m.goal.id, m.lane])).toEqual([
+      [race.id, 0],
+      [loose.id, 2],
+    ])
+    // Two weeks around the first and last day
+    expect(layout.start).toEqual(at(2025, 12, 22))
+    expect(layout.end).toEqual(at(2026, 10, 11))
+    const bar = layout.bars[0]
+    expect(bar.state).toBe('active')
+    expect(bar.left).toBeCloseTo((14 / 293) * 100)
+    expect(bar.width).toBeCloseTo((98 / 293) * 100)
+    expect(layout.today).toBeCloseTo((41 / 293) * 100)
+    expect(layout.ticks[0]).toEqual({ left: expect.closeTo((10 / 293) * 100), label: '2026', year: true })
+    expect(layout.ticks.map((t) => t.label)).toEqual(['2026', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct'])
+  })
+
+  it('shows at least six months, and the year around today when asked', () => {
+    const short = campaign({ start_date: '2026-03-02', end_date: '2026-03-29' })
+    const layout = timelineLayout([short], [], at(2026, 3, 10))!
+    expect((layout.end.getTime() - layout.start.getTime()) / 86400000).toBeGreaterThanOrEqual(180)
+    const year = timelineLayout([campaign({ start_date: '2024-01-01', end_date: '2024-03-01' })], [], at(2026, 3, 10), 'year')!
+    expect(year.bars).toEqual([])
+    expect(year.today).toBeCloseTo(50, 0)
+  })
+
+  it('shows a PR goal without a deadline on the day it was reached', () => {
+    const pr = goal({ kind: 'pr', date: null, result_date: '2026-02-01T08:00:00', status: 'achieved' })
+    const layout = timelineLayout([], [pr], at(2026, 3, 1))!
+    expect(layout.markers).toHaveLength(1)
+    expect(layout.lanes).toBe(1)
+  })
+})

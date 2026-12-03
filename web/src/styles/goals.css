@@ -1,0 +1,102 @@
+/* Goals and campaigns: goal cards, the campaigns timeline and the campaign page. */
+
+/* ── Goal cards ────────────────────────────────────────────────────────── */
+.goals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+.goal-card { gap: 12px; border-left: 3px solid var(--border); }
+.goal-card--upcoming { border-left-color: var(--primary); }
+.goal-card--awaiting { border-left-color: #f59e0b; }
+.goal-card--achieved { border-left-color: var(--positive); }
+.goal-card--missed { border-left-color: var(--negative); }
+.goal-icon {
+  display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.goal-priority {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px;
+  font-size: .7rem; font-weight: 800; color: var(--text-muted); border: 1px solid var(--border);
+}
+.goal-priority--A { color: var(--primary-text); border-color: var(--primary); background: var(--primary-soft); }
+.goal-number { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.goal-number a { color: inherit; text-decoration: none; border-bottom: 1px dashed currentColor; }
+.goal-numbers { row-gap: 8px; }
+.goal-actions { margin: -4px -6px 0 0; }
+.goal-campaign-link { display: inline-flex; align-items: center; gap: 4px; color: var(--primary-text); text-decoration: none; margin-top: 2px; }
+.goal-campaign-link:hover { text-decoration: underline; }
+
+.goal-status--upcoming { color: var(--primary-text); background: var(--primary-soft); }
+.goal-status--awaiting { color: #b45309; background: rgba(245, 158, 11, .14); }
+.goal-status--achieved { color: #15803d; background: rgba(34, 197, 94, .13); }
+.goal-status--missed { color: #b91c1c; background: rgba(239, 68, 68, .12); }
+.goal-status--done { color: var(--text-muted); background: var(--hover); }
+.body--dark .goal-status--awaiting { color: #fcd34d; }
+.body--dark .goal-status--achieved { color: #86efac; }
+.body--dark .goal-status--missed { color: #fca5a5; }
+
+/* ── Campaign rows ─────────────────────────────────────────────────────── */
+.campaign-row { gap: 10px; text-decoration: none; color: inherit; }
+.campaign-progress { border-radius: 999px; height: 6px !important; }
+.campaign-progress-card { gap: 12px; }
+.campaign-notes { white-space: pre-wrap; color: var(--text-muted); }
+
+/* ── Timeline ──────────────────────────────────────────────────────────── */
+.timeline-card { gap: 8px; }
+.timeline-scroll { width: 100%; overflow-x: auto; padding-bottom: 4px; }
+.timeline { position: relative; min-width: 640px; padding-top: 22px; }
+.timeline-axis { position: absolute; top: 0; left: 0; right: 0; height: 20px; }
+.timeline-tick {
+  position: absolute; transform: translateX(-50%); font-size: .7rem; color: var(--text-muted); white-space: nowrap;
+}
+.timeline-tick--year { font-weight: 800; color: var(--text); }
+.timeline-lanes {
+  position: relative; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--card-border);
+  overflow: hidden;
+}
+.timeline-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); opacity: .6; }
+.timeline-grid--year { opacity: 1; width: 2px; }
+.timeline-bar {
+  position: absolute; height: 28px; min-width: 6px; border-radius: 8px; overflow: hidden;
+  display: flex; align-items: center; text-decoration: none; color: var(--text);
+  background: color-mix(in srgb, var(--primary) 22%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  transition: box-shadow .15s ease, transform .15s ease;
+}
+.timeline-bar:hover, .timeline-bar:focus-visible { box-shadow: var(--card-shadow-hover); transform: translateY(-1px); z-index: 2; }
+.timeline-bar--upcoming { background: transparent; border-style: dashed; }
+.timeline-bar--finished { background: color-mix(in srgb, var(--grey-5) 18%, var(--surface)); border-color: var(--border); }
+.timeline-bar--finished.timeline-bar--achieved { background: color-mix(in srgb, #22c55e 20%, var(--surface)); border-color: rgba(34, 197, 94, .45); }
+.timeline-bar--finished.timeline-bar--missed { background: color-mix(in srgb, #f59e0b 20%, var(--surface)); border-color: rgba(245, 158, 11, .45); }
+.timeline-bar-progress { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--primary) 40%, transparent); }
+.timeline-bar-label {
+  position: relative; padding: 0 8px; font-size: .78rem; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.timeline-marker {
+  position: absolute; z-index: 3; transform: translate(-50%, -50%); display: grid; place-items: center;
+  width: 26px; height: 26px; border-radius: 50%; background: var(--surface); color: var(--primary);
+  border: 2px solid currentColor; box-shadow: var(--card-shadow); text-decoration: none; cursor: pointer;
+}
+.timeline-marker--B, .timeline-marker--C { width: 20px; height: 20px; border-width: 1.5px; color: var(--text-muted); }
+.timeline-marker--achieved { color: var(--positive); }
+.timeline-marker--missed { color: var(--negative); }
+.timeline-marker:hover, .timeline-marker:focus-visible { transform: translate(-50%, -50%) scale(1.12); }
+.timeline-today { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--negative); z-index: 4; pointer-events: none; }
+.timeline-today-label {
+  position: absolute; bottom: 2px; transform: translateX(-50%); z-index: 1; padding: 0 4px; border-radius: 4px;
+  font-size: .62rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  color: #fff; background: var(--negative);
+}
+
+/* ── Campaign page ─────────────────────────────────────────────────────── */
+.campaign-week { gap: 6px; padding: 12px 14px; }
+.campaign-activity { padding: 4px 0; border-top: 1px solid var(--card-border); }
+.campaign-activity .card-link { text-decoration: none; color: inherit; }
+.campaign-activity--excluded { opacity: .5; }
+.campaign-activity--excluded .text-weight-medium { text-decoration: line-through; }
+.campaign-activity-numbers { white-space: nowrap; }
+@media (max-width: 600px) {
+  .campaign-activity-numbers { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeline-bar, .timeline-marker { transition: none; }
+  .timeline-bar:hover, .timeline-marker:hover { transform: none; }
+}
