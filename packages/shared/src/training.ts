@@ -31,7 +31,6 @@ const RUNNING = new Set(['running', 'trail_running'])
 const NOT_AEROBIC = new Set(['race', 'interval', 'tempo'])
 
 const pad = (n: number) => String(n).padStart(2, '0')
-const DAY_MS = 86_400_000
 
 /** "2026-11-19" for a local date. */
 export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -408,70 +407,6 @@ export function linearFit(xs: number[], ys: number[]): { slope: number; intercep
   if (!den) return null
   const slope = num / den
   return { slope, intercept: my - slope * mx }
-}
-
-/** Elapsed seconds of an activity, falling back to moving time when the duration is broken. */
-function elapsed(a: TrainingActivity): number {
-  return a.duration_seconds > 0 && a.duration_seconds < DAY_MS / 1000 ? a.duration_seconds : a.moving_seconds
-}
-
-export interface BrickRun {
-  activity: TrainingActivity
-  /** Seconds per km of the brick run. */
-  pace: number
-  /** Average pace of the normal runs of similar distance, or null when there are none. */
-  normalPace: number | null
-  normalCount: number
-}
-
-/**
- * Runs straight off the bike: multisport run legs whose previous leg was a ride, or runs
- * starting within 30 minutes after a ride ended. Each is compared with the average pace of
- * the other runs within ±30% of its distance.
- */
-export function brickRuns(activities: TrainingActivity[]): BrickRun[] {
-  const bricks = new Set<number>()
-  const legsByParent = new Map<number, TrainingActivity[]>()
-  for (const a of activities) {
-    if (a.parent_id === null) continue
-    const legs = legsByParent.get(a.parent_id) ?? []
-    legs.push(a)
-    legsByParent.set(a.parent_id, legs)
-  }
-  for (const legs of legsByParent.values()) {
-    // Transitions and other legs between the ride and the run are skipped
-    const sports = [...legs].sort((a, b) => a.date.localeCompare(b.date)).filter((l) => discipline(l.sport) !== 'Other')
-    sports.forEach((leg, i) => {
-      if (i > 0 && isRun(leg) && sports[i - 1].sport === 'cycling') bricks.add(leg.id)
-    })
-  }
-  const rideEnds = activities
-    .filter((a) => a.sport === 'cycling' && a.parent_id === null)
-    .flatMap((a) => {
-      const start = parseDate(a.date)
-      return start ? [start.getTime() + elapsed(a) * 1000] : []
-    })
-  for (const run of activities) {
-    if (!isRun(run) || run.parent_id !== null) continue
-    const start = parseDate(run.date)?.getTime()
-    if (start === undefined) continue
-    // A few minutes of overlap covers rides whose recorded end is a little late
-    if (rideEnds.some((end) => start - end <= 30 * 60_000 && start - end >= -5 * 60_000)) bricks.add(run.id)
-  }
-
-  const runs = activities.flatMap((a) => {
-    const speed = speedOf(a)
-    return isRun(a) && speed && (a.distance_meters ?? 0) > 0 ? [{ activity: a, pace: paceOf(speed) }] : []
-  })
-  const normal = runs.filter((r) => !bricks.has(r.activity.id))
-  return runs
-    .filter((r) => bricks.has(r.activity.id))
-    .map((r) => {
-      const distance = r.activity.distance_meters!
-      const similar = normal.filter((n) => Math.abs(n.activity.distance_meters! - distance) <= distance * 0.3)
-      const normalPace = similar.length ? similar.reduce((s, n) => s + n.pace, 0) / similar.length : null
-      return { activity: r.activity, pace: r.pace, normalPace, normalCount: similar.length }
-    })
 }
 
 export interface GradeAdjusted {

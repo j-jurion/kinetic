@@ -20,11 +20,11 @@ export default function RaceBreakdownCharts({ events, single = false }: Props) {
   const height = breakdownHeight(events.length, single)
   return (
     <div className="column w-full gap-3">
-      <div className="card w-full q-pa-sm races-chart-card">
+      <div className="card w-full q-pa-sm">
         <Plot data={breakdown[0]} layout={breakdown[1]} style={{ height }} />
       </div>
       {transitions && (
-        <div className="card w-full q-pa-sm races-chart-card">
+        <div className="card w-full q-pa-sm">
           <Plot data={transitions[0]} layout={transitions[1]} style={{ height: 320 }} />
         </div>
       )}

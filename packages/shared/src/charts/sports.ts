@@ -4,16 +4,17 @@
 import type { Data, Layout } from 'plotly.js-dist-min'
 import { activityUrl, weekUrl, withLinks } from '../chartLinks'
 import { formatDate, formatDuration, sportColor, sportLabel } from '../format'
-import { formatClock } from '../speed'
+import { formatClock, paceAxis } from '../speed'
 import { DISCIPLINE_COLORS, dayKey } from '../training'
-import type { Discipline, Week } from '../training'
-import type { MultisportEvent, Volume } from '../sports'
+import type { Week } from '../training'
+import { LEG_DISCIPLINES } from '../sports'
+import type { LegDiscipline, LegHeartRate, LegPoint, Volume } from '../sports'
+import type { TrainingActivity } from '../types'
 import { noDataLayout } from './theme'
 import type { Chart } from './theme'
 
 const LEGEND_BELOW: Partial<Layout['legend']> = { orientation: 'h', y: -0.18, x: 0 }
 const NEUTRAL = '#6b7280'
-const TRANSITION_COLOR = '#facc15'
 
 interface VolumeOptions {
   title: string
@@ -73,50 +74,91 @@ export function volumeChart(weeks: Week<Volume>[], options: VolumeOptions): Char
   ]
 }
 
-const SEGMENTS: (Discipline | 'Transitions')[] = ['Swim', 'Bike', 'Run', 'Other', 'Transitions']
-
-/** Time per discipline (and in transition) for each multisport event, as stacked bars. */
-export function eventSplitsChart(events: MultisportEvent[]): Chart {
-  const title = 'Event splits'
-  if (!events.length) return [[], noDataLayout(title)]
-  // Bars are labelled by date (names are long); two events on one day get a number
+/** Bar labels for events: their date (names are long), numbered when two share a day. */
+function eventLabels(events: TrainingActivity[]): string[] {
   const seen = new Map<string, number>()
-  const x = events.map((e) => {
-    const date = formatDate(e.event.date)
+  return events.map((e) => {
+    const date = formatDate(e.date)
     const count = (seen.get(date) ?? 0) + 1
     seen.set(date, count)
     return count > 1 ? `${date} (${count})` : date
   })
-  const links = events.map((e) => activityUrl(e.event.id))
-  const seconds = (e: MultisportEvent, segment: (typeof SEGMENTS)[number]) =>
-    segment === 'Transitions' ? e.transitionSeconds : e.byDiscipline[segment]
-  const segments = SEGMENTS.filter((segment) => events.some((e) => seconds(e, segment) > 0))
+}
+
+const LEG_TREND: Record<LegDiscipline, { title: string; yTitle: string; unit: string; pace: boolean }> = {
+  Swim: { title: 'Swim leg pace', yTitle: 'Pace (min/100 m)', unit: '/100 m', pace: true },
+  Bike: { title: 'Bike leg speed', yTitle: 'Speed (km/h)', unit: 'km/h', pace: false },
+  Run: { title: 'Run leg pace', yTitle: 'Pace (min/km)', unit: '/km', pace: true },
+}
+
+/** The pace or speed of one discipline's legs per event over time, one colour per event type. */
+export function legTrendChart(points: LegPoint[], legDiscipline: LegDiscipline): Chart {
+  const config = LEG_TREND[legDiscipline]
+  if (!points.length) return [[], noDataLayout(config.title)]
+  const sports = [...new Set(points.map((p) => p.event.sport))]
+  const text = (v: number) => (config.pace ? `${formatClock(v)} ${config.unit}` : `${v.toFixed(1)} ${config.unit}`)
+  const axis = config.pace ? paceAxis(points.map((p) => p.value)) : null
   return [
-    segments.map(
-      (segment, i): Data => withLinks({
-        type: 'bar',
-        x,
-        y: events.map((e) => seconds(e, segment) / 60),
-        name: segment,
-        marker: { color: segment === 'Transitions' ? TRANSITION_COLOR : DISCIPLINE_COLORS[segment] },
-        customdata: events.map((e) => [
-          formatClock(seconds(e, segment)),
-          e.totalSeconds ? Math.round((seconds(e, segment) / e.totalSeconds) * 100) : 0,
-          e.event.name,
-          formatClock(e.totalSeconds),
+    sports.map((sport): Data => {
+      const list = points.filter((p) => p.event.sport === sport)
+      return withLinks({
+        type: 'scatter',
+        // Markers only: events differ in distance and a duathlon has two run legs on one day
+        mode: 'markers',
+        x: list.map((p) => p.leg.date),
+        y: list.map((p) => p.value),
+        name: sportLabel(sport),
+        marker: { color: sportColor(sport), size: 9 },
+        customdata: list.map((p) => [
+          p.event.name,
+          formatDate(p.event.date),
+          text(p.value),
+          p.leg.distance_meters ? `${(p.leg.distance_meters / 1000).toFixed(p.leg.distance_meters < 10_000 ? 2 : 1)} km` : '',
         ]) as never,
-        // The first segment names the event and its total time once
-        hovertemplate:
-          (i === 0 ? '<b>%{customdata[2]}</b> · %{customdata[3]}<br>' : '') +
-          `${segment}: %{customdata[0]} (%{customdata[1]}%)<extra></extra>`,
-      } as Data, links),
-    ),
+        hovertemplate: '<b>%{customdata[0]}</b><br>%{customdata[1]}<br>%{customdata[2]} · %{customdata[3]}<extra></extra>',
+      } as Data, list.map((p) => activityUrl(p.event.id)))
+    }),
+    {
+      title: { text: config.title },
+      xaxis: { type: 'date', tickformat: '%b %Y' },
+      yaxis: config.pace
+        ? {
+            title: { text: config.yTitle },
+            ...(axis ? { range: axis.range, tickvals: axis.tickvals, ticktext: axis.ticktext } : { autorange: 'reversed' }),
+          }
+        : { title: { text: config.yTitle } },
+      legend: LEGEND_BELOW,
+      margin: { l: 60, r: 20, t: 50, b: 40 },
+      hovermode: 'closest',
+    },
+  ]
+}
+
+/** Average heart rate of the swim, bike and run of each event, as grouped bars. */
+export function legHeartRateChart(rows: LegHeartRate[]): Chart {
+  const title = 'Heart rate per leg'
+  if (!rows.length) return [[], noDataLayout(title)]
+  const x = eventLabels(rows.map((r) => r.event))
+  const links = rows.map((r) => activityUrl(r.event.id))
+  const shown = LEG_DISCIPLINES.filter((d) => rows.some((r) => r.heartRate[d] !== undefined))
+  const values = rows.flatMap((r) => shown.flatMap((d) => r.heartRate[d] ?? []))
+  return [
+    shown.map((d): Data => withLinks({
+      type: 'bar',
+      x,
+      y: rows.map((r) => r.heartRate[d] ?? null),
+      name: d,
+      marker: { color: DISCIPLINE_COLORS[d] },
+      customdata: rows.map((r) => [r.event.name]) as never,
+      hovertemplate: `${d}: %{y:.0f} bpm<extra>%{customdata[0]}</extra>`,
+    } as Data, links)),
     {
       title: { text: title },
-      barmode: 'stack',
+      barmode: 'group',
       hovermode: 'x unified',
       xaxis: { type: 'category' },
-      yaxis: { title: { text: 'Minutes' } },
+      // Starting near the lowest value makes the differences between legs readable
+      yaxis: { title: { text: 'Average heart rate (bpm)' }, range: [Math.max(0, Math.floor(Math.min(...values) / 10) * 10 - 10), Math.max(...values) + 5] },
       legend: LEGEND_BELOW,
       margin: { l: 55, r: 20, t: 50, b: 60 },
     },
