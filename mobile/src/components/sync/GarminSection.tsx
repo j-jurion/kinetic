@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { formatDate, parseDateInput } from '@kinetic/shared/format'
 import { Icon } from '../Icon'
 import { useNotify } from '../Notify'
-import { Button, Caption, Card, CardTitle, Field, FormSheet, Stat, StatGrid, T, useColors } from '../ui'
+import { Button, Caption, Card, CardTitle, ErrorNote, Field, FormSheet, Stat, StatGrid, T, useColors } from '../ui'
 import { DateField } from '../DateField'
 import { api, postStream } from '../../lib/api'
 
@@ -33,6 +33,8 @@ export function GarminSection({ status, refreshStatus }: { status: GarminStatus;
   const [syncing, setSyncing] = useState(false)
   const [progress, setProgress] = useState<string[]>([])
   const [result, setResult] = useState<SyncResult | null>(null)
+  // A failed sync says why until it is closed or run again
+  const [failure, setFailure] = useState<string | null>(null)
 
   const authenticate = async () => {
     if (!email.trim() || !password) return notify('Email and password are required', 'error')
@@ -83,6 +85,7 @@ export function GarminSection({ status, refreshStatus }: { status: GarminStatus;
     setSyncing(true)
     setProgress([])
     setResult(null)
+    setFailure(null)
     try {
       await postStream(
         '/garmin/sync',
@@ -96,12 +99,16 @@ export function GarminSection({ status, refreshStatus }: { status: GarminStatus;
           // Keep the last 50 lines to avoid unbounded growth
           if (message.type === 'progress') setProgress((p) => [...p, String(message.message)].slice(-50))
           else if (message.type === 'result') setResult(message as unknown as SyncResult)
-          else if (message.type === 'error') notify(String(message.message), 'error', 8000)
+          else if (message.type === 'error') {
+            setFailure(String(message.message))
+            notify('Garmin sync failed', 'error')
+          }
         },
       )
       await refreshStatus()
     } catch (error) {
-      notify((error as Error).message, 'error', 8000)
+      setFailure((error as Error).message)
+      notify('Garmin sync failed', 'error')
     } finally {
       setSyncing(false)
     }
@@ -155,6 +162,7 @@ export function GarminSection({ status, refreshStatus }: { status: GarminStatus;
             ))}
           </View>
         )}
+        {failure && <ErrorNote onClose={() => setFailure(null)}>Sync failed: {failure}</ErrorNote>}
         {result && (
           <>
             <T style={{ fontWeight: '700' }}>Sync complete</T>

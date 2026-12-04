@@ -25,7 +25,7 @@ import type { TopMetric } from '@kinetic/shared/topMetrics'
 import type { BestEffortRow, BestEffortsOverview, TrainingOverview } from '@kinetic/shared/types'
 import { Icon } from '../../components/Icon'
 import { ChartView } from '../../components/PlotView'
-import { Caption, Card, Empty, FilterRow, PageHeader, Screen, SectionHeading, SportSelect, Stat, StatGrid, T, Toggle, YearSelect, useColors } from '../../components/ui'
+import { Caption, Card, Empty, FilterRow, LoadFailed, Loading, PageHeader, Screen, SectionHeading, SportSelect, Stat, StatGrid, T, Toggle, YearSelect, loadErrorText, useColors } from '../../components/ui'
 import { useApi } from '../../lib/useApi'
 import { useFilters } from '../../lib/useFilters'
 
@@ -244,15 +244,20 @@ function PowerSection({ preferRunning }: { preferRunning: boolean }) {
 
 export default function BestEffortsScreen() {
   const { sport, year, setSport, setYear } = useFilters(ALL_RUNNING)
-  const { data: overview } = useApi<BestEffortsOverview>(`/best-efforts/overview${qs({ sport, year })}`)
+  const { data: overview, error, reload } = useApi<BestEffortsOverview>(`/best-efforts/overview${qs({ sport, year })}`)
   // Every effort of the sport over all seasons: predictions and record progressions need history
-  const { data: efforts } = useApi<BestEffortRow[]>(`/best-efforts${qs({ sport })}`)
+  const { data: efforts, reload: reloadEfforts } = useApi<BestEffortRow[]>(`/best-efforts${qs({ sport })}`)
   const sports = resolveSports(sport || ALL_RUNNING) ?? []
   const running = sports.length > 0 && sports.every((s) => s === 'running' || s === 'trail_running')
   const standouts = overview ? (Object.keys(TOP_METRICS) as TopMetric[]).filter((m) => overview.standouts[m]) : []
 
+  const refresh = () => {
+    reload()
+    reloadEfforts()
+  }
+
   return (
-    <Screen>
+    <Screen onRefresh={refresh}>
       <PageHeader kicker="Your personal records" title="Your trophy case" subtitle="Every distance. Every climb. Your best, celebrated.">
         <FilterRow>
           <SportSelect value={sport} onChange={setSport} includeAllSports={false} />
@@ -260,6 +265,8 @@ export default function BestEffortsScreen() {
         </FilterRow>
       </PageHeader>
 
+      {error && !overview && <LoadFailed page={false} message={loadErrorText('Your records', error)} onRetry={refresh} />}
+      {!error && !overview && <Loading />}
       {overview && (
         <>
           {overview.records.length === 0 ? (

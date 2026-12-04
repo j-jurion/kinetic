@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { router } from 'expo-router'
 import { ActivityIndicator, Pressable, View } from 'react-native'
-import { formatDate } from '@kinetic/shared/format'
+import { formatDate, sportLabel } from '@kinetic/shared/format'
 import { togetherLabel } from '@kinetic/shared/friends'
-import type { Friend, FriendRequest, FriendRequests } from '@kinetic/shared/types'
+import type { Friend, FriendRequest, FriendRequests, TogetherSuggestion } from '@kinetic/shared/types'
 import { FriendAvatar } from '../../components/FriendAvatar'
 import { Icon } from '../../components/Icon'
 import { FindFriendsSheet, FriendFormSheet } from '../../components/FriendSheets'
 import { useNotify } from '../../components/Notify'
-import { Button, Caption, Card, Empty, FormSheet, PageHeader, Screen, SectionHeading, Select, T, useColors } from '../../components/ui'
+import { Button, Caption, Card, Empty, FormSheet, LoadFailed, PageHeader, Screen, SectionHeading, Select, T, loadErrorText, useColors } from '../../components/ui'
 import { api } from '../../lib/api'
 import { friendRequestsChanged } from '../../lib/friendRequests'
 import { useApi } from '../../lib/useApi'
@@ -17,8 +17,13 @@ const errorMessage = (error: unknown) => (error as Error).message
 
 export default function FriendsScreen() {
   const notify = useNotify()
-  const { data: friends, reload: reloadFriends } = useApi<Friend[]>('/friends')
+  const { data: friends, error: friendsError, reload: reloadFriends } = useApi<Friend[]>('/friends')
   const { data: requests, reload: reloadRequests } = useApi<FriendRequests>('/friend-requests')
+  // Activities that look done together with a friend; a server without them leaves the section out
+  const { data: suggested, reload: reloadTogether } = useApi<TogetherSuggestion[]>('/friends/together')
+  // Answered suggestions leave the list at once, before it reloads
+  const [answered, setAnswered] = useState<Set<string>>(() => new Set())
+  const together = useMemo(() => (suggested ?? []).filter((s) => !answered.has(suggestionKey(s))), [suggested, answered])
   const [finding, setFinding] = useState(false)
   const [adding, setAdding] = useState<string | null>(null)
   const [accepting, setAccepting] = useState<FriendRequest | null>(null)
@@ -26,6 +31,7 @@ export default function FriendsScreen() {
   const reload = () => {
     reloadFriends()
     reloadRequests()
+    reloadTogether()
     friendRequestsChanged()
   }
   const incoming = requests?.incoming ?? []
@@ -50,6 +56,21 @@ export default function FriendsScreen() {
       notify(errorMessage(error), 'error')
     }
   }
+
+  const answerTogether = async (s: TogetherSuggestion, confirm: boolean) => {
+    try {
+      await api.post(`/friends/together/${confirm ? 'confirm' : 'dismiss'}`, { activity_id: s.activity.id, friend_id: s.friend.id })
+      setAnswered((keys) => new Set(keys).add(suggestionKey(s)))
+      if (confirm) {
+        notify(`Tagged ${s.friend.name} on ${s.activity.name}`, 'success')
+        reloadFriends()
+      }
+    } catch (error) {
+      notify(`Failed to save: ${errorMessage(error)}`, 'error')
+    }
+  }
+
+  if (friendsError && !friends) return <LoadFailed message={loadErrorText('Your friends', friendsError)} onRetry={reload} />
 
   return (
     <Screen onRefresh={reload}>
@@ -76,7 +97,20 @@ export default function FriendsScreen() {
         </>
       )}
 
-      {(incoming.length > 0 || outgoing.length > 0) && <SectionHeading icon="people" title="Your friends" />}
+      {together.length > 0 && (
+        <>
+          <SectionHeading
+            icon="group"
+            title={`Trained together? (${together.length})`}
+            caption="These activities started at the same time and place as one of a friend's. Tag them to keep track of your sessions together."
+          />
+          {together.map((s) => (
+            <TogetherCard key={suggestionKey(s)} suggestion={s} onAnswer={(confirm) => answerTogether(s, confirm)} />
+          ))}
+        </>
+      )}
+
+      {(incoming.length > 0 || outgoing.length > 0 || together.length > 0) && <SectionHeading icon="people" title="Your friends" />}
       {friends === null && <ActivityIndicator />}
       {friends?.length === 0 && (
         <Empty icon="group_add">No friends yet. Find them by username, or add someone without an account.</Empty>
@@ -106,6 +140,40 @@ export default function FriendsScreen() {
       <FriendFormSheet friend={adding === null ? null : { name: adding }} onClose={() => setAdding(null)} onSaved={reload} />
       <AcceptSheet request={accepting} offline={offline} onClose={() => setAccepting(null)} onAccept={accept} />
     </Screen>
+  )
+}
+
+const suggestionKey = (s: TogetherSuggestion) => `${s.activity.id}-${s.friend.id}`
+
+/** "Morning run with Anna?": tag the friend on the activity, or say it was not together. */
+function TogetherCard({ suggestion: s, onAnswer }: { suggestion: TogetherSuggestion; onAnswer: (confirm: boolean) => void }) {
+  const c = useColors()
+  return (
+    <Card style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <FriendAvatar name={s.friend.name} />
+        <Pressable
+          style={{ flex: 1 }}
+          onPress={() => router.push(`/activity/${s.activity.id}`)}
+          accessibilityRole="link"
+          accessibilityLabel={`${s.activity.name} with ${s.friend.name}? ${sportLabel(s.activity.sport)}, ${formatDate(s.activity.date)}`}
+          accessibilityHint="Opens the activity"
+        >
+          <T numberOfLines={2}>
+            <T style={{ fontWeight: '700', color: c.primaryText }}>{s.activity.name}</T> with {s.friend.name}?
+          </T>
+          <Caption>{sportLabel(s.activity.sport)} · {formatDate(s.activity.date)}</Caption>
+        </Pressable>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Button title={`Tag ${s.friend.name}`} icon="group_add" onPress={() => onAnswer(true)} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button title="Not together" variant="outlined" onPress={() => onAnswer(false)} />
+        </View>
+      </View>
+    </Card>
   )
 }
 

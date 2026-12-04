@@ -5,13 +5,14 @@ import { formatRank } from '@kinetic/shared/forms'
 import { signedDuration } from '@kinetic/shared/goals'
 import type { RaceRow } from '@kinetic/shared/types'
 import { Icon, SportIcon } from '../components/Icon'
-import { Card, Caption, Empty, Loading, PageHeader, Screen, T, useColors } from '../components/ui'
+import { Card, Caption, Empty, LoadFailed, Loading, PageHeader, Screen, T, loadErrorText, useColors } from '../components/ui'
 import { useApi } from '../lib/useApi'
 
 export default function RacesScreen() {
-  const { data: results, reload } = useApi<RaceRow[]>('/races')
+  const { data: results, error, reload } = useApi<RaceRow[]>('/races')
   const c = useColors()
 
+  if (error && !results) return <LoadFailed message={loadErrorText('Your race results', error)} onRetry={reload} />
   if (!results) return <Loading />
   return (
     <Screen onRefresh={reload}>

@@ -26,7 +26,7 @@ import { breakdownChart, breakdownHeight, transitionChart, withTransitions } fro
 import type { MultisportEvent, RaceRow, TrainingOverview } from '@kinetic/shared/types'
 import { ChartCard } from '../components/ChartCard'
 import { Table } from '../components/Table'
-import { Caption, Card, Loading, PageHeader, Screen, Stat, StatGrid, T, Toggle } from '../components/ui'
+import { Caption, Card, LoadFailed, Loading, PageHeader, Screen, Stat, StatGrid, T, Toggle, loadErrorText } from '../components/ui'
 import { useApi } from '../lib/useApi'
 
 /** A short note in place of a chart card. */
@@ -173,10 +173,11 @@ export default function SportsScreen() {
   const params = useLocalSearchParams<{ sport?: string }>()
   const [range, setRange] = useState<Range>('12m')
   const [chosen, setChosen] = useState<SportKey | null>(isSportKey(params.sport) ? params.sport : null)
-  const { data: overview, reload } = useApi<TrainingOverview>('/training')
+  const { data: overview, error, reload } = useApi<TrainingOverview>('/training')
 
   const view = useMemo(() => (overview ? sportsView(overview, range) : null), [overview, range])
 
+  if (error && !overview) return <LoadFailed message={loadErrorText('Your sports', error)} onRetry={reload} />
   if (!overview || !view) return <Loading />
   const tabs = SPORT_TABS.filter((t) => view.sports.includes(t.key))
   const sport = chosen ?? tabs[0].key

@@ -4,7 +4,7 @@ import * as DocumentPicker from 'expo-document-picker'
 import { parseDateRange } from '@kinetic/shared/format'
 import type { ImportProgress, ImportSummary } from '@kinetic/shared/stravaImport'
 import { useNotify } from '../Notify'
-import { Button, Caption, Card, CardTitle, Stat, StatGrid, T, useColors } from '../ui'
+import { Button, Caption, Card, CardTitle, ErrorNote, Stat, StatGrid, T, useColors } from '../ui'
 import { DateField } from '../DateField'
 import { activitiesFromFiles, importStravaActivities, openStravaZip, type PickedFile } from '../../lib/stravaExport'
 
@@ -23,6 +23,8 @@ export function StravaSection() {
   const [source, setSource] = useState<Source | null>(null)
   const [progress, setProgress] = useState<ImportProgress | null>(null)
   const [summary, setSummary] = useState<ImportSummary | null>(null)
+  // A failed import says why until it is closed or run again
+  const [failure, setFailure] = useState<string | null>(null)
   const [since, setSince] = useState('')
   const [until, setUntil] = useState('')
   const abort = useRef<AbortController | null>(null)
@@ -59,6 +61,7 @@ export function StravaSection() {
     const controller = new AbortController()
     abort.current = controller
     setSummary(null)
+    setFailure(null)
     setProgress({ fraction: 0, message: 'Reading export…' })
     let close = () => {}
     try {
@@ -74,7 +77,10 @@ export function StravaSection() {
       notify(`Strava import complete: ${result.imported} imported`, 'success')
     } catch (error) {
       if ((error as Error).name === 'AbortError') notify('Import cancelled', 'info')
-      else notify((error as Error).message, 'error', 8000)
+      else {
+        setFailure((error as Error).message)
+        notify('Strava import failed', 'error')
+      }
     } finally {
       close()
       abort.current = null
@@ -127,6 +133,8 @@ export function StravaSection() {
             <T muted style={{ fontSize: 12 }}>{progress.message}</T>
           </View>
         )}
+
+        {failure && <ErrorNote onClose={() => setFailure(null)}>Import failed: {failure}</ErrorNote>}
 
         {summary && (
           <>
