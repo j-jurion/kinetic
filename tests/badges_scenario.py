@@ -94,15 +94,14 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     add("Bob flies", 2026, 50000, 900, five_k=900, owner="bob")
     login("alice")
 
-    # The fastest effort ever is the PR, the fastest of each other year a season best
+    # Only the fastest effort ever is a PR: no badge for the 2nd, 3rd or a year's best
     assert types(fastest) == [("pr", None)], types(fastest)
     assert types(second) == [], types(second)  # 2025's best, but 2nd fastest ever
     assert types(third) == [], types(third)
     assert types(slow) == [("most_climbing", None)], types(slow)
     fourth_badges = badges(fourth)
-    assert [b["type"] for b in fourth_badges] == ["season_best", "longest"], fourth_badges
-    assert fourth_badges[0]["year"] == 2026 and fourth_badges[0]["distance_meters"] == FIVE_K
-    assert fourth_badges[1]["meters"] == 21000
+    assert [b["type"] for b in fourth_badges] == ["longest"], fourth_badges  # 2026's best
+    assert fourth_badges[0]["meters"] == 21000
     # A sport with one activity has nothing to compare it with
     assert badges(ride) == []
 
@@ -145,8 +144,7 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     # A faster run moves the PRs along at once
     faster = add("New record", 2026, 5000, 1100, five_k=1100)
     assert types(faster) == [("pr", None)]
-    assert types(fastest) == []  # still the best of 2024, but now 2nd fastest ever
-    assert [b["type"] for b in badges(fourth)] == ["longest"]  # no longer 2026's best
+    assert types(fastest) == []
 
     # Bob sees only his own records
     login("bob")

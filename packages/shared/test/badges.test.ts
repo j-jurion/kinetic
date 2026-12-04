@@ -27,9 +27,6 @@ describe('badgeIcons', () => {
     ])
     expect(icons.map((i) => i.place)).toEqual([3, undefined, undefined])
     expect(icons[1].title).toBe('Personal record: Marathon in 20:00\nPersonal record: 10 km in 20:00')
-    // A season best is the best of its year: always gold
-    const best = badgeIcons([{ type: 'season_best', year: 2025, sport: 'running', distance_meters: 5000, seconds: 1300 }])
-    expect(best.map((i) => [i.icon, i.color])).toEqual([['military_tech', GOLD]])
   })
 
   it('shows nothing without badges', () => {
