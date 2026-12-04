@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { distanceKm, recentArea } from '../src/mapView'
+import { distanceKm, mapStateParams, parseMapState, periodRange, recentArea } from '../src/mapView'
+import type { MapState } from '../src/mapView'
 import type { LatLng } from '../src/routeMap'
 
 const LEUVEN: LatLng = [50.88, 4.7]
@@ -42,5 +43,58 @@ describe('map opening view', () => {
     ])
     expect(area).toEqual(route(2, '', VOSGES).coords)
     expect(recentArea([])).toEqual([])
+  })
+})
+
+describe('map filters in the page address', () => {
+  const today = new Date(2026, 11, 4) // 4 December 2026
+  const range = (period: MapState['period'], since = '', until = '') => periodRange({ period, since, until }, today)
+
+  it('turns a period into the days it covers', () => {
+    expect(range('all')).toEqual({})
+    expect(range('30d')).toEqual({ since: '2026-11-05' })
+    expect(range('12m')).toEqual({ since: '2025-12-05' })
+    expect(range('ytd')).toEqual({ since: '2026-01-01' })
+    expect(range('last-year')).toEqual({ since: '2025-01-01', until: '2025-12-31' })
+    expect(range('custom', '2024-03-01', '')).toEqual({ since: '2024-03-01', until: undefined })
+    expect(range('custom', 'soon', '2024-04-01')).toEqual({ since: undefined, until: '2024-04-01' })
+  })
+
+  it('crosses month and year ends', () => {
+    expect(periodRange({ period: '30d', since: '', until: '' }, new Date(2026, 0, 10))).toEqual({ since: '2025-12-12' })
+    expect(periodRange({ period: '12m', since: '', until: '' }, new Date(2024, 1, 29))).toEqual({ since: '2023-03-02' })
+  })
+
+  it('reads the defaults from an empty address', () => {
+    expect(parseMapState(new URLSearchParams())).toEqual({ sports: null, period: 'all', since: '', until: '', mode: 'lines', at: null })
+    expect(mapStateParams(parseMapState(new URLSearchParams())).toString()).toBe('')
+  })
+
+  it('round-trips every setting', () => {
+    const state: MapState = {
+      sports: ['running', 'cycling'],
+      period: 'custom',
+      since: '2025-01-01',
+      until: '2025-06-30',
+      mode: 'heat',
+      at: [50.88, 4.7, 12],
+    }
+    const params = mapStateParams(state)
+    expect(params.get('sports')).toBe('running,cycling')
+    expect(params.get('at')).toBe('50.88000,4.70000,12')
+    expect(parseMapState(params)).toEqual(state)
+  })
+
+  it('keeps "no sports" apart from "every sport"', () => {
+    const none = parseMapState(new URLSearchParams('sports='))
+    expect(none.sports).toEqual([])
+    expect(mapStateParams(none).toString()).toBe('sports=')
+  })
+
+  it('ignores what it does not understand', () => {
+    const state = parseMapState(new URLSearchParams('sports=running,curling&period=forever&since=2025-01-01&mode=x&at=1,2'))
+    expect(state).toEqual({ sports: ['running'], period: 'all', since: '', until: '', mode: 'lines', at: null })
+    expect(parseMapState(new URLSearchParams('at=95,4,10')).at).toBeNull()
+    expect(parseMapState(new URLSearchParams('at=50,4,40')).at).toEqual([50, 4, 19])
   })
 })
