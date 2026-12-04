@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, View } from 'react-native'
 import * as DocumentPicker from 'expo-document-picker'
-import { KINDS, SPORTS, sportLabel } from '@kinetic/shared/format'
+import { INTENSITIES, KINDS, SPORTS, kindLabel, sportLabel } from '@kinetic/shared/format'
 import { activityForm, activityPayload } from '@kinetic/shared/forms'
 import type { ActivityForm } from '@kinetic/shared/forms'
 import type { Activity, Friend } from '@kinetic/shared/types'
@@ -68,7 +68,15 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
       <DateField label="Date & time" withTime value={form.date} onChange={set('date')} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Select label="Sport" value={form.sport} options={SPORTS.map((s): [string, string] => [s, sportLabel(s)])} onChange={set('sport')} />
-        <Select label="Kind" value={form.kind} options={KINDS.map((k): [string, string] => [k, k])} onChange={set('kind')} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Select label="Kind" value={form.kind} options={KINDS.map((k): [string, string] => [k, kindLabel(k)])} onChange={set('kind')} />
+        <Select
+          label="Intensity"
+          value={form.intensity}
+          options={[['', 'Not set'], ...INTENSITIES.map((i): [string, string] => [i, kindLabel(i)])]}
+          onChange={set('intensity')}
+        />
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {number('Duration (seconds)', 'duration')}

@@ -55,14 +55,12 @@ export function useTextColor(): (color: string | undefined) => string | undefine
   return useCallback((color) => (color ? readableColor(color, c.dark ? DARK.card : LIGHT.background) : color), [c.dark])
 }
 
-/** Text and background of the training-type chip, like .kind-chip in the web app. */
+/** Text and background of the kind/intensity chip by its tone (see activityTag), like .kind-chip in the web app. */
 export function kindChipColors(kind: string, c: Colors): { color: string; backgroundColor: string } {
   const light = !c.dark
   switch (kind) {
     case 'race':
       return { color: light ? '#0f766e' : '#5eead4', backgroundColor: 'rgba(20, 184, 166, 0.13)' }
-    case 'long_run':
-      return { color: light ? '#6d28d9' : '#c4b5fd', backgroundColor: 'rgba(139, 92, 246, 0.13)' }
     case 'tempo':
     case 'interval':
       return { color: light ? '#c2410c' : '#fdba74', backgroundColor: 'rgba(249, 115, 22, 0.13)' }

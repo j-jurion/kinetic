@@ -13,14 +13,14 @@ const raceResult = (fields: Partial<RaceResult> = {}): RaceResult => ({
 describe('activity form', () => {
   it('round-trips an activity through the form', () => {
     const a = activity({
-      name: 'Long run', date: '2026-03-29T09:15:00', sport: 'trail_running', kind: 'long_run',
+      name: 'Long run', date: '2026-03-29T09:15:00', sport: 'trail_running', kind: 'social', intensity: 'easy',
       duration_seconds: 7200, distance_meters: 21000, avg_heart_rate: 142, calories: 1500,
       elevation_gain_meters: 640, avg_speed_ms: 2.9, notes: 'Muddy',
     })
     const result = activityPayload(activityForm(a), [3, 4])
     expect(result).toEqual({
       payload: {
-        name: 'Long run', sport: 'trail_running', kind: 'long_run', date: '2026-03-29T09:15:00',
+        name: 'Long run', sport: 'trail_running', kind: 'social', intensity: 'easy', date: '2026-03-29T09:15:00',
         duration_seconds: 7200, distance_meters: 21000, avg_heart_rate: 142, calories: 1500,
         elevation_gain_meters: 640, avg_speed_ms: 2.9, notes: 'Muddy', friend_ids: [3, 4],
       },
