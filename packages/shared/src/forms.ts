@@ -7,7 +7,7 @@ import type { Activity, RaceResult } from './types'
 // ── Activity ──
 
 export type ActivityForm = Record<
-  'name' | 'date' | 'sport' | 'kind' | 'duration' | 'distance' | 'avgHr' | 'calories' | 'elevation' | 'avgSpeed' | 'notes',
+  'name' | 'date' | 'sport' | 'kind' | 'intensity' | 'duration' | 'distance' | 'avgHr' | 'calories' | 'elevation' | 'avgSpeed' | 'notes',
   string
 >
 
@@ -18,6 +18,8 @@ export function activityForm(a: Activity | null): ActivityForm {
     date: formatDateTime(a?.date ?? new Date()),
     sport: a?.sport ?? 'running',
     kind: a?.kind ?? 'training',
+    // '' for none
+    intensity: a?.intensity ?? '',
     duration: String(a?.duration_seconds ?? 0),
     distance: String(a?.distance_meters ?? 0),
     avgHr: String(a?.avg_heart_rate ?? 0),
@@ -45,6 +47,7 @@ export function activityPayload(
       name: form.name,
       sport: form.sport,
       kind: form.kind,
+      intensity: form.intensity || null,
       date,
       duration_seconds: Number(form.duration || 0),
       distance_meters: numberOrNull(form.distance),

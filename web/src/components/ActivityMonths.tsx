@@ -2,9 +2,10 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { IconButton } from '@mui/material'
 import { byMonth, monthSummary, monthTitle } from '@kinetic/shared/activityList'
-import { formatDate, formatDistance, formatDuration, formatPace, kindLabel, sportColor } from '@kinetic/shared/format'
+import { formatDate, formatDistance, formatDuration, formatPace, sportColor } from '@kinetic/shared/format'
 import type { ActivityRow } from '@kinetic/shared/types'
 import { ActivityBadges } from './ActivityBadges'
+import { ActivityTag } from './ActivityTag'
 import { Icon, MultisportMarker, SportIcon } from './icons'
 
 function Metric({ value, label }: { value: string; label: string }) {
@@ -43,9 +44,7 @@ export function ActivityRowCard({
           </div>
           <div className="activity-sub">
             <span>{formatDate(a.date)}</span>
-            <span className="kind-chip" data-kind={a.kind}>
-              {kindLabel(a.kind)}
-            </span>
+            <ActivityTag activity={a} />
           </div>
         </div>
         <div className="row items-center no-wrap gap-6 text-right ml-auto activity-metrics">

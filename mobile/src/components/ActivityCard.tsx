@@ -30,7 +30,7 @@ export function ActivityCard({ a }: { a: ActivityRow }) {
           </View>
           <View style={styles.title}>
             <T muted style={{ fontSize: 12 }}>{formatDate(a.date)}</T>
-            <KindChip kind={a.kind} />
+            <KindChip activity={a} />
           </View>
         </View>
       </View>

@@ -299,6 +299,7 @@ def overview() -> dict[str, Any]:
                 "date": activity.date.isoformat(),
                 "sport": activity.sport.value,
                 "kind": activity.kind.value,
+                "intensity": activity.intensity.value if activity.intensity else None,
                 "parent_id": activity.parent_id,
                 "duration_seconds": activity.duration_seconds,
                 # Time actually moving; use this for totals, durations in files can be broken

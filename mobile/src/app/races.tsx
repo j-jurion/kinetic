@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import { View } from 'react-native'
-import { formatDate, formatDuration, kindLabel } from '@kinetic/shared/format'
+import { activityTag, formatDate, formatDuration, kindLabel } from '@kinetic/shared/format'
 import { formatRank } from '@kinetic/shared/forms'
 import { signedDuration } from '@kinetic/shared/goals'
 import type { RaceRow } from '@kinetic/shared/types'
@@ -46,7 +46,7 @@ export default function RacesScreen() {
                   {r.parent_sport && <SportIcon sport={r.parent_sport} size={16} />}
                 </View>
                 <Caption>
-                  {formatDate(a.date)} · {kindLabel(a.kind)}
+                  {formatDate(a.date)} · {activityTag(a)?.label ?? kindLabel(a.kind)}
                 </Caption>
                 {details.length > 0 && <Caption>{details.join(' · ')}</Caption>}
                 {r.goal && (

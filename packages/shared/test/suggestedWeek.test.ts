@@ -151,9 +151,9 @@ describe('suggestedWeek', () => {
 
   it('ticks off sessions with this week’s runs and leaves out excluded ones', () => {
     const today = day(2026, 2, 6)
-    const tempo = at(day(2026, 2, 3), { kind: 'tempo', name: 'Tempo Tuesday', distance_meters: 9000 })
+    const tempo = at(day(2026, 2, 3), { intensity: 'tempo', name: 'Tempo Tuesday', distance_meters: 9000 })
     const long = at(day(2026, 2, 5), { kind: 'training', name: 'Long one', distance_meters: 14000 })
-    const gone = at(day(2026, 2, 6), { kind: 'easy', distance_meters: 6000 })
+    const gone = at(day(2026, 2, 6), { intensity: 'easy', distance_meters: 6000 })
     const w = week(today, [...before(new Date(2026, 1, 2)), tempo, long, gone], goal(), { excludedIds: new Set([gone.id]) })
     expect(w.sessions.find((s) => s.type === 'tempo')!.done?.name).toBe('Tempo Tuesday')
     expect(w.sessions.find((s) => s.type === 'long')!.done?.name).toBe('Long one')
@@ -170,8 +170,8 @@ describe('matchRuns', () => {
   ]
   it('matches by kind first, then by distance, and keeps the rest as extra', () => {
     const runs = [
-      at(day(2026, 2, 2), { kind: 'easy', distance_meters: 8000 }),
-      at(day(2026, 2, 3), { kind: 'interval', distance_meters: 10000 }),
+      at(day(2026, 2, 2), { intensity: 'easy', distance_meters: 8000 }),
+      at(day(2026, 2, 3), { intensity: 'interval', distance_meters: 10000 }),
       at(day(2026, 2, 4), { kind: 'training', distance_meters: 7000 }),
       at(day(2026, 2, 5), { kind: 'training', distance_meters: 6000 }),
     ]

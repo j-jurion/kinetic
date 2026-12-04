@@ -213,12 +213,17 @@ describe('running trends', () => {
     const results = aerobicEfficiency([
       steady,
       ta({ avg_speed_ms: 4, avg_heart_rate: 170, kind: 'race' }),
-      ta({ avg_speed_ms: 4, avg_heart_rate: 170, kind: 'interval' }),
+      ta({ avg_speed_ms: 4, avg_heart_rate: 170, intensity: 'interval' }),
       ta({ avg_speed_ms: 3, avg_heart_rate: null }),
       ta({ avg_speed_ms: 3, avg_heart_rate: 140, moving_seconds: 300 }),
       ta({ sport: 'cycling', avg_speed_ms: 8, avg_heart_rate: 140 }),
     ])
     expect(results).toEqual([{ activity: steady, value: (3 * 60) / 150 }])
+  })
+
+  it('counts a race run easy as a steady run', () => {
+    const easyRace = ta({ avg_speed_ms: 3, avg_heart_rate: 150, kind: 'race', intensity: 'easy' })
+    expect(aerobicEfficiency([easyRace]).map((r) => r.activity)).toEqual([easyRace])
   })
 
   it('reports running dynamics with cadence in steps per minute', () => {

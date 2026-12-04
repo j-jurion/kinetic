@@ -23,15 +23,25 @@ class SportType(str, Enum):
 
 
 class ActivityKind(str, Enum):
-    race = "race"
+    """Why an activity was done."""
+
     training = "training"
-    easy = "easy"
     social = "social"
-    long_run = "long_run"
+    race = "race"
+
+
+class ActivityIntensity(str, Enum):
+    """How hard an activity was, when known. Independent of its kind: a race can be easy."""
+
+    recovery = "recovery"
+    easy = "easy"
     tempo = "tempo"
     interval = "interval"
-    recovery = "recovery"
-    other = "other"
+
+
+# Old kinds that were intensities: they became training with that intensity (a long run an
+# easy one, "other" plain training; see app/database.py)
+INTENSITY_KINDS = ("recovery", "easy", "tempo", "interval")
 
 
 # ── Friends ─────────────────────────────────────────────────────────────────
@@ -103,6 +113,7 @@ class Activity(SQLModel, table=True):
     name: str
     sport: SportType = SportType.running
     kind: ActivityKind = ActivityKind.training
+    intensity: Optional[ActivityIntensity] = None
 
     date: datetime
     duration_seconds: float  # seconds
