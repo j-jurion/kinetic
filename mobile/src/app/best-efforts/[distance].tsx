@@ -7,7 +7,7 @@ import type { BestEffortRow } from '@kinetic/shared/types'
 import { Medal, YearBestDate } from '../../components/Icon'
 import { ChartView } from '../../components/PlotView'
 import { Table } from '../../components/Table'
-import { Card, Empty, PageHeader, Screen, Stat, StatGrid, T, YearSelect } from '../../components/ui'
+import { Card, Empty, LoadFailed, Loading, PageHeader, Screen, Stat, StatGrid, T, YearSelect, loadErrorText } from '../../components/ui'
 import { useApi } from '../../lib/useApi'
 import { useFilters } from '../../lib/useFilters'
 
@@ -19,7 +19,7 @@ export default function BestEffortDistanceScreen() {
   // Every best effort belongs to a sport, so "all sports" would mix unrelated records
   const { sport, year, setYear } = useFilters(ALL_RUNNING)
   const label = distanceLabel(distance, sport)
-  const { data: attempts } = useApi<BestEffortRow[]>(`/best-efforts/attempts${qs({ distance, sport, year })}`)
+  const { data: attempts, error, reload } = useApi<BestEffortRow[]>(`/best-efforts/attempts${qs({ distance, sport, year })}`)
 
   const rows: Row[] = useMemo(() => {
     if (!attempts) return []
@@ -30,11 +30,13 @@ export default function BestEffortDistanceScreen() {
   const times = rows.map((r) => r.duration_seconds)
 
   return (
-    <Screen>
+    <Screen onRefresh={reload}>
       <Stack.Screen options={{ title: label }} />
       <PageHeader kicker={sportLabel(sport)} title={`${label} – all attempts`}>
         <YearSelect value={year} onChange={setYear} />
       </PageHeader>
+      {error && !attempts && <LoadFailed page={false} message={loadErrorText('The attempts', error)} onRetry={reload} />}
+      {!error && !attempts && <Loading />}
       {attempts && attempts.length === 0 && (
         <Empty icon="emoji_events">
           No {sportLabel(sport || ALL_RUNNING).toLowerCase()} attempts recorded at {label} yet.

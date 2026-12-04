@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import type { Href } from 'expo-router'
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import type { NavItem } from '@kinetic/shared/navigation'
 import { Icon } from './Icon'
 import { Card, T, useColors } from './ui'
@@ -29,5 +29,22 @@ export function NavList({ items, badges = {} }: { items: NavItem[]; /** Counts s
         </Card>
       ))}
     </Card>
+  )
+}
+
+/** "Training ›": a link to the page with more, for the right of a section heading. */
+export function MoreLink({ label, to }: { label: string; to: string }) {
+  const c = useColors()
+  return (
+    <Pressable
+      onPress={() => router.push(to as Href)}
+      accessibilityRole="link"
+      accessibilityLabel={`Open ${label}`}
+      hitSlop={8}
+      style={{ flexDirection: 'row', alignItems: 'center' }}
+    >
+      <T style={{ color: c.primaryText, fontWeight: '600', fontSize: 13 }}>{label}</T>
+      <Icon name="chevron_right" size={18} color={c.primaryText} />
+    </Pressable>
   )
 }

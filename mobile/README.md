@@ -1,7 +1,7 @@
 # Kinetic mobile
 
-Expo (React Native) app with all the pages of the web app: Activities (with adding, editing,
-deleting and .fit uploads), activity details, Map, Graphs, Training, Best Efforts, Races,
+Expo (React Native) app with all the pages of the web app: Dashboard, Activities (with adding, editing,
+deleting, .fit uploads and search), activity details, Map, Graphs, Training, Best Efforts, Races,
 Friends and Sync. Sync has a tab per platform: Garmin Connect (sign in and sync), Apple Watch
 (the Health Auto Export token; the Health export.zip is imported on the website) and Strava
 (import the archive zip, or many loose .fit/.gpx/.tcx files).
@@ -16,7 +16,7 @@ a WebView (`src/components/PlotView.tsx`), and maps by the same Leaflet and Open
 
 - `src/app/`: the screens, with [Expo Router](https://docs.expo.dev/router/introduction/).
   The paths match the web routes: `/activity/[id]`, `/best-efforts/[distance]`,
-  `/best-efforts/top/[metric]`, `/graphs`, … The tab bar has Activities, Map, Insights and More.
+  `/best-efforts/top/[metric]`, `/graphs`, … The tab bar has Home (the dashboard), Activities, Map, Insights and More.
 - `src/components/`: the mobile UI kit (`ui.tsx`), icons, charts, maps, tables and form sheets.
 - `src/lib/`: the API client, data hooks, theme and session.
 

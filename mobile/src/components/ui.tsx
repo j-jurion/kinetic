@@ -72,12 +72,35 @@ export function Screen({ children, onRefresh }: { children: ReactNode; onRefresh
   )
 }
 
-export function Loading() {
+/** Shown in place of a page, or part of one, while its data is still loading. */
+export function Loading({ label = 'Loading…' }: { label?: string }) {
+  const c = useColors()
   return (
-    <View style={styles.center}>
+    <View style={[styles.center, { backgroundColor: c.background }]} accessible accessibilityRole="progressbar" accessibilityLabel={label}>
       <ActivityIndicator />
+      <T muted style={{ fontSize: 13, marginTop: 8 }}>{label}</T>
     </View>
   )
+}
+
+/** Why a page's data could not be loaded, for the page to say. */
+export function loadErrorText(what: string, error: Error | null): string {
+  const reason = error?.message?.trim()
+  return `${what} could not be loaded${reason ? `: ${reason}` : ''}.`
+}
+
+/**
+ * Shown instead of a page (or part of one) whose data could not be loaded, with a way to try
+ * again. `page` wraps it in a Screen with pull to refresh, for a whole page.
+ */
+export function LoadFailed({ message, onRetry, page = true }: { message: string; onRetry: () => void; page?: boolean }) {
+  const content = (
+    <>
+      <Empty icon="cloud_off">{message}</Empty>
+      <Button title="Try again" icon="refresh" variant="outlined" onPress={onRetry} />
+    </>
+  )
+  return page ? <Screen onRefresh={onRetry}>{content}</Screen> : content
 }
 
 /**
@@ -380,6 +403,54 @@ export function Field({ label, error, style, ...input }: TextInputProps & { labe
         style={[styles.input, { color: c.text, borderColor: error ? c.negative : c.border, backgroundColor: c.card }, input.multiline && { minHeight: 70, textAlignVertical: 'top' }]}
       />
       {error ? <Text style={{ color: c.negative, fontSize: 12 }}>{error}</Text> : null}
+    </View>
+  )
+}
+
+/** A failure that stays on screen until it is closed, such as an import that did not finish. */
+export function ErrorNote({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
+  const c = useColors()
+  return (
+    <View
+      accessibilityRole="alert"
+      style={[styles.row, { alignItems: 'flex-start', borderWidth: 1, borderRadius: 10, padding: 10, borderColor: c.negative }]}
+    >
+      <Icon name="error_outline" size={20} color={c.negative} />
+      <T style={{ flex: 1, color: c.negative, fontSize: 13 }}>{children}</T>
+      {onClose && <IconButton icon="close" size={18} color={c.negative} label="Close" onPress={onClose} />}
+    </View>
+  )
+}
+
+/** A search box with a clear button. */
+export function SearchField({ value, onChange, placeholder = 'Search name or notes' }: { value: string; onChange: (text: string) => void; placeholder?: string }) {
+  const c = useColors()
+  return (
+    <View style={[styles.input, styles.row, { borderColor: c.border, backgroundColor: c.card, paddingVertical: 0 }]}>
+      <Icon name="search" size={20} color={c.muted} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={c.muted}
+        accessibilityLabel="Search activities"
+        returnKeyType="search"
+        autoCorrect={false}
+        style={{ flex: 1, color: c.text, fontSize: 15, paddingVertical: 10 }}
+      />
+      {value ? <IconButton icon="close" size={18} color={c.muted} label="Clear search" onPress={() => onChange('')} /> : null}
+    </View>
+  )
+}
+
+/** A filter that is on, such as a period a chart opened the list with; the cross removes it. */
+export function RemovableChip({ label, icon, onRemove, removeLabel }: { label: string; icon?: string; onRemove: () => void; removeLabel: string }) {
+  const c = useColors()
+  return (
+    <View style={[styles.row, { alignSelf: 'flex-start', gap: 6, borderRadius: 999, paddingLeft: 10, paddingRight: 2, backgroundColor: c.primarySoft }]}>
+      {icon && <Icon name={icon} size={16} color={c.primaryText} />}
+      <T style={{ fontSize: 13, fontWeight: '600', color: c.primaryText }}>{label}</T>
+      <IconButton icon="cancel" size={18} color={c.primaryText} label={removeLabel} onPress={onRemove} />
     </View>
   )
 }

@@ -7,7 +7,7 @@ import type { GraphDefinition, GraphsData, GraphsFilters } from '@kinetic/shared
 import type { Metric } from '@kinetic/shared/graphs'
 import type { BestEffortRow, GraphStats } from '@kinetic/shared/types'
 import { PlotView } from '../components/PlotView'
-import { Card, Caption, FilterRow, PageHeader, Screen, Select, SportSelect, T, Toggle, YearSelect } from '../components/ui'
+import { Card, Caption, FilterRow, LoadFailed, Loading, PageHeader, Screen, Select, SportSelect, T, Toggle, YearSelect, loadErrorText } from '../components/ui'
 import { useApi } from '../lib/useApi'
 
 function GraphCard({ graph, filters, data }: { graph: GraphDefinition; filters: GraphsFilters; data: GraphsData }) {
@@ -44,12 +44,12 @@ export default function GraphsScreen() {
   const [metric, setMetric] = useState<Metric>('distance')
 
   const filters = useMemo((): GraphsFilters => ({ sport, year, metric }), [sport, year, metric])
-  const { data: stats } = useApi<GraphStats>(graphsPageRequests.stats(filters))
+  const { data: stats, error, reload } = useApi<GraphStats>(graphsPageRequests.stats(filters))
   const { data: efforts } = useApi<BestEffortRow[]>(graphsPageRequests.efforts(filters))
   const data = useMemo((): GraphsData => ({ stats, efforts }), [stats, efforts])
 
   return (
-    <Screen>
+    <Screen onRefresh={reload}>
       <PageHeader kicker="Insights" title="Graphs" subtitle="Volume, trends and progress over time.">
         <FilterRow>
           <SportSelect value={sport} onChange={setSport} />
@@ -57,6 +57,8 @@ export default function GraphsScreen() {
         </FilterRow>
         <Select label="Metric" value={metric} options={METRIC_OPTIONS} onChange={setMetric} />
       </PageHeader>
+      {error && !stats && <LoadFailed page={false} message={loadErrorText('Your graphs', error)} onRetry={reload} />}
+      {!error && !stats && <Loading />}
       {stats && GRAPHS_PAGE.map((graph) => <GraphCard key={graph.id} graph={graph} filters={filters} data={data} />)}
     </Screen>
   )
