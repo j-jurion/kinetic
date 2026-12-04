@@ -7,7 +7,7 @@ import { BRONZE, GOLD, SILVER, distanceLabel, formatDistance, formatDuration, or
 export type ActivityBadge =
   | { type: 'pr'; sport: string; distance_meters: number; seconds: number }
   | { type: 'longest' | 'most_climbing'; sport: string; meters: number }
-  | { type: 'podium'; rank: number; scope: 'overall' | 'gender' | 'age_group'; age_group: string | null }
+  | { type: 'podium'; rank: number }
   | { type: 'a_race'; goal_id: number; goal_name: string }
   | { type: 'friends'; count: number; names: string[] }
 
@@ -47,12 +47,8 @@ export function badgeTitle(b: ActivityBadge): string {
       return `Longest ${sportLabel(b.sport).toLowerCase()} ever: ${formatDistance(b.meters, b.sport)}`
     case 'most_climbing':
       return `Most climbing of any ${sportLabel(b.sport).toLowerCase()}: ${Math.round(b.meters).toLocaleString('en-US')} m`
-    case 'podium': {
-      const place = ordinal(b.rank)
-      if (b.scope === 'overall') return `Podium: ${place} overall`
-      if (b.scope === 'gender') return `Podium: ${place} in the gender ranking`
-      return `Podium: ${place} in age group ${b.age_group ?? ''}`.trim()
-    }
+    case 'podium':
+      return `Podium: ${ordinal(b.rank)} overall`
     case 'a_race':
       return `A-race: ${b.goal_name}`
     case 'friends':

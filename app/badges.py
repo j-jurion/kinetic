@@ -11,8 +11,8 @@ Every badge is a dict with a ``type``:
   (``distance_meters``, ``seconds``)
 - ``longest`` / ``most_climbing``: the longest activity, or the one with the most climbing,
   of its sport (``meters``); only when the sport has more than one activity to compare
-- ``podium``: 1st to 3rd place in a race result (``rank``), overall, else in the gender or
-  age-group ranking (``scope``, with ``age_group``)
+- ``podium``: 1st to 3rd place overall in a race result (``rank``); gender and age-group
+  places do not count
 - ``a_race``: the race of a goal with priority A (``goal_id``, ``goal_name``)
 - ``friends``: done together with friends (``count``, ``names``)
 
@@ -97,18 +97,9 @@ def _top_badges(session, activities: list[Activity]) -> dict[int, list[dict]]:
 
 
 def _podium(result: RaceResult) -> Optional[dict]:
-    for scope, rank in (
-        ("overall", result.overall_rank),
-        ("gender", result.gender_rank),
-        ("age_group", result.age_group_rank),
-    ):
-        if rank is not None and 1 <= rank <= PODIUM:
-            return {
-                "type": "podium",
-                "rank": rank,
-                "scope": scope,
-                "age_group": result.age_group if scope == "age_group" else None,
-            }
+    rank = result.overall_rank
+    if rank is not None and 1 <= rank <= PODIUM:
+        return {"type": "podium", "rank": rank}
     return None
 
 
