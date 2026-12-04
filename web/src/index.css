@@ -704,27 +704,4 @@ a.card-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .MuiDialog-container:focus, .MuiDialog-container:focus-visible, .MuiDialog-paper:focus { outline: none; }
 
 /* ── Activity badges ───────────────────────────────────────────────────── */
-.activity-row .activity-metrics { flex-shrink: 0; }
-.activity-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.activity-badges--full { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.activity-badge {
-  --badge: #6b7280;
-  display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 6px; border-radius: 999px;
-  font-size: .74rem; font-weight: 650; line-height: 1.5; white-space: nowrap; text-decoration: none;
-  color: color-mix(in srgb, var(--badge) 78%, #000);
-  background: color-mix(in srgb, var(--badge) 15%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--badge) 30%, transparent);
-}
-.activity-badge .material-icons { color: var(--badge); }
-a.activity-badge:hover { background: color-mix(in srgb, var(--badge) 24%, transparent); }
-.activity-badge--compact { padding: 0 7px 0 4px; font-size: .68rem; gap: 2px; }
-.body--dark .activity-badge { color: color-mix(in srgb, var(--badge) 55%, #fff); }
-.activity-badge--gold { --badge: #c9a227; }
-.activity-badge--silver { --badge: #8e9196; }
-.activity-badge--bronze { --badge: #c07431; }
-.activity-badge--season { --badge: #0d9488; }
-.activity-badge--long { --badge: #2563eb; }
-.activity-badge--climb { --badge: #16a34a; }
-.activity-badge--a_race { --badge: #dc2626; }
-.activity-badge--friends { --badge: #db2777; }
-.activity-badge--more { --badge: #6b7280; padding: 0 7px; }
+.activity-badges { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }

@@ -216,13 +216,15 @@ export default function ActivityScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <SportIcon sport={sport} size={32} />
           <View style={{ flex: 1, gap: 3 }}>
-            <T style={{ fontSize: 20, fontWeight: '800' }}>{a.name}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <T style={{ fontSize: 20, fontWeight: '800', flexShrink: 1 }}>{a.name}</T>
+              <ActivityBadges badges={detail.badges} size={20} />
+            </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <T muted style={{ fontSize: 12 }}>{formatDate(a.date)}</T>
               <KindChip kind={a.kind} />
               <T muted style={{ fontSize: 12 }}>{sportLabel(sport)}</T>
             </View>
-            <ActivityBadges badges={detail.badges} />
             <ActivityPlanChips activityId={activityId} />
           </View>
         </View>

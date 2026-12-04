@@ -336,7 +336,10 @@ export function ActivityDetailPage() {
             <SportIcon sport={sport} size={30} />
           </span>
           <div className="column gap-0 flex-1 min-w-0">
-            <h1 className="activity-hero-title">{a.name}</h1>
+            <div className="row items-center no-wrap gap-2 min-w-0">
+              <h1 className="activity-hero-title">{a.name}</h1>
+              <ActivityBadges badges={detail.badges} size={22} />
+            </div>
             <div className="activity-sub">
               <span>{formatDate(a.date)}</span>
               <span className="kind-chip" data-kind={a.kind}>
@@ -344,7 +347,6 @@ export function ActivityDetailPage() {
               </span>
               <span>{sportLabel(sport)}</span>
             </div>
-            <ActivityBadges badges={detail.badges} />
             <ActivityPlanChips activityId={activityId} />
           </div>
           <div className="row no-wrap gap-0 shrink-0">

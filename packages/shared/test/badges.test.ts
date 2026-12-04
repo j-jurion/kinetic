@@ -1,47 +1,36 @@
 import { describe, expect, it } from 'vitest'
-import { badgeView, compactBadges, shortDistance, type ActivityBadge } from '../src/badges'
+import { badgeIcons, badgeTitle, type ActivityBadge } from '../src/badges'
+import { BRONZE, GOLD, SILVER } from '../src/format'
 
 const pr = (rank: number, distance: number): ActivityBadge => ({ type: 'pr', rank, sport: 'running', distance_meters: distance, seconds: 1200 })
 
-describe('shortDistance', () => {
-  it('writes standard distances in a few characters', () => {
-    expect(shortDistance(5000, 'running')).toBe('5K')
-    expect(shortDistance(21097.5, 'running')).toBe('Half')
-    expect(shortDistance(42195, 'running')).toBe('Marathon')
-    expect(shortDistance(1609.34, 'running')).toBe('Mile')
-    expect(shortDistance(400, 'running')).toBe('400m')
-    expect(shortDistance(1500, 'swimming')).toBe('1500m')
+describe('badgeTitle', () => {
+  it('says what a badge stands for', () => {
+    expect(badgeTitle(pr(1, 5000))).toBe('Personal record: 5 km in 20:00')
+    expect(badgeTitle(pr(2, 5000))).toBe('2nd fastest ever: 5 km in 20:00')
+    expect(badgeTitle({ type: 'podium', rank: 3, scope: 'age_group', age_group: 'M35' })).toBe('Podium: 3rd in age group M35')
+    expect(badgeTitle({ type: 'friends', count: 3, names: ['Ann', 'Tom', 'Zoe'] })).toBe('With Ann, Tom & Zoe')
   })
 })
 
-describe('badgeView', () => {
-  it('reads in full on the activity page', () => {
-    expect(badgeView(pr(1, 5000)).label).toBe('PR · 5 km · 20:00')
-    expect(badgeView(pr(2, 5000)).label).toBe('2nd fastest · 5 km · 20:00')
-    expect(badgeView({ type: 'podium', rank: 3, scope: 'age_group', age_group: 'M35' }).label).toBe('Podium · 3rd in age group M35')
-    expect(badgeView({ type: 'friends', count: 4, names: ['Ann', 'Bob', 'Tom', 'Zoe'] }).label).toBe('With Ann, Bob & 2 more')
-    expect(badgeView(pr(1, 5000)).url).toBe('/best-efforts/5000?sport=running')
-  })
-})
-
-describe('compactBadges', () => {
-  it('gives one short chip per kind of badge, with the others counted', () => {
-    const views = compactBadges([
-      { type: 'podium', rank: 1, scope: 'overall', age_group: null },
-      pr(1, 42195),
-      pr(1, 10000),
-      pr(2, 5000),
-      { type: 'friends', count: 2, names: ['Ann', 'Zoe'] },
+describe('badgeIcons', () => {
+  it('gives one icon per kind of badge, coloured by its best medal', () => {
+    const icons = badgeIcons([
+      { type: 'podium', rank: 3, scope: 'overall', age_group: null },
+      pr(2, 42195),
+      pr(3, 10000),
+      { type: 'friends', count: 1, names: ['Ann'] },
     ])
-    expect(views.map((v) => [v.tone, v.label])).toEqual([
-      ['gold', '1st place'],
-      ['gold', 'PR Marathon +2'],
-      ['friends', '2'],
+    expect(icons.map((i) => [i.icon, i.color])).toEqual([
+      ['leaderboard', BRONZE],
+      ['military_tech', SILVER],
+      ['group', '#ec4899'],
     ])
-    expect(views[1].title.split('\n')).toHaveLength(3)
+    expect(icons[1].title).toBe('2nd fastest ever: Marathon in 20:00\n3rd fastest ever: 10 km in 20:00')
+    expect(badgeIcons([pr(1, 5000)])[0].color).toBe(GOLD)
   })
 
   it('shows nothing without badges', () => {
-    expect(compactBadges(undefined)).toEqual([])
+    expect(badgeIcons(undefined)).toEqual([])
   })
 })
