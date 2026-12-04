@@ -1,6 +1,7 @@
 """Data for the Graphs page and the all-activities map."""
 
 import json
+from datetime import date, datetime, time, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
@@ -70,12 +71,17 @@ def graph_stats(sport: Optional[str] = None) -> dict:
 # ── Map ───────────────────────────────────────────────────────────────────────
 
 @router.get("/map")
-def map_routes(sports: Optional[str] = None) -> dict:
+def map_routes(
+    sports: Optional[str] = None,
+    since: Optional[date] = None,
+    until: Optional[date] = None,
+) -> dict:
     """Every activity with GPS data, for the all-activities map.
 
     ``sports`` is an optional comma-separated list of sports; by default every sport that has
-    a route is drawn. A multisport leg is dropped when its parent is drawn as well, since
-    both share the same GPS track.
+    a route is drawn. ``since`` and ``until`` keep the activities from and to those days, both
+    included. ``available`` lists every sport with a route, whatever the period. A multisport
+    leg is dropped when its parent is drawn as well, since both share the same GPS track.
     """
     with Session(engine) as session:
         present = {
@@ -90,11 +96,15 @@ def map_routes(sports: Optional[str] = None) -> dict:
         )
         if any(s not in SPORTS for s in wanted):
             raise HTTPException(status_code=400, detail="Unknown sport")
+        stmt = select(Activity).where(col(Activity.sport).in_([SportType(s) for s in wanted]))
+        if since is not None:
+            stmt = stmt.where(col(Activity.date) >= datetime.combine(since, time.min))
+        if until is not None:
+            end = datetime.combine(until + timedelta(days=1), time.min)
+            stmt = stmt.where(col(Activity.date) < end)
         candidates = (
             session.exec(
-                select(Activity)
-                .where(col(Activity.sport).in_([SportType(s) for s in wanted]))
-                .order_by(col(Activity.date).desc())
+                stmt.order_by(col(Activity.date).desc())
                 # The light version of each route, stored when the route was saved
                 .execution_options(activity_columns=("map_route_json",))
             ).all()

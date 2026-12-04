@@ -125,6 +125,9 @@ class Activity(SQLModel, table=True):
     # route, and a light version of it for the all-activities map
     has_route: bool = False
     map_route_json: Optional[str] = None
+    # The version of route_shapes.simplify() that made map_route_json; older shapes are made
+    # again at startup
+    map_shape_version: int = 0
     # Parent activity id for multi-sport children (e.g. triathlon sub-sports)
     parent_id: Optional[int] = Field(default=None, foreign_key="activity.id", nullable=True)
     # Garmin Connect activity ID for deduplication during sync
