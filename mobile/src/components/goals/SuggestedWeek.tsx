@@ -13,6 +13,7 @@ import { addDays } from '@kinetic/shared/training'
 import type { BestEffortRow, Campaign, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { Icon } from '../Icon'
 import { Caption, Card, SectionHeading, T, useColors } from '../ui'
+import { MoreLink } from '../NavList'
 import { useApi } from '../../lib/useApi'
 
 const SESSION_ICONS: Record<SuggestedSession['type'], string> = {
@@ -116,10 +117,10 @@ export function SuggestedWeekSection({ campaign }: { campaign: CampaignDetail })
 }
 
 /**
- * The Insights tab's suggested sessions, for the campaign running now (the next goal's first).
+ * The Dashboard's suggested sessions, for the campaign running now (the next goal's first).
  * Nothing without such a campaign.
  */
-export function InsightsWeek({ campaigns, next }: { campaigns: Campaign[]; next: Goal | null }) {
+export function DashboardWeek({ campaigns, next }: { campaigns: Campaign[]; next: Goal | null }) {
   const chosen = useMemo(() => dashboardCampaign(campaigns, next), [campaigns, next])
   const { data: detail } = useApi<CampaignDetail>(chosen ? `/campaigns/${chosen.id}` : null)
   const main = detail ? mainGoal(detail.goals) : null
@@ -136,7 +137,12 @@ export function InsightsWeek({ campaigns, next }: { campaigns: Campaign[]; next:
   if (!chosen || !week || week.kind !== 'week') return null
   return (
     <>
-      <SectionHeading icon="event_note" title="This week's sessions" caption={weekCaption(week)} />
+      <SectionHeading
+        icon="event_note"
+        title="This week's sessions"
+        caption={weekCaption(week)}
+        right={<MoreLink label="Campaign" to={`/campaigns/${chosen.id}`} />}
+      />
       <SuggestedWeekCard week={week} main={main} campaign={chosen} />
     </>
   )

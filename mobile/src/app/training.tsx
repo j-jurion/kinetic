@@ -14,7 +14,7 @@ import { withCampaignBands } from '@kinetic/shared/charts/campaigns'
 import { Icon } from '../components/Icon'
 import { useNotify } from '../components/Notify'
 import { ChartCard } from '../components/ChartCard'
-import { Button, Card, Loading, PageHeader, Screen, SectionHeading, Stat, StatGrid, T, Toggle, useColors } from '../components/ui'
+import { Button, Card, LoadFailed, Loading, PageHeader, Screen, SectionHeading, Stat, StatGrid, T, Toggle, loadErrorText, useColors } from '../components/ui'
 import { postStream } from '../lib/api'
 import { useApi } from '../lib/useApi'
 
@@ -82,7 +82,7 @@ function AnalyseBanner({ pending, onDone }: { pending: number; onDone: () => voi
 export default function TrainingScreen() {
   const [range, setRange] = useState<Range>('12m')
   const [zoneMode, setZoneMode] = useState<ZoneMode>('hours')
-  const { data: overview, reload } = useApi<TrainingOverview>('/training')
+  const { data: overview, error, reload } = useApi<TrainingOverview>('/training')
 
   // Campaigns are drawn behind the charts; without them (or on a server without goals) the charts stay as they are
   const { data: goals } = useApi<Goal[]>('/goals')
@@ -99,6 +99,7 @@ export default function TrainingScreen() {
   }, [overview, range, campaigns, goals])
   const zones = useMemo(() => view && zonesChart(view.zoneWeeks, zoneMode), [view, zoneMode])
 
+  if (error && !overview) return <LoadFailed message={loadErrorText('Your training', error)} onRetry={reload} />
   if (!overview || !view) return <Loading />
   const thresholds = thresholdText(overview.thresholds)
   const band = view.now ? formBand(view.now.tsb) : null

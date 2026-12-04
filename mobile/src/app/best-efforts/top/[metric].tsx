@@ -7,7 +7,7 @@ import type { TopMetric } from '@kinetic/shared/topMetrics'
 import type { ActivityRow } from '@kinetic/shared/types'
 import { Medal, YearBestDate } from '../../../components/Icon'
 import { Table } from '../../../components/Table'
-import { Card, Empty, FilterRow, PageHeader, Screen, SportSelect, Stat, StatGrid, YearSelect } from '../../../components/ui'
+import { Card, Empty, FilterRow, LoadFailed, Loading, PageHeader, Screen, SportSelect, Stat, StatGrid, YearSelect, loadErrorText } from '../../../components/ui'
 import { useApi } from '../../../lib/useApi'
 import { useFilters } from '../../../lib/useFilters'
 
@@ -18,7 +18,7 @@ export default function TopActivitiesScreen() {
   const metric = useLocalSearchParams<{ metric: string }>().metric as TopMetric
   const config = TOP_METRICS[metric]
   const { sport, year, setSport, setYear } = useFilters(ALL_RUNNING)
-  const { data: activities } = useApi<ActivityRow[]>(config ? `/top-activities/${metric}${qs({ sport, year })}` : null)
+  const { data: activities, error, reload } = useApi<ActivityRow[]>(config ? `/top-activities/${metric}${qs({ sport, year })}` : null)
 
   const rows: Row[] = useMemo(() => {
     if (!activities) return []
@@ -31,7 +31,7 @@ export default function TopActivitiesScreen() {
   const values = rows.map((a) => a[config.field] ?? 0)
 
   return (
-    <Screen>
+    <Screen onRefresh={reload}>
       <Stack.Screen options={{ title: config.cardTitle }} />
       <PageHeader kicker={sportLabel(sport)} title={config.pageTitle}>
         <FilterRow>
@@ -39,6 +39,8 @@ export default function TopActivitiesScreen() {
           <YearSelect value={year} onChange={setYear} />
         </FilterRow>
       </PageHeader>
+      {error && !activities && <LoadFailed page={false} message={loadErrorText('The ranking', error)} onRetry={reload} />}
+      {!error && !activities && <Loading />}
       {activities && activities.length === 0 && (
         <Empty icon={config.icon}>
           No {sportLabel(sport || ALL_RUNNING).toLowerCase()} activities with {metric} data yet.

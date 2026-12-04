@@ -30,7 +30,7 @@ Activity tracking web app: a React (Vite) frontend in `web/` on top of a FastAPI
   heat vs pace, brick runs, swim efficiency and aerobic decoupling
 - Campaign page: suggested running sessions for the current week (easy, long, tempo, intervals,
   race pace) from the campaign's phase, the main goal's race pace, the recent weekly distance and
-  the form, ticked off by the runs done that week; the dashboard (Insights on mobile) shows them
+  the form, ticked off by the runs done that week; the dashboard (web and mobile) shows them
   for the campaign running now
 - Race predictor, personal-record timeline, power curve and FTP; triathlon race breakdown
 - Friends management
