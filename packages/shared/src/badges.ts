@@ -6,7 +6,6 @@ import { BRONZE, GOLD, SILVER, distanceLabel, formatDistance, formatDuration, or
 
 export type ActivityBadge =
   | { type: 'pr'; sport: string; distance_meters: number; seconds: number }
-  | { type: 'season_best'; year: number; sport: string; distance_meters: number; seconds: number }
   | { type: 'longest' | 'most_climbing'; sport: string; meters: number }
   | { type: 'podium'; rank: number; scope: 'overall' | 'gender' | 'age_group'; age_group: string | null }
   | { type: 'a_race'; goal_id: number; goal_name: string }
@@ -25,12 +24,11 @@ export interface BadgeIcon {
 
 const MEDALS: Record<number, string> = { 1: GOLD, 2: SILVER, 3: BRONZE }
 
-// A season best uses the medal of the best efforts tables, a podium a medal with its place
+// A podium shows a medal with its place (see the apps' ActivityBadges)
 const ICONS: Record<ActivityBadge['type'], { icon: string; color: string }> = {
   pr: { icon: 'rewarded_ads', color: GOLD },
   podium: { icon: 'military_tech', color: GOLD },
   a_race: { icon: 'star', color: '#ef4444' },
-  season_best: { icon: 'military_tech', color: GOLD },
   longest: { icon: 'straighten', color: '#3b82f6' },
   most_climbing: { icon: 'landscape', color: '#22c55e' },
   friends: { icon: 'group', color: '#ec4899' },
@@ -45,8 +43,6 @@ export function badgeTitle(b: ActivityBadge): string {
   switch (b.type) {
     case 'pr':
       return `Personal record: ${distanceLabel(b.distance_meters, b.sport)} in ${formatDuration(b.seconds)}`
-    case 'season_best':
-      return `Best of ${b.year}: ${distanceLabel(b.distance_meters, b.sport)} in ${formatDuration(b.seconds)}`
     case 'longest':
       return `Longest ${sportLabel(b.sport).toLowerCase()} ever: ${formatDistance(b.meters, b.sport)}`
     case 'most_climbing':
