@@ -22,12 +22,15 @@ describe('badgeIcons', () => {
       { type: 'friends', count: 1, names: ['Ann'] },
     ])
     expect(icons.map((i) => [i.icon, i.color])).toEqual([
-      ['leaderboard', BRONZE],
+      ['military_tech', BRONZE],
       ['military_tech', SILVER],
       ['group', '#ec4899'],
     ])
     expect(icons[1].title).toBe('2nd fastest ever: Marathon in 20:00\n3rd fastest ever: 10 km in 20:00')
     expect(badgeIcons([pr(1, 5000)])[0].color).toBe(GOLD)
+    // A season best is the best of its year: always gold
+    const best = badgeIcons([{ type: 'season_best', year: 2025, sport: 'running', distance_meters: 5000, seconds: 1300 }])
+    expect(best.map((i) => [i.icon, i.color])).toEqual([['military_tech', GOLD]])
   })
 
   it('shows nothing without badges', () => {
