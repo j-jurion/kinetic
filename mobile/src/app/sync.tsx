@@ -2,11 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Icon } from '../components/Icon'
-import { useNotify } from '../components/Notify'
 import { AppleSection, type AppleTokenInfo } from '../components/sync/AppleSection'
 import { GarminSection, type GarminStatus } from '../components/sync/GarminSection'
 import { StravaSection } from '../components/sync/StravaSection'
-import { Loading, PageHeader, Screen, T, useColors } from '../components/ui'
+import { LoadFailed, Loading, PageHeader, Screen, T, loadErrorText, useColors } from '../components/ui'
 import { api } from '../lib/api'
 
 type Platform = 'garmin' | 'apple' | 'strava'
@@ -21,26 +20,27 @@ const isPlatform = (value: unknown): value is Platform => PLATFORMS.some((p) => 
 
 /** The Sync screen: one tab per platform, each with its own way of bringing activities in. */
 export default function SyncScreen() {
-  const notify = useNotify()
   const c = useColors()
   const params = useLocalSearchParams<{ source?: string }>()
   const [platform, setPlatform] = useState<Platform>(isPlatform(params.source) ? params.source : 'garmin')
   const [garmin, setGarmin] = useState<GarminStatus | null>(null)
+  const [garminError, setGarminError] = useState<Error | null>(null)
   const [appleToken, setAppleToken] = useState<AppleTokenInfo | null | undefined>(undefined)
 
   const refreshGarmin = useCallback(async () => {
     const status = await api.get<GarminStatus>('/garmin/status')
     setGarmin(status)
+    setGarminError(null)
     return status
   }, [])
 
   useEffect(() => {
-    refreshGarmin().catch((error) => notify((error as Error).message, 'error'))
+    refreshGarmin().catch((error: Error) => setGarminError(error))
     api
       .get<{ token: AppleTokenInfo | null }>('/integrations/apple-health')
       .then((r) => setAppleToken(r.token))
       .catch(() => setAppleToken(null))
-  }, [refreshGarmin, notify])
+  }, [refreshGarmin])
 
   const select = (key: Platform) => {
     setPlatform(key)
@@ -110,7 +110,13 @@ export default function SyncScreen() {
         })}
       </View>
 
-      {platform === 'garmin' && (garmin ? <GarminSection status={garmin} refreshStatus={refreshGarmin} /> : <Loading />)}
+      {platform === 'garmin' && (garmin ? (
+        <GarminSection status={garmin} refreshStatus={refreshGarmin} />
+      ) : garminError ? (
+        <LoadFailed page={false} message={loadErrorText('The Garmin connection', garminError)} onRetry={() => refreshGarmin().catch((error: Error) => setGarminError(error))} />
+      ) : (
+        <Loading />
+      ))}
       {platform === 'apple' && <AppleSection onChange={setAppleToken} />}
       {platform === 'strava' && <StravaSection />}
     </Screen>

@@ -11,7 +11,7 @@ import { FriendAvatar } from '../../components/FriendAvatar'
 import { FindFriendsSheet, FriendFormSheet } from '../../components/FriendSheets'
 import { Icon, SportIcon } from '../../components/Icon'
 import { useNotify } from '../../components/Notify'
-import { Button, Card, Empty, IconButton, Loading, Screen, SectionHeading, Stat, StatGrid, T, useColors } from '../../components/ui'
+import { Button, Card, Empty, IconButton, LoadFailed, Loading, Screen, SectionHeading, Stat, StatGrid, T, loadErrorText, useColors } from '../../components/ui'
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
 
@@ -37,7 +37,12 @@ export default function FriendScreen() {
     reloadRequests()
   }
 
-  if (error) return <Screen><Empty icon="person_off">This friend no longer exists.</Empty></Screen>
+  if (error && !friend) {
+    if ((error as Error & { status?: number }).status === 404) {
+      return <Screen><Empty icon="person_off">This friend no longer exists.</Empty></Screen>
+    }
+    return <LoadFailed message={loadErrorText('This friend', error)} onRetry={reload} />
+  }
   if (!friend) return <Loading />
 
   const remove = () =>

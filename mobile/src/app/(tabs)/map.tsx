@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { router } from 'expo-router'
 import { Pressable, View } from 'react-native'
 import { qs } from '@kinetic/shared/api'
@@ -8,7 +8,7 @@ import type { MapData, MapRoute } from '@kinetic/shared/types'
 import { Icon, SportIcon } from '../../components/Icon'
 import { LeafletView } from '../../components/LeafletView'
 import type { MapSpec } from '../../components/LeafletView'
-import { Button, Caption, Card, FilterChip, T, useColors } from '../../components/ui'
+import { Button, Caption, Card, FilterChip, LoadFailed, Loading, T, loadErrorText, useColors } from '../../components/ui'
 import { api } from '../../lib/api'
 
 /** Every route on one map, coloured by sport; tap a route to list the activities under it. */
@@ -19,13 +19,19 @@ export default function MapScreen() {
   const [data, setData] = useState<MapData | null>(null)
   const [tapped, setTapped] = useState<MapRoute[]>([])
 
-  useEffect(() => {
-    api.get<MapData>('/map').then((result) => {
-      setAvailable(result.available)
-      setSelected(result.available)
-      setData(result)
-    })
+  const [loadError, setLoadError] = useState<Error | null>(null)
+  const load = useCallback(() => {
+    setLoadError(null)
+    api.get<MapData>('/map').then(
+      (result) => {
+        setAvailable(result.available)
+        setSelected(result.available)
+        setData(result)
+      },
+      (error: Error) => setLoadError(error),
+    )
   }, [])
+  useEffect(load, [load])
 
   // Each selection supersedes the previous one, so a slow answer never replaces newer routes
   const latest = useRef(0)
@@ -53,7 +59,8 @@ export default function MapScreen() {
   }, [data, selected])
   const byId = useMemo(() => new Map((data?.routes ?? []).map((r) => [r.id, r])), [data])
 
-  if (!available) return null
+  if (loadError && !available) return <LoadFailed message={loadErrorText('The map', loadError)} onRetry={load} />
+  if (!available) return <Loading />
   const summary =
     selected.length && data
       ? [`${data.counts.drawn} of ${data.counts.total} activities drawn`, data.counts.without_gps ? `${data.counts.without_gps} have no GPS data` : '']
