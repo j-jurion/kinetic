@@ -25,6 +25,7 @@ import { FriendPicker } from '../../components/FriendPicker'
 import { Medal, SportIcon } from '../../components/Icon'
 import { useNotify } from '../../components/Notify'
 import { ActivityBreakdown } from '../../components/RaceBreakdown'
+import { ActivityBadges } from '../../components/ActivityBadges'
 import { ActivityPlanChips } from '../../components/goals/PlanHooks'
 import { RaceResultSheet } from '../../components/RaceResultSheet'
 import { RouteMap } from '../../components/RouteMap'
@@ -215,7 +216,10 @@ export default function ActivityScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <SportIcon sport={sport} size={32} />
           <View style={{ flex: 1, gap: 3 }}>
-            <T style={{ fontSize: 20, fontWeight: '800' }}>{a.name}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <T style={{ fontSize: 20, fontWeight: '800', flexShrink: 1 }}>{a.name}</T>
+              <ActivityBadges badges={detail.badges} size={20} />
+            </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <T muted style={{ fontSize: 12 }}>{formatDate(a.date)}</T>
               <KindChip kind={a.kind} />
@@ -317,7 +321,7 @@ export default function ActivityScreen() {
                 label={distanceLabel(be.distance_meters, be.sport)}
                 value={
                   <>
-                    {formatDuration(be.duration_seconds)} {MEDAL_COLORS[be.rank] ? <Medal rank={be.rank} size={18} /> : null}
+                    {formatDuration(be.duration_seconds)} {MEDAL_COLORS[be.rank] ? <Medal rank={be.rank} size={18} icon="rewarded_ads" /> : null}
                   </>
                 }
                 hint={`All-time #${be.rank}${be.distance_meters && be.duration_seconds ? ` · ${formatPace(be.distance_meters, be.duration_seconds, sport)}` : ''}`}

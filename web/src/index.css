@@ -702,3 +702,6 @@ a.card-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 
 /* MUI focuses the dialog itself when it opens; that focus needs no ring (the buttons keep theirs) */
 .MuiDialog-container:focus, .MuiDialog-container:focus-visible, .MuiDialog-paper:focus { outline: none; }
+
+/* ── Activity badges ───────────────────────────────────────────────────── */
+.activity-badges { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }

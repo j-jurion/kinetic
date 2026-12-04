@@ -31,6 +31,9 @@ class AccountIntegrationTests(unittest.TestCase):
     def test_goals_and_campaigns(self):
         self._run_scenario("goals_scenario.py")
 
+    def test_activity_badges(self):
+        self._run_scenario("badges_scenario.py")
+
     def _run_scenario(self, script: str):
         root = Path(__file__).resolve().parent.parent
         env = os.environ.copy()

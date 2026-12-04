@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button, Tooltip } from '@mui/material'
 import { GOLD, filteredUrl } from '@kinetic/shared/format'
 import { StickyFilters } from './StickyFilters'
-import { Icon, SportIcon } from './icons'
+import { Icon, Medal, SportIcon } from './icons'
 
 /** "Best Efforts" back button, sport icon and title shown above ranking pages. */
 export function RankingToolbar({
@@ -39,6 +39,15 @@ export function RankingToolbar({
         {children}
       </StickyFilters>
     </>
+  )
+}
+
+/** The place in a ranking: a gold, silver or bronze cup for the top three, else the number. */
+export function RankCell({ rank }: { rank: number }) {
+  return rank <= 3 ? (
+    <Medal rank={rank} icon="rewarded_ads" />
+  ) : (
+    <span style={{ display: 'inline-block', width: 22, textAlign: 'center' }}>{rank}</span>
   )
 }
 

@@ -12,8 +12,33 @@ interface IconProps {
   onClick?: () => void
 }
 
+// Material Symbols icons that the Material Icons font lacks, as SVG paths (viewBox 0 -960 960 960)
+const SYMBOL_PATHS: Record<string, string> = {
+  rewarded_ads:
+    'M536.5-543.5Q560-567 560-600t-23.5-56.5Q513-680 480-680t-56.5 23.5Q400-633 400-600t23.5 56.5Q447-520 480-520t56.5-23.5ZM280-120v-80h160v-124q-49-11-87.5-41.5T296-442q-75-9-125.5-65.5T120-640v-40q0-33 23.5-56.5T200-760h80v-80h400v80h80q33 0 56.5 23.5T840-680v40q0 76-50.5 132.5T664-442q-18 46-56.5 76.5T520-324v124h160v80H280Zm0-408v-152h-80v40q0 38 22 68.5t58 43.5Zm400 0q36-13 58-43.5t22-68.5v-40h-80v152Z',
+}
+
 /** A Material icon by name, like ui.icon(). */
 export function Icon({ name, size = 24, color, className, style, title, onClick }: IconProps) {
+  const path = SYMBOL_PATHS[name]
+  if (path) {
+    return (
+      <svg
+        className={className}
+        viewBox="0 -960 960 960"
+        width={size}
+        height={size}
+        fill={color ?? 'currentColor'}
+        style={{ display: 'inline-block', flexShrink: 0, ...style }}
+        aria-hidden={title ? undefined : true}
+        role={title ? 'img' : undefined}
+        aria-label={title}
+        onClick={onClick}
+      >
+        <path d={path} />
+      </svg>
+    )
+  }
   return (
     <span
       className={`material-icons ${className ?? ''}`}
@@ -96,14 +121,14 @@ export function MultisportMarker({ parentSport }: { parentSport?: string | null 
   )
 }
 
-/** Gold / silver / bronze medal for podium ranks. */
-export function Medal({ rank, size = 22, tooltip }: { rank: number; size?: number; tooltip?: string }) {
+/** Gold / silver / bronze medal for podium ranks; `icon` "rewarded_ads" for record rankings. */
+export function Medal({ rank, size = 22, tooltip, icon = 'military_tech' }: { rank: number; size?: number; tooltip?: string; icon?: string }) {
   const color = MEDAL_COLORS[rank]
   if (!color) return null
   return (
     <Tooltip title={tooltip ?? `${MEDAL_LABELS[rank]} place medal`}>
       <span role="img" style={{ display: 'inline-flex', verticalAlign: 'middle' }}>
-        <Icon name="military_tech" size={size} color={color} />
+        <Icon name={icon} size={size} color={color} />
       </span>
     </Tooltip>
   )

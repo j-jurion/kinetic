@@ -1,3 +1,5 @@
+import type { ActivityBadge } from './badges'
+
 export interface Activity {
   id: number
   name: string
@@ -18,10 +20,11 @@ export interface Activity {
   parent_id: number | null
   garmin_activity_id: number | null
   has_route: boolean
+  /** What the activity stands out for (see badges.ts); only where an endpoint adds them. */
+  badges?: ActivityBadge[]
 }
 
 export interface ActivityRow extends Activity {
-  has_race_result?: boolean
   parent_sport?: string | null
 }
 
@@ -55,6 +58,8 @@ export interface RankedBestEffort extends BestEffort {
 
 export interface BestEffortRow extends BestEffort {
   activity_name: string
+  /** The activity's badges, on the attempts at one distance. */
+  badges?: ActivityBadge[]
   kind: string
   /** Marked as a race, or has an official race result. */
   is_race: boolean
@@ -147,6 +152,7 @@ export interface ActivityDetail {
   parent: Activity | null
   race_result: RaceResult | null
   friends: Friend[]
+  badges?: ActivityBadge[]
 }
 
 /** A climb found in an activity's elevation profile. */

@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlmodel import col, select
 
+from app.badges import activity_badges
 from app.database import engine, require_id
 from app.models import (
     Activity,
@@ -219,10 +220,11 @@ def list_races() -> list[dict]:
             g.activity_id: {"id": g.id, "name": g.name, "target_seconds": g.target_seconds}
             for g in session.exec(select(Goal).where(col(Goal.activity_id).in_(activity_ids))).all()
         } if activity_ids else {}
+        badges = activity_badges(session, (a for _, a in results))
         return [
             {
                 **dump(result),
-                "activity": activity_dump(activity),
+                "activity": {**activity_dump(activity), "badges": badges[activity.id]},
                 "parent_sport": parents.get(activity.parent_id) if activity.parent_id else None,
                 "splits": splits_by_result.get(result.id or -1, []),
                 "goal": goals.get(activity.id),
