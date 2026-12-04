@@ -64,12 +64,12 @@ export function RacesPage() {
                     <div className="row items-center no-wrap gap-1">
                       <span className="text-weight-medium text-body1">{a.name}</span>
                       <MultisportMarker parentSport={r.parent_sport} />
+                      <ActivityBadges badges={a.badges} />
                     </div>
                     <div className="text-caption text-grey-6">
                       {formatDate(a.date)}&nbsp;&nbsp;·&nbsp;&nbsp;{kindLabel(a.kind)}
                     </div>
                     {details.length > 0 && <div className="text-caption text-grey-6">{details.join(' · ')}</div>}
-                    <ActivityBadges badges={a.badges} compact />
                     {r.goal && (
                       <div className="text-caption race-goal">
                         <Icon name="sports_score" size={14} className="text-primary" />

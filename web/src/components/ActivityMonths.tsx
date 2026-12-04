@@ -40,13 +40,13 @@ export function ActivityRowCard({
             <span className="activity-name ellipsis">{a.name}</span>
             <MultisportMarker parentSport={a.parent_sport} />
             {a.has_race_result && <Icon name="emoji_events" size={15} className="text-amber" title="Race result" />}
+            <ActivityBadges badges={a.badges} />
           </div>
           <div className="activity-sub">
             <span>{formatDate(a.date)}</span>
             <span className="kind-chip" data-kind={a.kind}>
               {kindLabel(a.kind)}
             </span>
-            <ActivityBadges badges={a.badges} compact />
           </div>
         </div>
         <div className="row items-center no-wrap gap-6 text-right ml-auto activity-metrics">

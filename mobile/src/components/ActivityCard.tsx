@@ -27,12 +27,12 @@ export function ActivityCard({ a }: { a: ActivityRow }) {
             <T style={{ fontSize: 15, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>{a.name}</T>
             {a.parent_sport && <SportIcon sport={a.parent_sport} size={16} />}
             {a.has_race_result && <Icon name="emoji_events" size={15} color="#f59e0b" />}
+            <ActivityBadges badges={a.badges} />
           </View>
           <View style={styles.title}>
             <T muted style={{ fontSize: 12 }}>{formatDate(a.date)}</T>
             <KindChip kind={a.kind} />
           </View>
-          <ActivityBadges badges={a.badges} compact />
         </View>
       </View>
       <View style={styles.metrics}>

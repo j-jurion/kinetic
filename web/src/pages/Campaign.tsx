@@ -68,13 +68,15 @@ function ActivityWeeks({
             <div key={a.id} className={`row items-center no-wrap gap-3 w-full campaign-activity ${a.excluded ? 'campaign-activity--excluded' : ''}`}>
               <SportIcon sport={a.sport} size={22} />
               <Link to={`/activity/${a.id}`} className="column gap-0 min-w-0 flex-1 card-link">
-                <span className="text-weight-medium ellipsis">{a.name}</span>
+                <span className="row items-center no-wrap gap-1 min-w-0">
+                  <span className="text-weight-medium ellipsis">{a.name}</span>
+                  <ActivityBadges badges={a.badges} />
+                </span>
                 <span className="text-caption text-grey-6">
                   {formatDate(a.date)}
                   {a.kind === 'race' ? ' · Race' : ''}
                   {a.excluded ? ' · Not counted' : ''}
                 </span>
-                <ActivityBadges badges={a.badges} compact />
               </Link>
               <span className="text-caption text-grey-6 text-right campaign-activity-numbers">
                 {a.distance_meters ? `${formatDistance(a.distance_meters, a.sport)} · ` : ''}

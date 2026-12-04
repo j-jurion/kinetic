@@ -21,7 +21,7 @@ Activity tracking web app: a React (Vite) frontend in `web/` on top of a FastAPI
 - Best efforts per distance per sport per year, with gold/silver/bronze medals and a gold medal
   marking the best effort of each year
 - Most elevation and longest activity rankings (top 10, with a full sortable table)
-- Badges next to activity names in lists and in full under the activity page title: PRs
+- Badge icons next to activity names (explained in their tooltip): PRs
   (1st-3rd fastest ever at a distance), season bests, longest and most climbing per sport,
   race podiums, the race of an A goal and friends along; always the current standing
 - Dedicated page listing every attempt at a given distance, with progression chart

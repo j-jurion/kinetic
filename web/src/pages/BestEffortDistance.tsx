@@ -96,7 +96,7 @@ export function BestEffortDistancePage() {
                     <span className="row items-center no-wrap gap-1" style={{ display: 'inline-flex' }}>
                       {r.activity_name}
                       <MultisportMarker parentSport={r.parent_sport} />
-                      <ActivityBadges badges={r.badges} compact />
+                      <ActivityBadges badges={r.badges} />
                     </span>
                   ),
                 },
