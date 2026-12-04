@@ -27,8 +27,12 @@ export const DISCIPLINE_COLORS: Record<Discipline, string> = {
 
 const MULTISPORT = new Set(['triathlon', 'duathlon', 'multisport'])
 const RUNNING = new Set(['running', 'trail_running'])
-// Hard sessions make the aerobic efficiency of a run incomparable with easy ones
-const NOT_AEROBIC = new Set(['race', 'interval', 'tempo'])
+// Hard sessions make the aerobic efficiency of a run incomparable with easy ones: tempo and
+// interval runs, and races unless they were run easy
+const HARD = new Set(['interval', 'tempo'])
+const EASY = new Set(['easy', 'recovery'])
+const isHard = (a: Pick<TrainingActivity, 'kind' | 'intensity'>) =>
+  HARD.has(a.intensity ?? '') || (a.kind === 'race' && !EASY.has(a.intensity ?? ''))
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -355,7 +359,7 @@ export interface RunValue {
  */
 export function aerobicEfficiency(activities: TrainingActivity[]): RunValue[] {
   return activities
-    .filter((a) => isRun(a) && !NOT_AEROBIC.has(a.kind) && (a.avg_heart_rate ?? 0) > 0 && a.moving_seconds >= 600)
+    .filter((a) => isRun(a) && !isHard(a) && (a.avg_heart_rate ?? 0) > 0 && a.moving_seconds >= 600)
     .flatMap((a) => {
       const speed = speedOf(a)
       return speed ? [{ activity: a, value: (speed * 60) / a.avg_heart_rate! }] : []

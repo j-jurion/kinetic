@@ -136,15 +136,9 @@ export function paceTrend(points: GraphPoint[], sport: string): PacePoint[] {
 export const paceAsTime = (seconds: number) => new Date(Date.UTC(1970, 0, 1) + seconds * 1000).toISOString()
 
 export const KIND_COLORS: Record<string, string> = {
-  race: '#ef4444',
   training: '#3b82f6',
-  easy: '#22c55e',
   social: '#a855f7',
-  long_run: '#f97316',
-  tempo: '#eab308',
-  interval: '#ec4899',
-  recovery: '#14b8a6',
-  other: '#94a3b8',
+  race: '#ef4444',
 }
 
 export const inYear = (points: GraphPoint[], year: number | null) =>

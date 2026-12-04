@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  activityTag,
   measuredShortNote,
   distanceLabel,
   distanceSlug,
@@ -195,5 +196,15 @@ describe('measuredShortNote', () => {
     expect(measuredShortNote({ source: 'gps', distance_meters: 42195, measured_meters: null })).toBeNull()
     expect(measuredShortNote({ distance_meters: 5000 })).toBeNull()
     expect(measuredShortNote({ source: 'official', distance_meters: 42195, measured_meters: 42600 })).toBe('Official race time')
+  })
+})
+
+describe('activityTag', () => {
+  it('combines kind and intensity, leaving out plain training', () => {
+    expect(activityTag({ kind: 'training', intensity: null })).toBeNull()
+    expect(activityTag({ kind: 'training', intensity: 'tempo' })).toEqual({ label: 'Tempo', tone: 'tempo' })
+    expect(activityTag({ kind: 'social', intensity: 'easy' })).toEqual({ label: 'Social · Easy', tone: 'social' })
+    expect(activityTag({ kind: 'race', intensity: 'easy' })).toEqual({ label: 'Race · Easy', tone: 'race' })
+    expect(activityTag({ kind: 'race' })).toEqual({ label: 'Race', tone: 'race' })
   })
 })

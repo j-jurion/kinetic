@@ -11,7 +11,7 @@ Activity tracking web app: a React (Vite) frontend in `web/` on top of a FastAPI
 - Activities list with distance, pace, HR, duration
 - Edit and delete activities
 - Sport types: Running, Trail Running, Cycling, Swimming, Hiking, Walking, Triathlon, Strength, Yoga
-- Activity kinds: Race, Training, Easy, Social, Long Run, Tempo, Interval, Recovery
+- Activity kinds (Training, Social, Race) with an optional intensity (Recovery, Easy, Tempo, Interval), shown together as one chip such as "Social · Easy"
 - Trail runs are detected from the `.fit` sub-sport; an "All running" filter covers road + trail
 - Triathlon/duathlon legs count towards their own sport's records and are labelled with the
   event they belong to; the "Multisport" filter covers triathlon, duathlon and multisport

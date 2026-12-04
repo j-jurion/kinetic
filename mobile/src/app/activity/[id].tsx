@@ -222,7 +222,7 @@ export default function ActivityScreen() {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <T muted style={{ fontSize: 12 }}>{formatDate(a.date)}</T>
-              <KindChip kind={a.kind} />
+              <KindChip activity={a} />
               <T muted style={{ fontSize: 12 }}>{sportLabel(sport)}</T>
             </View>
             <ActivityPlanChips activityId={activityId} />

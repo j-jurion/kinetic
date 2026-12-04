@@ -375,24 +375,26 @@ export function suggestedWeek(
 
 const ordinalWeek = (n: number) => (n === 2 ? 'second' : n === 3 ? 'third' : n === 4 ? 'fourth' : `${n}th`)
 
-/** The session types an activity kind stands for, best first. */
+/** The session types a race or an intensity stands for, best first. */
 const KIND_SESSIONS: Record<string, SessionType[]> = {
-  long_run: ['long'],
   tempo: ['tempo', 'race_pace', 'intervals'],
   interval: ['intervals', 'race_pace', 'tempo'],
   race: ['race', 'race_pace', 'intervals', 'tempo'],
   recovery: ['recovery', 'shakeout', 'easy'],
 }
+/** The sessions a run names: a race by its kind, any other run by its intensity. */
+const sessionsOf = (run: Pick<TrainingActivity, 'kind' | 'intensity'>) =>
+  KIND_SESSIONS[run.kind === 'race' ? 'race' : (run.intensity ?? '')]
 const EASY_SESSIONS: SessionType[] = ['easy', 'shakeout', 'recovery']
 
 /**
- * Which run did which session: first runs whose kind names a session (a long run, a tempo
- * run), then the rest by distance: one nearly as long as the long run does it, any other an
+ * Which run did which session: first runs whose kind or intensity names a session (a race,
+ * a tempo run), then the rest by distance: one nearly as long as the long run does it, any other an
  * easy session. Runs left over are extra.
  */
 export function matchRuns(
   sessions: Pick<SuggestedSession, 'type' | 'meters'>[],
-  runs: Pick<TrainingActivity, 'id' | 'name' | 'date' | 'kind' | 'distance_meters'>[],
+  runs: Pick<TrainingActivity, 'id' | 'name' | 'date' | 'kind' | 'intensity' | 'distance_meters'>[],
 ): { done: (SessionDone | null)[]; extra: SessionDone[] } {
   const done: (SessionDone | null)[] = sessions.map(() => null)
   const take = (types: SessionType[], run: (typeof runs)[number]): boolean => {
@@ -405,7 +407,7 @@ export function matchRuns(
     }
     return false
   }
-  const left = runs.filter((run) => !(KIND_SESSIONS[run.kind] && take(KIND_SESSIONS[run.kind], run)))
+  const left = runs.filter((run) => !(sessionsOf(run) && take(sessionsOf(run), run)))
   const extra: SessionDone[] = []
   for (const run of left) {
     const long = sessions.findIndex((s, j) => s.type === 'long' && !done[j])
