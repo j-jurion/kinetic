@@ -5,7 +5,7 @@
 import { BRONZE, GOLD, SILVER, distanceLabel, formatDistance, formatDuration, ordinal, sportLabel } from './format'
 
 export type ActivityBadge =
-  | { type: 'pr'; rank: number; sport: string; distance_meters: number; seconds: number }
+  | { type: 'pr'; sport: string; distance_meters: number; seconds: number }
   | { type: 'season_best'; year: number; sport: string; distance_meters: number; seconds: number }
   | { type: 'longest' | 'most_climbing'; sport: string; meters: number }
   | { type: 'podium'; rank: number; scope: 'overall' | 'gender' | 'age_group'; age_group: string | null }
@@ -43,10 +43,8 @@ function names(list: string[]): string {
 /** "Personal record: 5 km in 19:30", "3rd in age group M35", ... */
 export function badgeTitle(b: ActivityBadge): string {
   switch (b.type) {
-    case 'pr': {
-      const what = b.rank === 1 ? 'Personal record' : `${ordinal(b.rank)} fastest ever`
-      return `${what}: ${distanceLabel(b.distance_meters, b.sport)} in ${formatDuration(b.seconds)}`
-    }
+    case 'pr':
+      return `Personal record: ${distanceLabel(b.distance_meters, b.sport)} in ${formatDuration(b.seconds)}`
     case 'season_best':
       return `Best of ${b.year}: ${distanceLabel(b.distance_meters, b.sport)} in ${formatDuration(b.seconds)}`
     case 'longest':
@@ -76,8 +74,8 @@ export function badgeIcons(badges: ActivityBadge[] | undefined): BadgeIcon[] {
     icons.push({
       key: b.type,
       icon,
-      // PRs and podiums take the colour of their best medal
-      color: b.type === 'pr' || b.type === 'podium' ? (MEDALS[b.rank] ?? color) : color,
+      // A podium takes the colour of its medal
+      color: b.type === 'podium' ? (MEDALS[b.rank] ?? color) : color,
       title: same.map(badgeTitle).join('\n'),
       place: b.type === 'podium' ? b.rank : undefined,
     })

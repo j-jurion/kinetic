@@ -7,10 +7,10 @@ how records went over time).
 
 Every badge is a dict with a ``type``:
 
-- ``pr``: one of the three fastest efforts ever at a standard distance in that sport
-  (``rank`` 1-3, ``distance_meters``, ``seconds``)
+- ``pr``: the fastest effort ever at a standard distance in that sport
+  (``distance_meters``, ``seconds``)
 - ``season_best``: the fastest effort of its year at a distance, when it is not one of the
-  three PRs (``year``, ``distance_meters``, ``seconds``)
+  three fastest ever (``year``, ``distance_meters``, ``seconds``)
 - ``longest`` / ``most_climbing``: the longest activity, or the one with the most climbing,
   of its sport (``meters``); only when the sport has more than one activity to compare
 - ``podium``: 1st to 3rd place in a race result (``rank``), overall, else in the gender or
@@ -69,10 +69,10 @@ def _effort_badges(session, ids: set[int]) -> dict[int, list[dict]]:
             "distance_meters": effort.distance_meters,
             "seconds": effort.duration_seconds,
         }
-        if rank <= PODIUM:
-            badges[effort.activity_id].append({"type": "pr", "rank": rank, **common})
-        # A PR badge already says more than a season best
-        elif effort.duration_seconds <= year_best[(*key, effort.year)]:
+        if rank == 1:
+            badges[effort.activity_id].append({"type": "pr", **common})
+        # Not on the 2nd and 3rd fastest ever either: they are records, not season bests
+        elif rank > PODIUM and effort.duration_seconds <= year_best[(*key, effort.year)]:
             badges[effort.activity_id].append(
                 {"type": "season_best", "year": effort.year, **common}
             )
