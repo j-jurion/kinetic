@@ -1,4 +1,4 @@
-import { MaterialIcons } from '@expo/vector-icons'
+import { MaterialIcons, createIconSet } from '@expo/vector-icons'
 import type { ComponentProps } from 'react'
 import { Text, View } from 'react-native'
 import type { ColorValue } from 'react-native'
@@ -14,11 +14,20 @@ export function iconAccessibility(label?: string) {
     : ({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const)
 }
 
+// Material Symbols icons that Material Icons lacks, from a font holding only them (see
+// assets/fonts/README.md)
+const SYMBOL_GLYPHS = { 'rewarded-ads': 0xefb6 }
+const Symbols = createIconSet(SYMBOL_GLYPHS, 'material-symbols-subset', require('../../assets/fonts/MaterialSymbolsSubset.ttf'))
+
 /**
  * A Material icon by its web name (e.g. "directions_run"). Decorative unless it has a
  * `label`, which screen readers then read out.
  */
 export function Icon({ name, size = 24, color, label }: { name: string; size?: number; color?: ColorValue; label?: string }) {
+  const glyph = name.replace(/_/g, '-')
+  if (glyph in SYMBOL_GLYPHS) {
+    return <Symbols name={glyph as keyof typeof SYMBOL_GLYPHS} size={size} color={color as string | undefined} {...iconAccessibility(label)} />
+  }
   return (
     <MaterialIcons
       name={name.replace(/_/g, '-') as GlyphName}

@@ -23,7 +23,7 @@ describe('badgeIcons', () => {
     ])
     expect(icons.map((i) => [i.icon, i.color])).toEqual([
       ['military_tech', BRONZE],
-      ['military_tech', SILVER],
+      ['rewarded_ads', SILVER],
       ['group', '#ec4899'],
     ])
     expect(icons.map((i) => i.place)).toEqual([3, undefined, undefined])
