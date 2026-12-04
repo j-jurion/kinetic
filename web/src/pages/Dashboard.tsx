@@ -18,6 +18,7 @@ import { useBackgroundJobs } from '../lib/backgroundJobs'
 import { ActivityRowCard } from '../components/ActivityMonths'
 import { ChartCard } from '../components/ChartCard'
 import { NextGoalCard } from '../components/goals/NextGoalCard'
+import { DashboardWeek } from '../components/goals/SuggestedWeek'
 import { EmptyCard, Stat } from '../components/fields'
 import { Icon, SportIcon } from '../components/icons'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
@@ -225,6 +226,8 @@ export function DashboardPage() {
           />
         </>
       )}
+
+      {plan && activities && <DashboardWeek campaigns={plan.campaigns} next={next?.main ?? null} training={training} efforts={efforts} />}
 
       {view && (
         <>

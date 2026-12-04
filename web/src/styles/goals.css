@@ -135,3 +135,4 @@
 .suggested-week { gap: 10px; }
 .suggested-session { padding: 8px 0; border-top: 1px solid var(--card-border); }
 .suggested-session--done .text-weight-medium { text-decoration: line-through; text-decoration-color: var(--text-muted); }
+.suggested-week-campaign { color: inherit; }
