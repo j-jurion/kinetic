@@ -28,6 +28,9 @@ Activity tracking web app: a React (Vite) frontend in `web/` on top of a FastAPI
 - Training page: fitness, fatigue and form, weekly load and ramp rate, intensity distribution,
   discipline balance, consistency calendar and streaks, running efficiency and dynamics trends,
   heat vs pace, brick runs, swim efficiency and aerobic decoupling
+- Campaign page: suggested running sessions for the current week (easy, long, tempo, intervals,
+  race pace) from the campaign's phase, the main goal's race pace, the recent weekly distance and
+  the form, ticked off by the runs done that week
 - Race predictor, personal-record timeline, power curve and FTP; triathlon race breakdown
 - Friends management
 - Dark / light mode toggle

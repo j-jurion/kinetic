@@ -16,6 +16,7 @@ import { ChartCard } from '../components/ChartCard'
 import { EmptyCard, LoadFailed, Stat } from '../components/fields'
 import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
 import { GoalCard } from '../components/goals/GoalCard'
+import { SuggestedWeekSection } from '../components/goals/SuggestedWeek'
 import { CompareCampaigns, PaceBandDialog, PhaseProgress, PredictionCard, TuneUpRaces } from '../components/goals/CampaignExtras'
 import { useGoalFriends } from '../lib/goalTools'
 import { Icon, SportIcon } from '../components/icons'
@@ -253,6 +254,7 @@ export function CampaignPage() {
         </div>
       </div>
       {campaign.notes && <div className="card w-full text-body2 campaign-notes">{campaign.notes}</div>}
+      <SuggestedWeekSection campaign={campaign} main={main} />
 
       <SectionHeading icon="flag">Goals</SectionHeading>
       {campaign.goals.length ? (
