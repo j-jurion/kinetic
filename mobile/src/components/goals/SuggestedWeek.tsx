@@ -1,14 +1,16 @@
-// This week's suggested running sessions on the campaign screen, ticked off by the runs done.
+// This week's suggested running sessions, ticked off by the runs done: on the campaign screen,
+// and on the Insights tab for the campaign running now.
 // The same as web/src/components/goals/SuggestedWeek.tsx.
 import { useMemo } from 'react'
 import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
 import { formatDate } from '@kinetic/shared/format'
-import { canPredict, effortSport, predictToday } from '@kinetic/shared/campaignTools'
-import { HARD_SESSIONS, kmText, paceSourceText, suggestedWeek } from '@kinetic/shared/suggestedWeek'
-import type { SuggestedSession } from '@kinetic/shared/suggestedWeek'
+import { canPredict, effortSport } from '@kinetic/shared/campaignTools'
+import { mainGoal } from '@kinetic/shared/goals'
+import { HARD_SESSIONS, campaignSuggestedWeek, dashboardCampaign, kmText, paceSourceText } from '@kinetic/shared/suggestedWeek'
+import type { SuggestedSession, SuggestedWeek } from '@kinetic/shared/suggestedWeek'
 import { addDays } from '@kinetic/shared/training'
-import type { BestEffortRow, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
+import type { BestEffortRow, Campaign, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { Icon } from '../Icon'
 import { Caption, Card, SectionHeading, T, useColors } from '../ui'
 import { useApi } from '../../lib/useApi'
@@ -24,9 +26,65 @@ const SESSION_ICONS: Record<SuggestedSession['type'], string> = {
   race: 'sports_score',
 }
 
-/** The campaign's suggested sessions for this week, or nothing outside the campaign. */
-export function SuggestedWeekSection({ campaign, main }: { campaign: CampaignDetail; main: Goal | null }) {
+const excludedOf = (campaign: CampaignDetail) => new Set(campaign.activities.filter((a) => a.excluded).map((a) => a.id))
+
+/** A week's sessions; with `campaign` its name links to the campaign screen (on Insights). */
+export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWeek; main: Goal | null; campaign?: Pick<Campaign, 'id' | 'name'> }) {
   const c = useColors()
+  const done = week.sessions.filter((s) => s.done).length
+  return (
+    <Card style={{ gap: 4 }}>
+      {campaign && (
+        <Pressable onPress={() => router.push(`/campaigns/${campaign.id}`)} accessibilityRole="link" accessibilityLabel={`Open ${campaign.name}`}>
+          <T style={{ fontSize: 12, fontWeight: '700', color: c.primaryText }}>{campaign.name}</T>
+        </Pressable>
+      )}
+      <T style={{ fontWeight: '700' }}>
+        {done} of {week.sessions.length} done · {Number((week.doneMeters / 1000).toFixed(1))} of ≈ {kmText(week.plannedMeters)}
+      </T>
+      {week.sessions.map((s, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: c.cardBorder }}>
+          <Icon
+            name={s.done ? 'check_circle' : SESSION_ICONS[s.type]}
+            size={22}
+            color={s.done ? c.positive : HARD_SESSIONS.has(s.type) ? c.primaryText : c.muted}
+            label={s.done ? 'Done' : undefined}
+          />
+          <View style={{ flex: 1, gap: 2 }}>
+            <T style={{ fontWeight: '600', textDecorationLine: s.done ? 'line-through' : 'none' }}>
+              {s.title}
+              {/* The detail starts with the distance, except for hard sessions with a warm-up */}
+              {HARD_SESSIONS.has(s.type) ? ` · ${kmText(s.meters)} in all` : ''}
+            </T>
+            <Caption>{s.detail}</Caption>
+            {s.done && (
+              <Pressable
+                onPress={() => router.push(`/activity/${s.done!.id}`)}
+                accessibilityRole="link"
+                accessibilityLabel={`Done with ${s.done.name} on ${formatDate(s.done.date)}`}
+              >
+                <T style={{ fontSize: 12, color: c.primaryText }}>
+                  Done: {s.done.name} on {formatDate(s.done.date)} ({kmText(s.done.meters)})
+                </T>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      ))}
+      {week.extra.length > 0 && <Caption>Also ran: {week.extra.map((a) => `${a.name} (${kmText(a.meters)})`).join(', ')}</Caption>}
+      <Caption>
+        {week.notes.join(' ')} {paceSourceText(week.paceSource, main)} Suggestions follow your running; set an activity&apos;s kind (long run,
+        tempo, interval) to tick off the right session.
+      </Caption>
+    </Card>
+  )
+}
+
+const weekCaption = (week: SuggestedWeek) => `Week ${week.week} · ${week.phase} · ${formatDate(week.start)} – ${formatDate(addDays(week.end, -1))}`
+
+/** The campaign screen's suggested sessions for this week, or nothing outside the campaign. */
+export function SuggestedWeekSection({ campaign }: { campaign: CampaignDetail }) {
+  const main = mainGoal(campaign.goals)
   // Without a target the paces come from the predicted finish time
   const wantsPrediction = !!main && !main.target_seconds && canPredict(main)
   const { data: overview } = useApi<TrainingOverview>('/training')
@@ -35,10 +93,8 @@ export function SuggestedWeekSection({ campaign, main }: { campaign: CampaignDet
   )
   const week = useMemo(() => {
     if (!overview || (wantsPrediction && !efforts && !effortsError)) return null
-    const predicted = wantsPrediction && efforts ? predictToday(main!, efforts, new Date(), overview.activities)?.seconds : null
-    const excludedIds = new Set(campaign.activities.filter((a) => a.excluded).map((a) => a.id))
-    return suggestedWeek(campaign, main, overview.activities, { predictedSeconds: predicted, excludedIds })
-  }, [overview, efforts, effortsError, wantsPrediction, campaign, main])
+    return campaignSuggestedWeek(campaign, overview.activities, efforts, excludedOf(campaign))
+  }, [overview, efforts, effortsError, wantsPrediction, campaign])
 
   if (!week) return null
   if (week.kind === 'none') {
@@ -51,55 +107,37 @@ export function SuggestedWeekSection({ campaign, main }: { campaign: CampaignDet
       </>
     )
   }
-  const done = week.sessions.filter((s) => s.done).length
   return (
     <>
-      <SectionHeading
-        icon="event_note"
-        title="This week"
-        caption={`Week ${week.week} · ${week.phase} · ${formatDate(week.start)} – ${formatDate(addDays(week.end, -1))}`}
-      />
-      <Card style={{ gap: 4 }}>
-        <T style={{ fontWeight: '700' }}>
-          {done} of {week.sessions.length} done · {Number((week.doneMeters / 1000).toFixed(1))} of ≈ {kmText(week.plannedMeters)}
-        </T>
-        {week.sessions.map((s, i) => (
-          <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: c.cardBorder }}>
-            <Icon
-              name={s.done ? 'check_circle' : SESSION_ICONS[s.type]}
-              size={22}
-              color={s.done ? c.positive : HARD_SESSIONS.has(s.type) ? c.primaryText : c.muted}
-              label={s.done ? 'Done' : undefined}
-            />
-            <View style={{ flex: 1, gap: 2 }}>
-              <T style={{ fontWeight: '600', textDecorationLine: s.done ? 'line-through' : 'none' }}>
-                {s.title}
-                {/* The detail starts with the distance, except for hard sessions with a warm-up */}
-                {HARD_SESSIONS.has(s.type) ? ` · ${kmText(s.meters)} in all` : ''}
-              </T>
-              <Caption>{s.detail}</Caption>
-              {s.done && (
-                <Pressable
-                  onPress={() => router.push(`/activity/${s.done!.id}`)}
-                  accessibilityRole="link"
-                  accessibilityLabel={`Done with ${s.done.name} on ${formatDate(s.done.date)}`}
-                >
-                  <T style={{ fontSize: 12, color: c.primaryText }}>
-                    Done: {s.done.name} on {formatDate(s.done.date)} ({kmText(s.done.meters)})
-                  </T>
-                </Pressable>
-              )}
-            </View>
-          </View>
-        ))}
-        {week.extra.length > 0 && (
-          <Caption>Also ran: {week.extra.map((a) => `${a.name} (${kmText(a.meters)})`).join(', ')}</Caption>
-        )}
-        <Caption>
-          {week.notes.join(' ')} {paceSourceText(week.paceSource, main)} Suggestions follow your running; set an activity&apos;s kind (long run,
-          tempo, interval) to tick off the right session.
-        </Caption>
-      </Card>
+      <SectionHeading icon="event_note" title="This week" caption={weekCaption(week)} />
+      <SuggestedWeekCard week={week} main={main} />
+    </>
+  )
+}
+
+/**
+ * The Insights tab's suggested sessions, for the campaign running now (the next goal's first).
+ * Nothing without such a campaign.
+ */
+export function InsightsWeek({ campaigns, next }: { campaigns: Campaign[]; next: Goal | null }) {
+  const chosen = useMemo(() => dashboardCampaign(campaigns, next), [campaigns, next])
+  const { data: detail } = useApi<CampaignDetail>(chosen ? `/campaigns/${chosen.id}` : null)
+  const main = detail ? mainGoal(detail.goals) : null
+  const wantsPrediction = !!main && !main.target_seconds && canPredict(main)
+  const { data: overview } = useApi<TrainingOverview>(chosen ? '/training' : null)
+  const { data: efforts, error: effortsError } = useApi<BestEffortRow[]>(
+    wantsPrediction ? `/best-efforts?sport=${encodeURIComponent(effortSport(main!.sport))}` : null,
+  )
+  const week = useMemo(() => {
+    if (!chosen || detail?.id !== chosen.id || !overview || (wantsPrediction && !efforts && !effortsError)) return null
+    return campaignSuggestedWeek(detail, overview.activities, efforts, excludedOf(detail))
+  }, [chosen, detail, overview, efforts, effortsError, wantsPrediction])
+
+  if (!chosen || !week || week.kind !== 'week') return null
+  return (
+    <>
+      <SectionHeading icon="event_note" title="This week's sessions" caption={weekCaption(week)} />
+      <SuggestedWeekCard week={week} main={main} campaign={chosen} />
     </>
   )
 }

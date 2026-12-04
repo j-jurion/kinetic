@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { matchRuns, paceRange, paceSourceText, runningHistory, suggestedWeek, trainingPaces } from '../src/suggestedWeek'
+import { campaignSuggestedWeek, dashboardCampaign, matchRuns, paceRange, paceSourceText, runningHistory, suggestedWeek, trainingPaces } from '../src/suggestedWeek'
 import type { SuggestedWeek } from '../src/suggestedWeek'
 import { addDays, dayKey } from '../src/training'
-import type { Goal, TrainingActivity } from '../src/types'
-import { trainingActivity } from './factories'
+import type { Campaign, Goal, TrainingActivity } from '../src/types'
+import { bestEffort, trainingActivity } from './factories'
 
 const MARATHON = 42195
 
@@ -217,5 +217,44 @@ describe('runningHistory', () => {
       at(day(2026, 1, 6), { sport: 'cycling', distance_meters: 40000 }),
     ]
     expect(runningHistory(runs, new Date(2026, 0, 12)).at(-1)).toEqual({ meters: 18000, days: 2 })
+  })
+})
+
+function campaign(id: number, fields: Partial<Campaign> = {}): Campaign {
+  return {
+    id, name: `Campaign ${id}`, ...CAMPAIGN, notes: null, created_at: '', updated_at: '', goals: [goal({ campaign_id: id })],
+    activity_count: 0, distance_meters: 0, duration_seconds: 0, elevation_gain_meters: 0, ...fields,
+  }
+}
+
+describe('campaignSuggestedWeek', () => {
+  const today = day(2026, 3, 4)
+  it('leads with the main goal', () => {
+    const b = goal({ id: 2, priority: 'B', name: 'Tune-up 10 km', distance_meters: 10000, date: '2026-03-01' })
+    const w = campaignSuggestedWeek(campaign(7, { goals: [b, goal()] }), before(today), null, new Set(), today)
+    expect(w).toMatchObject({ kind: 'week', phase: 'Peak', paceSource: 'target' })
+  })
+  it('takes the paces from the predicted finish time without a target', () => {
+    const efforts = [bestEffort({ date: '2026-02-20T09:00:00', sport: 'running', distance_meters: 21097.5, duration_seconds: 5400 })]
+    const c = campaign(7, { goals: [goal({ target_seconds: null })] })
+    expect(campaignSuggestedWeek(c, before(today), efforts, new Set(), today)).toMatchObject({ paceSource: 'prediction' })
+    expect(campaignSuggestedWeek(c, before(today), null, new Set(), today)).toMatchObject({ paceSource: null })
+  })
+})
+
+describe('dashboardCampaign', () => {
+  const today = day(2026, 3, 4)
+  const finished = campaign(1, { start_date: '2025-06-01', end_date: '2025-10-01' })
+  const cycling = campaign(2, { goals: [goal({ sport: 'cycling', campaign_id: 2 })] })
+  const a = campaign(3)
+  const b = campaign(4)
+  it('picks a running campaign whose main goal is a running race', () => {
+    expect(dashboardCampaign([finished, cycling, a, b], null, today)?.id).toBe(3)
+  })
+  it('prefers the next goal’s campaign', () => {
+    expect(dashboardCampaign([finished, a, b], goal({ campaign_id: 4 }), today)?.id).toBe(4)
+  })
+  it('is null without one', () => {
+    expect(dashboardCampaign([finished, cycling], null, today)).toBeNull()
   })
 })
