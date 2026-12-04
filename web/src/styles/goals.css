@@ -130,3 +130,8 @@
 .pace-band th { position: sticky; top: 0; background: var(--surface); text-align: left; font-size: .72rem; color: var(--text-muted); padding: 6px 10px; }
 .pace-band td { padding: 4px 10px; border-top: 1px solid var(--card-border); }
 .goal-friends { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); }
+
+/* This week's suggested sessions on the campaign page */
+.suggested-week { gap: 10px; }
+.suggested-session { padding: 8px 0; border-top: 1px solid var(--card-border); }
+.suggested-session--done .text-weight-medium { text-decoration: line-through; text-decoration-color: var(--text-muted); }

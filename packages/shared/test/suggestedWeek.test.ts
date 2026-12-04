@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest'
+import { matchRuns, paceRange, paceSourceText, runningHistory, suggestedWeek, trainingPaces } from '../src/suggestedWeek'
+import type { SuggestedWeek } from '../src/suggestedWeek'
+import { addDays, dayKey } from '../src/training'
+import type { Goal, TrainingActivity } from '../src/types'
+import { trainingActivity } from './factories'
+
+const MARATHON = 42195
+
+// 14 weeks from Monday 5 January: base weeks 1–4, build 5–8, peak 9–11, taper 12–14
+const CAMPAIGN = { start_date: '2026-01-05', end_date: '2026-04-12' }
+
+function goal(fields: Partial<Goal> = {}): Goal {
+  return {
+    id: 1, kind: 'race', name: 'Rotterdam Marathon', sport: 'running', distance_meters: MARATHON,
+    target_seconds: 3 * 3600 + 15 * 60, date: '2026-04-12', location: 'Rotterdam', priority: 'A', notes: null,
+    campaign_id: 7, campaign_name: null, activity_id: null, marked_race: false, created_at: '2026-01-01T00:00:00',
+    status: 'upcoming', result_seconds: null, result_activity_id: null, result_date: null, ...fields,
+  }
+}
+
+const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12)
+const at = (d: Date, fields: Partial<TrainingActivity> = {}) => trainingActivity({ date: `${dayKey(d)}T08:00:00`, ...fields })
+
+/** `perWeek` runs of `meters` every week from `from` up to (not including) `until`. */
+function steady(from: Date, until: Date, perWeek = 4, meters = 10000): TrainingActivity[] {
+  const runs: TrainingActivity[] = []
+  for (let d = from; d < until; d = addDays(d, 7)) {
+    for (let i = 0; i < perWeek; i++) runs.push(at(addDays(d, i * 2), { distance_meters: meters }))
+  }
+  return runs
+}
+
+const HISTORY = steady(day(2025, 10, 6), day(2026, 4, 13))
+/** Only the runs before a week, so none of them ticks off a session. */
+const before = (d: Date) => HISTORY.filter((a) => new Date(a.date) < new Date(d.getFullYear(), d.getMonth(), d.getDate()))
+
+function week(today: Date, activities = before(today), main: Goal | null = goal(), options = {}): SuggestedWeek {
+  const result = suggestedWeek(CAMPAIGN, main, activities, { today, ...options })
+  if (!result || result.kind !== 'week') throw new Error(`no week: ${JSON.stringify(result)}`)
+  return result
+}
+
+const types = (w: SuggestedWeek) => w.sessions.map((s) => s.type).sort()
+
+describe('suggestedWeek', () => {
+  it('suggests nothing outside the campaign', () => {
+    expect(suggestedWeek(CAMPAIGN, goal(), HISTORY, { today: day(2026, 1, 1) })).toBeNull()
+    expect(suggestedWeek(CAMPAIGN, goal(), HISTORY, { today: day(2026, 4, 20) })).toBeNull()
+  })
+
+  it('says what is missing without a running race goal', () => {
+    for (const main of [null, goal({ sport: 'cycling' }), goal({ distance_meters: null }), goal({ kind: 'pr' })]) {
+      expect(suggestedWeek(CAMPAIGN, main, HISTORY, { today: day(2026, 1, 14) })).toMatchObject({ kind: 'none' })
+    }
+  })
+
+  it('builds base weeks from easy running, a little more than lately, with strides', () => {
+    const w = week(day(2026, 1, 14))
+    expect(w).toMatchObject({ week: 2, phase: 'Base', baselineMeters: 40000 })
+    expect(types(w)).toEqual(['easy', 'easy', 'easy', 'long'])
+    expect(w.sessions.find((s) => s.type === 'long')!.meters).toBe(13000)
+    expect(w.sessions.filter((s) => s.title === 'Easy run with strides')).toHaveLength(1)
+    // 7% more than 40 km, rounded per session
+    expect(w.plannedMeters).toBeGreaterThanOrEqual(42000)
+    expect(w.plannedMeters).toBeLessThanOrEqual(44000)
+  })
+
+  it('makes every fourth week lighter', () => {
+    const w = week(day(2026, 1, 28))
+    expect(w.week).toBe(4)
+    expect(w.plannedMeters).toBeLessThan(34000)
+    expect(w.notes.join(' ')).toContain('lighter week')
+  })
+
+  it('adds a tempo run in build weeks, longer as the phase goes on', () => {
+    expect(week(day(2026, 2, 4)).sessions.find((s) => s.type === 'tempo')!.detail).toContain('20 min')
+    expect(week(day(2026, 2, 11)).sessions.find((s) => s.type === 'tempo')!.detail).toContain('25 min')
+  })
+
+  it('gives a marathon race-pace work in peak weeks', () => {
+    const w = week(day(2026, 3, 4))
+    expect(w.phase).toBe('Peak')
+    expect(types(w)).toEqual(['easy', 'long', 'race_pace', 'tempo'])
+    expect(w.sessions.find((s) => s.type === 'long')!.detail).toMatch(/the last [\d.]+ km at 4:3\d/)
+    expect(w.notes.join(' ')).toContain('easy day between')
+  })
+
+  it('gives a 10 km intervals in peak weeks', () => {
+    const tenK = goal({ distance_meters: 10000, target_seconds: 45 * 60 })
+    // A 10 km tapers 1 week: peak is weeks 11–13
+    const w = week(day(2026, 3, 18), undefined, tenK)
+    expect(w.phase).toBe('Peak')
+    expect(w.sessions.find((s) => s.type === 'intervals')!.detail).toContain('4 × 1 km')
+    expect(w.sessions.find((s) => s.type === 'long')!.detail).not.toContain('the last')
+  })
+
+  it('tapers from the volume before the taper', () => {
+    const w = week(day(2026, 3, 25))
+    expect(w).toMatchObject({ week: 12, phase: 'Taper' })
+    expect(w.notes[0]).toContain('85%')
+    expect(types(w)).toContain('race_pace')
+  })
+
+  it('keeps race week short, with a shakeout and the race', () => {
+    const w = week(day(2026, 4, 8))
+    expect(w.week).toBe(14)
+    expect(types(w)).toEqual(['easy', 'easy', 'race', 'shakeout'])
+    const race = w.sessions.find((s) => s.type === 'race')!
+    expect(race.title).toBe('Rotterdam Marathon')
+    expect(race.detail).toContain('target 3:15:00')
+    expect(w.plannedMeters).toBeLessThan(25000)
+  })
+
+  it('starts gently without recent running', () => {
+    const w = week(day(2026, 1, 14), [])
+    expect(w.plannedMeters).toBeGreaterThanOrEqual(15000)
+    expect(w.sessions).toHaveLength(3)
+    expect(w.notes.join(' ')).toContain('Little running')
+  })
+
+  it('follows the usual number of runs a week', () => {
+    const six = steady(day(2025, 10, 6), day(2026, 1, 12), 6, 8000)
+    expect(week(day(2026, 1, 14), six).sessions).toHaveLength(6)
+    const two = steady(day(2025, 10, 6), day(2026, 1, 12), 2, 8000)
+    expect(week(day(2026, 1, 14), two).sessions).toHaveLength(3)
+  })
+
+  it('takes paces from the target, the prediction or else describes the effort', () => {
+    const target = week(day(2026, 3, 4))
+    expect(target.paceSource).toBe('target')
+    expect(target.sessions.find((s) => s.type === 'race_pace')!.detail).toContain('4:35–4:40 /km')
+
+    const predicted = week(day(2026, 3, 4), undefined, goal({ target_seconds: null }), { predictedSeconds: 3 * 3600 })
+    expect(predicted.paceSource).toBe('prediction')
+
+    const none = week(day(2026, 3, 4), undefined, goal({ target_seconds: null }))
+    expect(none.paceSource).toBeNull()
+    expect(none.sessions.find((s) => s.type === 'race_pace')!.detail).toContain('race effort')
+    expect(none.sessions.every((s) => !s.detail.includes('/km'))).toBe(true)
+  })
+
+  it('swaps the hard sessions for recovery runs when overreaching', () => {
+    const today = day(2026, 2, 4)
+    const crash = Array.from({ length: 10 }, (_, i) => at(addDays(today, -10 + i), { load: 250, distance_meters: 15000 }))
+    const w = week(today, [...before(today), ...crash])
+    expect(types(w)).toContain('recovery')
+    expect(types(w)).not.toContain('tempo')
+    expect(w.notes.join(' ')).toContain('overreaching')
+  })
+
+  it('ticks off sessions with this week’s runs and leaves out excluded ones', () => {
+    const today = day(2026, 2, 6)
+    const tempo = at(day(2026, 2, 3), { kind: 'tempo', name: 'Tempo Tuesday', distance_meters: 9000 })
+    const long = at(day(2026, 2, 5), { kind: 'training', name: 'Long one', distance_meters: 14000 })
+    const gone = at(day(2026, 2, 6), { kind: 'easy', distance_meters: 6000 })
+    const w = week(today, [...before(new Date(2026, 1, 2)), tempo, long, gone], goal(), { excludedIds: new Set([gone.id]) })
+    expect(w.sessions.find((s) => s.type === 'tempo')!.done?.name).toBe('Tempo Tuesday')
+    expect(w.sessions.find((s) => s.type === 'long')!.done?.name).toBe('Long one')
+    expect(w.sessions.filter((s) => s.done)).toHaveLength(2)
+    expect(w.doneMeters).toBe(23000)
+  })
+})
+
+describe('matchRuns', () => {
+  const sessions = [
+    { type: 'long' as const, meters: 20000 },
+    { type: 'tempo' as const, meters: 9000 },
+    { type: 'easy' as const, meters: 8000 },
+  ]
+  it('matches by kind first, then by distance, and keeps the rest as extra', () => {
+    const runs = [
+      at(day(2026, 2, 2), { kind: 'easy', distance_meters: 8000 }),
+      at(day(2026, 2, 3), { kind: 'interval', distance_meters: 10000 }),
+      at(day(2026, 2, 4), { kind: 'training', distance_meters: 7000 }),
+      at(day(2026, 2, 5), { kind: 'training', distance_meters: 6000 }),
+    ]
+    const { done, extra } = matchRuns(sessions, runs)
+    expect(done.map((d) => d?.id)).toEqual([undefined, runs[1].id, runs[0].id])
+    expect(extra.map((e) => e.id)).toEqual([runs[2].id, runs[3].id])
+  })
+  it('counts a run nearly as long as the long run as the long run', () => {
+    const { done } = matchRuns(sessions, [at(day(2026, 2, 7), { distance_meters: 16000 })])
+    expect(done[0]).not.toBeNull()
+  })
+})
+
+describe('paces', () => {
+  it('derives training paces from the race pace', () => {
+    const p = trainingPaces(277, MARATHON)
+    expect(p.easy[0]).toBeGreaterThan(p.race[1])
+    expect(p.threshold[1]).toBeLessThan(p.race[0])
+    expect(p.interval[1]).toBeLessThan(p.threshold[0])
+    expect(p.recovery[0]).toBeGreaterThanOrEqual(p.easy[1])
+  })
+  it('shows a range, or one pace when both ends round the same', () => {
+    expect(paceRange(260, 270)).toBe('4:20–4:30 /km')
+    expect(paceRange(270.2, 269.9)).toBe('4:30 /km')
+  })
+})
+
+describe('paceSourceText', () => {
+  it('names the target, the prediction or asks for a target', () => {
+    expect(paceSourceText('target', goal())).toBe('Paces from your target of 3h 15m 00s for Rotterdam Marathon.')
+    expect(paceSourceText('prediction', goal())).toContain('predicted')
+    expect(paceSourceText(null, goal())).toContain('Add a target')
+  })
+})
+
+describe('runningHistory', () => {
+  it('counts running distance and days per week before the start', () => {
+    const runs = [
+      at(day(2026, 1, 5), { distance_meters: 5000 }),
+      at(day(2026, 1, 5), { distance_meters: 3000 }),
+      at(day(2026, 1, 11), { distance_meters: 10000 }),
+      at(day(2026, 1, 12), { distance_meters: 99000 }),
+      at(day(2026, 1, 6), { sport: 'cycling', distance_meters: 40000 }),
+    ]
+    expect(runningHistory(runs, new Date(2026, 0, 12)).at(-1)).toEqual({ meters: 18000, days: 2 })
+  })
+})
