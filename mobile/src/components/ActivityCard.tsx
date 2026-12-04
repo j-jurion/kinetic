@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 import { formatDate, formatDistance, formatDuration, formatPace, sportColor } from '@kinetic/shared/format'
 import type { ActivityRow } from '@kinetic/shared/types'
+import { ActivityBadges } from './ActivityBadges'
 import { Icon, SportIcon } from './Icon'
 import { Card, KindChip, T, useColors } from './ui'
 
@@ -31,6 +32,7 @@ export function ActivityCard({ a }: { a: ActivityRow }) {
             <T muted style={{ fontSize: 12 }}>{formatDate(a.date)}</T>
             <KindChip kind={a.kind} />
           </View>
+          <ActivityBadges badges={a.badges} compact />
         </View>
       </View>
       <View style={styles.metrics}>

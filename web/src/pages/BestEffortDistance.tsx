@@ -1,3 +1,4 @@
+import { ActivityBadges } from '../components/ActivityBadges'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, qs } from '../lib/api'
@@ -92,9 +93,10 @@ export function BestEffortDistancePage() {
                   label: 'Activity',
                   sortValue: (r) => r.activity_name,
                   render: (r) => (
-                    <span className="row items-center no-wrap gap-0" style={{ display: 'inline-flex' }}>
+                    <span className="row items-center no-wrap gap-1" style={{ display: 'inline-flex' }}>
                       {r.activity_name}
                       <MultisportMarker parentSport={r.parent_sport} />
+                      <ActivityBadges badges={r.badges} compact />
                     </span>
                   ),
                 },

@@ -1,3 +1,4 @@
+import { ActivityBadges } from '../components/ActivityBadges'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
@@ -68,6 +69,7 @@ export function RacesPage() {
                       {formatDate(a.date)}&nbsp;&nbsp;·&nbsp;&nbsp;{kindLabel(a.kind)}
                     </div>
                     {details.length > 0 && <div className="text-caption text-grey-6">{details.join(' · ')}</div>}
+                    <ActivityBadges badges={a.badges} compact />
                     {r.goal && (
                       <div className="text-caption race-goal">
                         <Icon name="sports_score" size={14} className="text-primary" />

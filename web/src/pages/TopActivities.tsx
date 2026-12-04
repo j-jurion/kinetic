@@ -1,3 +1,4 @@
+import { ActivityBadges } from '../components/ActivityBadges'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@mui/material'
@@ -93,9 +94,10 @@ export function TopActivitiesPage() {
                   label: 'Activity',
                   sortValue: (r) => r.name,
                   render: (r) => (
-                    <span className="row items-center no-wrap gap-0" style={{ display: 'inline-flex' }}>
+                    <span className="row items-center no-wrap gap-1" style={{ display: 'inline-flex' }}>
                       {r.name}
                       <MultisportMarker parentSport={r.parent_sport} />
+                      <ActivityBadges badges={r.badges} compact />
                     </span>
                   ),
                 },

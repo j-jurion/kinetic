@@ -25,6 +25,7 @@ import { FriendPicker } from '../../components/FriendPicker'
 import { Medal, SportIcon } from '../../components/Icon'
 import { useNotify } from '../../components/Notify'
 import { ActivityBreakdown } from '../../components/RaceBreakdown'
+import { ActivityBadges } from '../../components/ActivityBadges'
 import { ActivityPlanChips } from '../../components/goals/PlanHooks'
 import { RaceResultSheet } from '../../components/RaceResultSheet'
 import { RouteMap } from '../../components/RouteMap'
@@ -221,6 +222,7 @@ export default function ActivityScreen() {
               <KindChip kind={a.kind} />
               <T muted style={{ fontSize: 12 }}>{sportLabel(sport)}</T>
             </View>
+            <ActivityBadges badges={detail.badges} />
             <ActivityPlanChips activityId={activityId} />
           </View>
         </View>
