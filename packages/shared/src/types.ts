@@ -25,7 +25,6 @@ export interface Activity {
 }
 
 export interface ActivityRow extends Activity {
-  has_race_result?: boolean
   parent_sport?: string | null
 }
 

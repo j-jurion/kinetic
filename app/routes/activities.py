@@ -179,19 +179,10 @@ def list_activities(
             stmt = stmt.limit(limit)
         activities = session.exec(stmt).all()
 
-        ids = [a.id for a in activities]
-        with_result: set[int] = set()
-        if ids:
-            with_result = set(
-                session.exec(
-                    select(RaceResult.activity_id).where(col(RaceResult.activity_id).in_(ids))
-                ).all()
-            )
         parents = multisport_parent_sports(session, (a.parent_id for a in activities))
         rows = []
         for activity in activities:
             data = activity_dump(activity)
-            data["has_race_result"] = activity.id in with_result
             data["parent_sport"] = parents.get(activity.parent_id) if activity.parent_id else None
             rows.append(data)
         return with_badges(session, rows, activities)

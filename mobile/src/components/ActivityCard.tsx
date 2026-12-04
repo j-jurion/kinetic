@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import { formatDate, formatDistance, formatDuration, formatPace, sportColor } from '@kinetic/shared/format'
 import type { ActivityRow } from '@kinetic/shared/types'
 import { ActivityBadges } from './ActivityBadges'
-import { Icon, SportIcon } from './Icon'
+import { SportIcon } from './Icon'
 import { Card, KindChip, T, useColors } from './ui'
 
 /** One activity in a list, opening its detail screen. */
@@ -26,7 +26,6 @@ export function ActivityCard({ a }: { a: ActivityRow }) {
           <View style={styles.title}>
             <T style={{ fontSize: 15, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>{a.name}</T>
             {a.parent_sport && <SportIcon sport={a.parent_sport} size={16} />}
-            {a.has_race_result && <Icon name="emoji_events" size={15} color="#f59e0b" />}
             <ActivityBadges badges={a.badges} />
           </View>
           <View style={styles.title}>
