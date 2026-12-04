@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session as AnyAccountSession
 from sqlmodel import col, select
 
+from app.badges import with_badges
 from app.campaigns import (
     campaign_activities,
     excluded_ids,
@@ -405,9 +406,11 @@ def get_campaign(campaign_id: int) -> dict:
         activities = campaign_activities(session, campaign, include_excluded=True)
         return {
             **_campaign_dump(session, campaign),
-            "activities": [
-                {**activity_dump(a), "excluded": a.id in excluded} for a in activities
-            ],
+            "activities": with_badges(
+                session,
+                [{**activity_dump(a), "excluded": a.id in excluded} for a in activities],
+                activities,
+            ),
         }
 
 

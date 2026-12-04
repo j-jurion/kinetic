@@ -29,6 +29,7 @@ import { DataTable } from '../components/DataTable'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { ActivityBreakdown } from '../components/performance/ActivityBreakdown'
 import { ActivityPlanChips } from '../components/goals/ActivityPlanChips'
+import { ActivityBadges } from '../components/ActivityBadges'
 import { Icon, Medal, SportIcon } from '../components/icons'
 import { FriendAvatar } from '../components/FriendAvatar'
 import { FriendPicker } from '../components/FriendPicker'
@@ -343,6 +344,7 @@ export function ActivityDetailPage() {
               </span>
               <span>{sportLabel(sport)}</span>
             </div>
+            <ActivityBadges badges={detail.badges} />
             <ActivityPlanChips activityId={activityId} />
           </div>
           <div className="row no-wrap gap-0 shrink-0">

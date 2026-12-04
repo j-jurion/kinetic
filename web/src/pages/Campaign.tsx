@@ -1,3 +1,4 @@
+import { ActivityBadges } from '../components/ActivityBadges'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, IconButton, LinearProgress, Tooltip } from '@mui/material'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -73,6 +74,7 @@ function ActivityWeeks({
                   {a.kind === 'race' ? ' · Race' : ''}
                   {a.excluded ? ' · Not counted' : ''}
                 </span>
+                <ActivityBadges badges={a.badges} compact />
               </Link>
               <span className="text-caption text-grey-6 text-right campaign-activity-numbers">
                 {a.distance_meters ? `${formatDistance(a.distance_meters, a.sport)} · ` : ''}

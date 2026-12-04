@@ -12,6 +12,7 @@ from sqlalchemy import func
 from sqlmodel import col, select
 
 from app import fit_files, garmin_sync, strava, streams
+from app.badges import activity_badges, with_badges
 from app.campaigns import forget_activity
 from app.database import engine, require_id
 from app.errors import public_message
@@ -193,7 +194,7 @@ def list_activities(
             data["has_race_result"] = activity.id in with_result
             data["parent_sport"] = parents.get(activity.parent_id) if activity.parent_id else None
             rows.append(data)
-        return rows
+        return with_badges(session, rows, activities)
 
 
 @router.get("/activities/totals")
@@ -491,6 +492,7 @@ def get_activity_detail(activity_id: int) -> dict:
             "parent": parent,
             "race_result": race_result_dump(session, activity_id),
             "friends": _activity_friends(session, activity_id),
+            "badges": activity_badges(session, [activity])[activity_id],
         }
 
 
