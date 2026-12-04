@@ -5,6 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from sqlmodel import col, select
 
+from app.badges import activity_badges, with_badges
 from app.database import engine
 from app.models import (
     Activity,
@@ -58,6 +59,12 @@ def _best_effort_rows(
         results.sort(key=lambda row: (row[0].distance_meters, row[0].duration_seconds))
         parents = multisport_parents(session, (a.parent_id for _, a in results))
         raced = set(session.exec(select(RaceResult.activity_id)).all())
+        # Badges only for one distance's attempts: the full list is too long to need them
+        badges = (
+            activity_badges(session, {a.id: a for _, a in results}.values())
+            if distance is not None
+            else {}
+        )
 
         def parent_of(activity: Activity) -> Optional[Activity]:
             return parents.get(activity.parent_id) if activity.parent_id else None
@@ -74,6 +81,7 @@ def _best_effort_rows(
                 # Climb of the whole activity, not just the best-effort segment
                 "elevation_gain_meters": activity.elevation_gain_meters,
                 "parent_sport": parent.sport.value if (parent := parent_of(activity)) else None,
+                "badges": badges.get(activity.id, []),
             }
             for effort, activity in results
         ]
@@ -104,7 +112,7 @@ def _top_activities(
             data = activity_dump(activity)
             data["parent_sport"] = parents.get(activity.parent_id) if activity.parent_id else None
             rows.append(data)
-        return rows
+        return with_badges(session, rows, activities)
 
 
 @router.get("/best-efforts")

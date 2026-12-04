@@ -4,6 +4,7 @@ import { IconButton } from '@mui/material'
 import { byMonth, monthSummary, monthTitle } from '@kinetic/shared/activityList'
 import { formatDate, formatDistance, formatDuration, formatPace, kindLabel, sportColor } from '@kinetic/shared/format'
 import type { ActivityRow } from '@kinetic/shared/types'
+import { ActivityBadges } from './ActivityBadges'
 import { Icon, MultisportMarker, SportIcon } from './icons'
 
 function Metric({ value, label }: { value: string; label: string }) {
@@ -34,11 +35,11 @@ export function ActivityRowCard({
         <span className="sport-badge">
           <SportIcon sport={a.sport} size={24} />
         </span>
-        <div className="column gap-0 min-w-0">
+        <div className="column gap-0 min-w-0 flex-1">
           <div className="row items-center no-wrap gap-1 min-w-0">
             <span className="activity-name ellipsis">{a.name}</span>
             <MultisportMarker parentSport={a.parent_sport} />
-            {a.has_race_result && <Icon name="emoji_events" size={15} className="text-amber" title="Race result" />}
+            <ActivityBadges badges={a.badges} />
           </div>
           <div className="activity-sub">
             <span>{formatDate(a.date)}</span>

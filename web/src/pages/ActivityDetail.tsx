@@ -29,6 +29,7 @@ import { DataTable } from '../components/DataTable'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { ActivityBreakdown } from '../components/performance/ActivityBreakdown'
 import { ActivityPlanChips } from '../components/goals/ActivityPlanChips'
+import { ActivityBadges } from '../components/ActivityBadges'
 import { Icon, Medal, SportIcon } from '../components/icons'
 import { FriendAvatar } from '../components/FriendAvatar'
 import { FriendPicker } from '../components/FriendPicker'
@@ -335,7 +336,10 @@ export function ActivityDetailPage() {
             <SportIcon sport={sport} size={30} />
           </span>
           <div className="column gap-0 flex-1 min-w-0">
-            <h1 className="activity-hero-title">{a.name}</h1>
+            <div className="row items-center no-wrap gap-2 min-w-0">
+              <h1 className="activity-hero-title">{a.name}</h1>
+              <ActivityBadges badges={detail.badges} size={22} />
+            </div>
             <div className="activity-sub">
               <span>{formatDate(a.date)}</span>
               <span className="kind-chip" data-kind={a.kind}>
@@ -482,7 +486,7 @@ export function ActivityDetailPage() {
                   </div>
                   {MEDAL_COLORS[be.rank] && (
                     <span className="activity-best-effort-medal" style={{ display: 'inline-flex' }}>
-                      <Icon name="military_tech" size={24} color={MEDAL_COLORS[be.rank]} title={`${MEDAL_LABELS[be.rank]} place medal`} />
+                      <Icon name="rewarded_ads" size={24} color={MEDAL_COLORS[be.rank]} title={`${MEDAL_LABELS[be.rank]} fastest ever`} />
                     </span>
                   )}
                 </div>

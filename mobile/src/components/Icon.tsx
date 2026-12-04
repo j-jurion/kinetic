@@ -1,4 +1,4 @@
-import { MaterialIcons } from '@expo/vector-icons'
+import { MaterialIcons, createIconSet } from '@expo/vector-icons'
 import type { ComponentProps } from 'react'
 import { Text, View } from 'react-native'
 import type { ColorValue } from 'react-native'
@@ -14,11 +14,20 @@ export function iconAccessibility(label?: string) {
     : ({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const)
 }
 
+// Material Symbols icons that Material Icons lacks, from a font holding only them (see
+// assets/fonts/README.md)
+const SYMBOL_GLYPHS = { 'rewarded-ads': 0xefb6 }
+const Symbols = createIconSet(SYMBOL_GLYPHS, 'material-symbols-subset', require('../../assets/fonts/MaterialSymbolsSubset.ttf'))
+
 /**
  * A Material icon by its web name (e.g. "directions_run"). Decorative unless it has a
  * `label`, which screen readers then read out.
  */
 export function Icon({ name, size = 24, color, label }: { name: string; size?: number; color?: ColorValue; label?: string }) {
+  const glyph = name.replace(/_/g, '-')
+  if (glyph in SYMBOL_GLYPHS) {
+    return <Symbols name={glyph as keyof typeof SYMBOL_GLYPHS} size={size} color={color as string | undefined} {...iconAccessibility(label)} />
+  }
   return (
     <MaterialIcons
       name={name.replace(/_/g, '-') as GlyphName}
@@ -74,11 +83,21 @@ export function SportIcon({ sport, size = 24, color, label }: { sport: string | 
   return <Icon name={name} size={size} color={color ?? (base ? sportColor(base) : undefined)} label={label} />
 }
 
-/** Gold / silver / bronze medal for podium ranks. */
-export function Medal({ rank, size = 22 }: { rank: number; size?: number }) {
+/** Gold / silver / bronze medal for podium ranks; `icon` "rewarded_ads" for record rankings. */
+export function Medal({ rank, size = 22, icon = 'military_tech' }: { rank: number; size?: number; icon?: string }) {
   const color = MEDAL_COLORS[rank]
   if (!color) return null
-  return <Icon name="military_tech" size={size} color={color} label={`${MEDAL_LABELS[rank]} place medal`} />
+  return <Icon name={icon} size={size} color={color} label={`${MEDAL_LABELS[rank]} place`} />
+}
+
+/** The place in a ranking: a gold, silver or bronze cup for the top three, else the number. */
+export function RankCell({ rank }: { rank: number }) {
+  const c = useColors()
+  return rank <= 3 ? (
+    <Medal rank={rank} icon="rewarded_ads" />
+  ) : (
+    <Text style={{ width: 22, textAlign: 'center', fontSize: 13, color: c.text }}>{rank}</Text>
+  )
 }
 
 /** A date with a gold medal when it is the best result of its year. */
