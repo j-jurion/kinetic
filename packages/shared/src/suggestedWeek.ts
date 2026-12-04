@@ -5,12 +5,12 @@
 
 import { formatTimeInput } from './time'
 import { formatDuration, parseDate } from './format'
-import { campaignPeriod } from './goals'
-import { campaignPhases, phaseOn } from './campaignTools'
+import { campaignPeriod, mainGoal } from './goals'
+import { campaignPhases, phaseOn, predictToday } from './campaignTools'
 import type { PhaseName } from './campaignTools'
 import { RIEGEL_EXPONENT } from './performance'
 import { addDays, dayKey, fitnessSeries, formBand, startOfDay } from './training'
-import type { Campaign, Goal, TrainingActivity } from './types'
+import type { BestEffortRow, Campaign, Goal, TrainingActivity } from './types'
 
 /** Weeks of running before this one that the volume and the number of runs come from. */
 export const HISTORY_WEEKS = 4
@@ -422,4 +422,36 @@ export function paceSourceText(source: SuggestedWeek['paceSource'], main: Pick<G
   if (source === 'target' && main?.target_seconds) return `Paces from your target of ${formatDuration(main.target_seconds)} for ${main.name}.`
   if (source === 'prediction') return 'Paces from your predicted finish time; add a target time to the goal to train for that instead.'
   return 'Add a target time to the goal to get paces.'
+}
+
+// ── Picking the week ─────────────────────────────────────────────────────────
+
+/**
+ * This week's suggestions for a campaign, led by its main goal. Without a target time the
+ * paces come from the predicted finish time, when `efforts` are given. Activities taken out of
+ * the campaign (`excludedIds`) do not tick sessions off.
+ */
+export function campaignSuggestedWeek(
+  campaign: Pick<Campaign, 'start_date' | 'end_date' | 'goals'>,
+  activities: TrainingActivity[],
+  efforts: BestEffortRow[] | null,
+  excludedIds: Set<number> = new Set(),
+  today = new Date(),
+): SuggestedWeek | NoSuggestions | null {
+  const main = mainGoal(campaign.goals)
+  const predictedSeconds = main && !main.target_seconds && efforts ? (predictToday(main, efforts, today, activities)?.seconds ?? null) : null
+  return suggestedWeek(campaign, main, activities, { predictedSeconds, excludedIds, today })
+}
+
+/**
+ * The campaign whose week the dashboard shows: one running today whose main goal can lead
+ * suggestions, the next goal's own campaign first. Null without one.
+ */
+export function dashboardCampaign<C extends Pick<Campaign, 'id' | 'start_date' | 'end_date' | 'goals'>>(
+  campaigns: C[],
+  next: Pick<Goal, 'campaign_id'> | null,
+  today = new Date(),
+): C | null {
+  const running = campaigns.filter((c) => campaignPeriod(c, today).state === 'active' && canSuggest(mainGoal(c.goals)))
+  return running.find((c) => c.id === next?.campaign_id) ?? running[0] ?? null
 }

@@ -234,7 +234,7 @@ export default function CampaignScreen() {
           <T muted>{campaign.notes}</T>
         </Card>
       )}
-      <SuggestedWeekSection campaign={campaign} main={main} />
+      <SuggestedWeekSection campaign={campaign} />
 
       <SectionHeading icon="flag" title="Goals" />
       {campaign.goals.length ? (
