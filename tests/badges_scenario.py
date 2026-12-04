@@ -112,7 +112,10 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
         session.add(race)
         session.commit()
     save(
-        RaceResult(activity_id=slow, overall_rank=12, age_group_rank=2, age_group="M35"),
+        RaceResult(activity_id=slow, overall_rank=2, overall_total=300),
+        # Winning an age group or the gender ranking is no podium: only overall places count
+        RaceResult(activity_id=third, overall_rank=14, gender_rank=1, age_group_rank=1,
+                   age_group="M35"),
         Goal(owner_id=users["alice"], name="Spring race", priority=GoalPriority.a,
              activity_id=slow),
         Goal(owner_id=users["alice"], name="B race", priority=GoalPriority.b, activity_id=third),
@@ -125,11 +128,10 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     assert [b["type"] for b in race_badges] == [
         "podium", "a_race", "most_climbing", "friends"
     ], race_badges
-    assert race_badges[0] == {"type": "podium", "rank": 2, "scope": "age_group",
-                              "age_group": "M35"}
+    assert race_badges[0] == {"type": "podium", "rank": 2}
     assert race_badges[1]["goal_name"] == "Spring race"
     assert race_badges[3] == {"type": "friends", "count": 2, "names": ["Ann", "Zoe"]}
-    assert "a_race" not in [b["type"] for b in badges(third)]
+    assert badges(third) == []  # a B race, and no overall podium
 
     # Lists carry the same badges
     listed = {a["id"]: a["badges"] for a in client.get("/api/activities").json()}
