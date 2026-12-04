@@ -19,11 +19,13 @@ export interface BadgeIcon {
   color: string
   /** What the badge stands for, one line per badge of its kind (tooltip, screen readers). */
   title: string
+  /** A place to show on a medal instead of the icon (podiums). */
+  place?: number
 }
 
 const MEDALS: Record<number, string> = { 1: GOLD, 2: SILVER, 3: BRONZE }
 
-// PRs, season bests and podiums use the medal of the best efforts tables and race results
+// PRs and season bests use the medal of the best efforts tables; a podium a medal with its place
 const ICONS: Record<ActivityBadge['type'], { icon: string; color: string }> = {
   pr: { icon: 'military_tech', color: GOLD },
   podium: { icon: 'military_tech', color: GOLD },
@@ -77,6 +79,7 @@ export function badgeIcons(badges: ActivityBadge[] | undefined): BadgeIcon[] {
       // PRs and podiums take the colour of their best medal
       color: b.type === 'pr' || b.type === 'podium' ? (MEDALS[b.rank] ?? color) : color,
       title: same.map(badgeTitle).join('\n'),
+      place: b.type === 'podium' ? b.rank : undefined,
     })
   }
   return icons
