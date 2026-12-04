@@ -39,7 +39,6 @@ export function ActivityRowCard({
           <div className="row items-center no-wrap gap-1 min-w-0">
             <span className="activity-name ellipsis">{a.name}</span>
             <MultisportMarker parentSport={a.parent_sport} />
-            {a.has_race_result && <Icon name="emoji_events" size={15} className="text-amber" title="Race result" />}
             <ActivityBadges badges={a.badges} />
           </div>
           <div className="activity-sub">
