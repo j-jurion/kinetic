@@ -1,4 +1,4 @@
-// A campaign: its progress, goals, weekly volume, fitness and its activities by week, each of
+// A campaign: its progress, this week's suggested sessions, goals, weekly volume, fitness and its activities by week, each of
 // which can be left out. The same sections as the web page (web/src/pages/Campaign.tsx).
 import { useMemo, useState } from 'react'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
@@ -16,6 +16,7 @@ import { ChartCard } from '../../components/ChartCard'
 import { Icon, SportIcon } from '../../components/Icon'
 import { useNotify } from '../../components/Notify'
 import { GoalCard } from '../../components/goals/GoalCard'
+import { SuggestedWeekSection } from '../../components/goals/SuggestedWeek'
 import { CampaignSheet, GoalSheet, confirmRemove } from '../../components/goals/GoalSheets'
 import { CompareCampaigns, PaceBandSheet, PhaseProgress, PredictionCard, TuneUpRaces } from '../../components/goals/CampaignExtras'
 import { Button, Caption, Card, Empty, IconButton, Loading, PageHeader, Screen, SectionHeading, Stat, StatGrid, T, useColors } from '../../components/ui'
@@ -233,6 +234,7 @@ export default function CampaignScreen() {
           <T muted>{campaign.notes}</T>
         </Card>
       )}
+      <SuggestedWeekSection campaign={campaign} main={main} />
 
       <SectionHeading icon="flag" title="Goals" />
       {campaign.goals.length ? (
