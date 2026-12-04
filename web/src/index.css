@@ -705,3 +705,9 @@ a.card-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 
 /* ── Activity badges ───────────────────────────────────────────────────── */
 .activity-badges { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.badge-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; max-width: 100%; }
+.badge-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 6px; border-radius: 10px;
+  font-size: .72rem; font-weight: 600; line-height: 1.5; color: var(--text); max-width: 100%;
+}
+.badge-chip-text { min-width: 0; overflow-wrap: anywhere; }
