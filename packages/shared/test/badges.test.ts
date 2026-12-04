@@ -7,7 +7,7 @@ const pr = (distance: number): ActivityBadge => ({ type: 'pr', sport: 'running',
 describe('badgeTitle', () => {
   it('says what a badge stands for', () => {
     expect(badgeTitle(pr(5000))).toBe('Personal record: 5 km in 20:00')
-    expect(badgeTitle({ type: 'podium', rank: 3, scope: 'age_group', age_group: 'M35' })).toBe('Podium: 3rd in age group M35')
+    expect(badgeTitle({ type: 'podium', rank: 3 })).toBe('Podium: 3rd overall')
     expect(badgeTitle({ type: 'friends', count: 3, names: ['Ann', 'Tom', 'Zoe'] })).toBe('With Ann, Tom & Zoe')
   })
 })
@@ -15,7 +15,7 @@ describe('badgeTitle', () => {
 describe('badgeIcons', () => {
   it('gives one icon per kind of badge: a podium in its medal colour, PRs in gold', () => {
     const icons = badgeIcons([
-      { type: 'podium', rank: 3, scope: 'overall', age_group: null },
+      { type: 'podium', rank: 3 },
       pr(42195),
       pr(10000),
       { type: 'friends', count: 1, names: ['Ann'] },
