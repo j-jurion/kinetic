@@ -18,9 +18,9 @@ import { useFilters } from '../lib/useFilters'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { DataTable } from '../components/DataTable'
 import { EmptyCard, StatTile, YearSelect } from '../components/fields'
-import { Medal, MultisportMarker } from '../components/icons'
+import { MultisportMarker } from '../components/icons'
 import { Plot } from '../components/Plot'
-import { RankingToolbar, YearBestDate } from '../components/RankingParts'
+import { RankCell, RankingToolbar, YearBestDate } from '../components/RankingParts'
 import { PageLoading } from '../components/PageLoading'
 
 type Row = BestEffortRow & { rank: number; yearBest: boolean }
@@ -80,8 +80,7 @@ export function BestEffortDistancePage() {
               pageSize={25}
               onRowClick={(r) => navigate(`/activity/${r.activity_id}`)}
               columns={[
-                { name: 'rank', label: '#', render: (r) => `#${r.rank}` },
-                { name: 'medal', label: '', align: 'center', render: (r) => <Medal rank={r.rank} /> },
+                { name: 'rank', label: '#', align: 'center', render: (r) => <RankCell rank={r.rank} /> },
                 {
                   name: 'date',
                   label: 'Date',

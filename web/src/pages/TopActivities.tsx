@@ -12,8 +12,8 @@ import { useLatestRequest } from '../lib/useLatestRequest'
 import { DataTable } from '../components/DataTable'
 import { PageLoading } from '../components/PageLoading'
 import { EmptyCard, SportSelect, StatTile, YearSelect } from '../components/fields'
-import { Icon, Medal, MultisportMarker } from '../components/icons'
-import { RankingToolbar, YearBestDate } from '../components/RankingParts'
+import { Icon, MultisportMarker } from '../components/icons'
+import { RankCell, RankingToolbar, YearBestDate } from '../components/RankingParts'
 
 type Row = ActivityRow & { rank: number; year: number; yearBest: boolean }
 
@@ -86,8 +86,7 @@ export function TopActivitiesPage() {
                   name: 'rank',
                   label: '#',
                   align: 'center',
-                  render: (r) =>
-                    r.rank <= 3 ? <Medal rank={r.rank} /> : <span style={{ display: 'inline-block', width: 22, textAlign: 'center' }}>{r.rank}</span>,
+                  render: (r) => <RankCell rank={r.rank} />,
                 },
                 {
                   name: 'activity',

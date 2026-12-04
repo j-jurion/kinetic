@@ -321,7 +321,7 @@ export default function ActivityScreen() {
                 label={distanceLabel(be.distance_meters, be.sport)}
                 value={
                   <>
-                    {formatDuration(be.duration_seconds)} {MEDAL_COLORS[be.rank] ? <Medal rank={be.rank} size={18} /> : null}
+                    {formatDuration(be.duration_seconds)} {MEDAL_COLORS[be.rank] ? <Medal rank={be.rank} size={18} icon="rewarded_ads" /> : null}
                   </>
                 }
                 hint={`All-time #${be.rank}${be.distance_meters && be.duration_seconds ? ` · ${formatPace(be.distance_meters, be.duration_seconds, sport)}` : ''}`}

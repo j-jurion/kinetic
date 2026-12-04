@@ -486,7 +486,7 @@ export function ActivityDetailPage() {
                   </div>
                   {MEDAL_COLORS[be.rank] && (
                     <span className="activity-best-effort-medal" style={{ display: 'inline-flex' }}>
-                      <Icon name="military_tech" size={24} color={MEDAL_COLORS[be.rank]} title={`${MEDAL_LABELS[be.rank]} place medal`} />
+                      <Icon name="rewarded_ads" size={24} color={MEDAL_COLORS[be.rank]} title={`${MEDAL_LABELS[be.rank]} fastest ever`} />
                     </span>
                   )}
                 </div>

@@ -121,14 +121,14 @@ export function MultisportMarker({ parentSport }: { parentSport?: string | null 
   )
 }
 
-/** Gold / silver / bronze medal for podium ranks. */
-export function Medal({ rank, size = 22, tooltip }: { rank: number; size?: number; tooltip?: string }) {
+/** Gold / silver / bronze medal for podium ranks; `icon` "rewarded_ads" for record rankings. */
+export function Medal({ rank, size = 22, tooltip, icon = 'military_tech' }: { rank: number; size?: number; tooltip?: string; icon?: string }) {
   const color = MEDAL_COLORS[rank]
   if (!color) return null
   return (
     <Tooltip title={tooltip ?? `${MEDAL_LABELS[rank]} place medal`}>
       <span role="img" style={{ display: 'inline-flex', verticalAlign: 'middle' }}>
-        <Icon name="military_tech" size={size} color={color} />
+        <Icon name={icon} size={size} color={color} />
       </span>
     </Tooltip>
   )
