@@ -254,7 +254,7 @@ export function CampaignPage() {
         </div>
       </div>
       {campaign.notes && <div className="card w-full text-body2 campaign-notes">{campaign.notes}</div>}
-      <SuggestedWeekSection campaign={campaign} main={main} />
+      <SuggestedWeekSection campaign={campaign} />
 
       <SectionHeading icon="flag">Goals</SectionHeading>
       {campaign.goals.length ? (
