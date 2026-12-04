@@ -25,9 +25,9 @@ export interface BadgeIcon {
 
 const MEDALS: Record<number, string> = { 1: GOLD, 2: SILVER, 3: BRONZE }
 
-// PRs and season bests use the medal of the best efforts tables; a podium a medal with its place
+// A season best uses the medal of the best efforts tables, a podium a medal with its place
 const ICONS: Record<ActivityBadge['type'], { icon: string; color: string }> = {
-  pr: { icon: 'military_tech', color: GOLD },
+  pr: { icon: 'rewarded_ads', color: GOLD },
   podium: { icon: 'military_tech', color: GOLD },
   a_race: { icon: 'star', color: '#ef4444' },
   season_best: { icon: 'military_tech', color: GOLD },
