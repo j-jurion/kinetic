@@ -4,7 +4,7 @@ import { qs } from '@kinetic/shared/api'
 import { attemptsChart } from '@kinetic/shared/charts/records'
 import { ALL_RUNNING, distanceLabel, formatDate, formatDuration, formatPace, markYearBests, measuredShortNote, sportLabel } from '@kinetic/shared/format'
 import type { BestEffortRow } from '@kinetic/shared/types'
-import { Medal, YearBestDate } from '../../components/Icon'
+import { RankCell, YearBestDate } from '../../components/Icon'
 import { ChartView } from '../../components/PlotView'
 import { Table } from '../../components/Table'
 import { Card, Empty, PageHeader, Screen, Stat, StatGrid, T, YearSelect } from '../../components/ui'
@@ -55,7 +55,7 @@ export default function BestEffortDistanceScreen() {
               rowKey={(r) => r.id}
               onRowPress={(r) => router.push(`/activity/${r.activity_id}`)}
               columns={[
-                { label: '#', width: 52, render: (r) => (r.rank <= 3 ? <Medal rank={r.rank} /> : `#${r.rank}`) },
+                { label: '#', width: 40, align: 'center', render: (r) => <RankCell rank={r.rank} /> },
                 { label: 'Date', width: 100, render: (r) => <YearBestDate date={formatDate(r.date)} best={r.yearBest} /> },
                 { label: 'Activity', width: 150, render: (r) => (measuredShortNote(r) ? `${r.activity_name} (${measuredShortNote(r)})` : r.activity_name) },
                 { label: 'Time', width: 76, align: 'right', render: (r) => formatDuration(r.duration_seconds) },

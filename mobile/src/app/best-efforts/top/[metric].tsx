@@ -5,7 +5,7 @@ import { ALL_RUNNING, formatDate, formatDuration, formatPace, markYearBests, spo
 import { TOP_METRICS } from '@kinetic/shared/topMetrics'
 import type { TopMetric } from '@kinetic/shared/topMetrics'
 import type { ActivityRow } from '@kinetic/shared/types'
-import { Medal, YearBestDate } from '../../../components/Icon'
+import { RankCell, YearBestDate } from '../../../components/Icon'
 import { Table } from '../../../components/Table'
 import { Card, Empty, FilterRow, PageHeader, Screen, SportSelect, Stat, StatGrid, YearSelect } from '../../../components/ui'
 import { useApi } from '../../../lib/useApi'
@@ -58,7 +58,7 @@ export default function TopActivitiesScreen() {
               rowKey={(r) => r.id}
               onRowPress={(r) => router.push(`/activity/${r.id}`)}
               columns={[
-                { label: '#', width: 40, align: 'center', render: (r) => (r.rank <= 3 ? <Medal rank={r.rank} /> : String(r.rank)) },
+                { label: '#', width: 40, align: 'center', render: (r) => <RankCell rank={r.rank} /> },
                 { label: 'Activity', width: 150, render: (r) => r.name },
                 { label: 'Date', width: 100, render: (r) => <YearBestDate date={formatDate(r.date)} best={r.yearBest} /> },
                 { label: config.column, width: 86, align: 'right', render: (r) => config.format(r[config.field] ?? 0, r.sport) },
