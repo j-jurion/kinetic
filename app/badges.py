@@ -9,8 +9,6 @@ Every badge is a dict with a ``type``:
 
 - ``pr``: the fastest effort ever at a standard distance in that sport
   (``distance_meters``, ``seconds``)
-- ``season_best``: the fastest effort of its year at a distance, when it is not one of the
-  three fastest ever (``year``, ``distance_meters``, ``seconds``)
 - ``longest`` / ``most_climbing``: the longest activity, or the one with the most climbing,
   of its sport (``meters``); only when the sport has more than one activity to compare
 - ``podium``: 1st to 3rd place in a race result (``rank``), overall, else in the gender or
@@ -42,39 +40,30 @@ from app.race_efforts import with_race_efforts
 
 PODIUM = 3
 # The order badges are listed in: the rarest first
-ORDER = ("podium", "a_race", "pr", "season_best", "longest", "most_climbing", "friends")
+ORDER = ("podium", "a_race", "pr", "longest", "most_climbing", "friends")
 
 
 def _effort_badges(session, ids: set[int]) -> dict[int, list[dict]]:
-    """PR and season-best badges of the activities ``ids``."""
+    """PR badges of the activities ``ids``: their efforts that are the fastest ever."""
     rows = [(effort, None) for effort in session.exec(select(BestEffort)).all()]
     efforts = [effort for effort, _ in with_race_efforts(session, rows)]
-    times: dict[tuple, list[float]] = defaultdict(list)
-    year_best: dict[tuple, float] = {}
+    fastest: dict[tuple, float] = {}
     for effort in efforts:
         key = (effort.sport, effort.distance_meters)
-        times[key].append(effort.duration_seconds)
-        year_key = (*key, effort.year)
-        year_best[year_key] = min(year_best.get(year_key, effort.duration_seconds),
-                                  effort.duration_seconds)
+        fastest[key] = min(fastest.get(key, effort.duration_seconds), effort.duration_seconds)
 
     badges: dict[int, list[dict]] = defaultdict(list)
     for effort in efforts:
         if effort.activity_id not in ids:
             continue
-        key = (effort.sport, effort.distance_meters)
-        rank = 1 + sum(1 for t in times[key] if t < effort.duration_seconds)
-        common = {
-            "sport": effort.sport.value,
-            "distance_meters": effort.distance_meters,
-            "seconds": effort.duration_seconds,
-        }
-        if rank == 1:
-            badges[effort.activity_id].append({"type": "pr", **common})
-        # Not on the 2nd and 3rd fastest ever either: they are records, not season bests
-        elif rank > PODIUM and effort.duration_seconds <= year_best[(*key, effort.year)]:
+        if effort.duration_seconds <= fastest[(effort.sport, effort.distance_meters)]:
             badges[effort.activity_id].append(
-                {"type": "season_best", "year": effort.year, **common}
+                {
+                    "type": "pr",
+                    "sport": effort.sport.value,
+                    "distance_meters": effort.distance_meters,
+                    "seconds": effort.duration_seconds,
+                }
             )
     return badges
 
