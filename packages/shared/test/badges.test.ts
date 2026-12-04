@@ -26,6 +26,7 @@ describe('badgeIcons', () => {
       ['military_tech', SILVER],
       ['group', '#ec4899'],
     ])
+    expect(icons.map((i) => i.place)).toEqual([3, undefined, undefined])
     expect(icons[1].title).toBe('2nd fastest ever: Marathon in 20:00\n3rd fastest ever: 10 km in 20:00')
     expect(badgeIcons([pr(1, 5000)])[0].color).toBe(GOLD)
     // A season best is the best of its year: always gold
