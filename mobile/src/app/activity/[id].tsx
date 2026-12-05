@@ -22,6 +22,7 @@ import { ActivityCharts } from '../../components/ActivityCharts'
 import { ActivityEditSheet, confirmDelete } from '../../components/ActivitySheets'
 import { FriendAvatar } from '../../components/FriendAvatar'
 import { FriendPicker } from '../../components/FriendPicker'
+import { ActivityGearCard } from '../../components/GearSheets'
 import { Medal, SportIcon } from '../../components/Icon'
 import { useNotify } from '../../components/Notify'
 import { ActivityBreakdown } from '../../components/RaceBreakdown'
@@ -331,6 +332,7 @@ export default function ActivityScreen() {
         </Card>
       )}
 
+      <ActivityGearCard activity={a} onChange={reload} />
       <FriendsCard activityId={activityId} current={detail.friends} onChange={reload} />
 
       <ActivityEditSheet visible={editing} activity={a} onClose={() => setEditing(false)} onSaved={reload} />
