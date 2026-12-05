@@ -33,6 +33,7 @@ import { ActivityBadges } from '../components/ActivityBadges'
 import { Icon, Medal, SportIcon } from '../components/icons'
 import { FriendAvatar } from '../components/FriendAvatar'
 import { FriendPicker } from '../components/FriendPicker'
+import { ActivityGearCard } from '../components/GearParts'
 import { accountLabel } from '@kinetic/shared/friends'
 import { useNotify } from '../components/Notify'
 import { RaceResultDialog } from '../components/RaceResultDialog'
@@ -503,6 +504,7 @@ export function ActivityDetailPage() {
         </div>
       )}
 
+      <ActivityGearCard activity={a} onChange={load} />
       <FriendsCard activityId={activityId} current={detail.friends} onChange={load} />
 
       <ActivityEditDialog open={editing} activity={a} onClose={() => setEditing(false)} onSaved={load} />
