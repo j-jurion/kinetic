@@ -16,6 +16,7 @@ from app.models import (
     CampaignExclusion,
     Friend,
     FriendRequest,
+    Gear,
     Goal,
     GoalLinkDismissal,
     Lap,
@@ -91,6 +92,7 @@ def scope_queries(execute_state):
         ),
         with_loader_criteria(Campaign, col(Campaign.owner_id) == owner_id, include_aliases=True),
         with_loader_criteria(Goal, col(Goal.owner_id) == owner_id, include_aliases=True),
+        with_loader_criteria(Gear, col(Gear.owner_id) == owner_id, include_aliases=True),
         with_loader_criteria(
             CampaignExclusion,
             col(CampaignExclusion.campaign_id).in_(campaign_ids),
@@ -118,6 +120,7 @@ def validate_writes(session, _flush_context, _instances):
     race_split = SQLModel.metadata.tables["raceresultsplit"]
     campaign = SQLModel.metadata.tables["campaign"]
     goal = SQLModel.metadata.tables["goal"]
+    gear = SQLModel.metadata.tables["gear"]
 
     def require_owned(table, record_id):
         found = connection.execute(
@@ -145,10 +148,10 @@ def validate_writes(session, _flush_context, _instances):
             else inspect(item).attrs.user_id.history.has_changes()
         ):
             raise PermissionError("Friends are linked to accounts only through friend requests")
-        if isinstance(item, (Activity, Friend, Campaign, Goal)):
-            table = {Activity: activity, Friend: friend, Campaign: campaign, Goal: goal}[
-                type(item)
-            ]
+        if isinstance(item, (Activity, Friend, Campaign, Goal, Gear)):
+            table = {
+                Activity: activity, Friend: friend, Campaign: campaign, Goal: goal, Gear: gear
+            }[type(item)]
             if item in session.new:
                 if item.owner_id not in (None, owner_id):
                     raise PermissionError("Cannot create a record for another account")
@@ -159,6 +162,12 @@ def validate_writes(session, _flush_context, _instances):
                     raise PermissionError("Cannot change record ownership")
             if isinstance(item, Activity) and item.parent_id is not None:
                 require_owned(activity, item.parent_id)
+            if (
+                isinstance(item, Activity)
+                and item not in session.deleted
+                and item.gear_id is not None
+            ):
+                require_owned(gear, item.gear_id)
             if isinstance(item, Goal) and item not in session.deleted:
                 if item.campaign_id is not None:
                     require_owned(campaign, item.campaign_id)
