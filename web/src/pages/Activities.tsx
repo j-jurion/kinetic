@@ -59,7 +59,7 @@ export function ActivitiesPage() {
       <PageHeader icon="directions_run" kicker="Training log" title="Activities" subtitle="Every session you've logged, newest first.">
         {filterFields}
         <Button variant="outlined" startIcon={<Icon name="upload_file" size={20} />} onClick={() => setUploading(true)}>
-          Upload .fit
+          Upload files
         </Button>
         <Button variant="contained" startIcon={<Icon name="add" size={20} />} onClick={() => setEditing(null)}>
           Add manual
@@ -94,7 +94,7 @@ export function ActivitiesPage() {
         <EmptyCard icon="directions_run">
           {since || until || sport || year || query
             ? 'No activities match these filters.'
-            : 'No activities yet. Upload a .fit file or add one manually.'}
+            : 'No activities yet. Upload a .fit, .gpx or .tcx file, or add one manually.'}
         </EmptyCard>
       )}
 
