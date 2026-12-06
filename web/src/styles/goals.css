@@ -162,7 +162,15 @@
 .scheme-chosen { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 700px) { .scheme-chosen { grid-template-columns: minmax(0, 1fr); } }
 
-/* The suggested length in the new-campaign dialog */
-.campaign-length > button { flex-shrink: 0; white-space: nowrap; }
-.campaign-length { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 12px; border-radius: 8px; background: rgba(37, 99, 235, 0.08); }
-.body--dark .campaign-length { background: rgba(96, 165, 250, 0.12); }
+/* The lengths to choose from in the new-campaign dialog */
+.campaign-lengths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.campaign-length {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; text-align: left;
+  border: 1px solid var(--card-border); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; cursor: pointer;
+}
+.campaign-length:hover { border-color: var(--primary); }
+.campaign-length--on { border: 2px solid var(--primary); padding: 7px 9px; }
+.campaign-length-verdict--on_track { color: var(--positive); }
+.campaign-length-verdict--stretch { color: #b45309; }
+.body--dark .campaign-length-verdict--stretch { color: #fcd34d; }
+.campaign-length-verdict--unlikely { color: var(--negative); }

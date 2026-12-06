@@ -5,6 +5,7 @@ import {
   chanceText,
   hardText,
   mostWeeklyRunning,
+  pickedLength,
   sameScheme,
   schemeText,
   schemeWeeks,
@@ -229,6 +230,7 @@ describe('suggestSchemes', () => {
 describe('suggestCampaignLength', () => {
   const runner = history()
   const race = (fields: Partial<Goal> = {}) => goal({ campaign_id: null, ...fields })
+  const weeksOf = (s: { choices: { weeks: number }[] }) => s.choices.map((c) => c.weeks)
 
   it('knows the usual build-up per distance', () => {
     expect(usualCampaignWeeks(5000)).toEqual({ usual: 8, least: 6 })
@@ -237,20 +239,33 @@ describe('suggestCampaignLength', () => {
     expect(usualCampaignWeeks(100000)).toEqual({ usual: 20, least: 16 })
   })
 
-  it('suggests nothing without a dated running race, or after race day', () => {
-    expect(suggestCampaignLength(race({ date: null }), runner.activities, { today: TODAY })).toBeNull()
-    expect(suggestCampaignLength(race({ sport: 'cycling' }), runner.activities, { today: TODAY })).toBeNull()
+  it('without a dated running race: three plain lengths from this week, and why', () => {
+    const none = suggestCampaignLength(null, runner.activities, { today: day('2026-01-07') })!
+    expect(none.tailored).toBe(false)
+    expect(weeksOf(none)).toEqual([8, 12, 16])
+    expect(none.choices.map((c) => c.key)).toEqual(['shorter', 'suggested', 'longer'])
+    expect(dayKey(none.suggested.start)).toBe('2026-01-05')
+    expect(dayKey(none.suggested.end)).toBe('2026-03-29')
+    expect(none.reason).toBe('Pick a goal to tune the length to it.')
+    expect(suggestCampaignLength(race({ date: null }), runner.activities, { today: TODAY })!.reason).toMatch(/has no date yet/)
+    expect(suggestCampaignLength(race({ sport: 'cycling' }), runner.activities, { today: TODAY })!.reason).toMatch(/not a running race/)
+  })
+
+  it('suggests nothing after race day', () => {
     expect(suggestCampaignLength(race({ date: '2025-12-01' }), runner.activities, { today: TODAY })).toBeNull()
   })
 
-  it('without a target: the usual weeks for the distance, ending on race day', () => {
+  it('without a target: the usual weeks, the least and a few more, all ending on race day', () => {
     const s = suggestCampaignLength(race(), runner.activities, { today: TODAY })!
-    expect(s.weeks).toBe(12)
-    expect(dayKey(s.end)).toBe('2026-04-26')
-    expect(dayKey(s.start)).toBe('2026-02-02')
-    expect(s.start.getDay()).toBe(1)
-    expect(s.chance).toBeNull()
+    expect(s.tailored).toBe(true)
+    expect(weeksOf(s)).toEqual([10, 12, 16])
+    expect(s.choices.map((c) => c.label)).toEqual(['Shorter', 'Suggested', 'Longer'])
+    expect(s.choices.every((c) => dayKey(c.end) === '2026-04-26' && c.start.getDay() === 1)).toBe(true)
+    expect(dayKey(s.suggested.start)).toBe('2026-02-02')
+    expect(s.suggested.chance).toBeNull()
     expect(s.reason).toBe('The usual build-up for the distance.')
+    expect(s.choices[0].text).toBe('Starts 2 weeks later: the least the distance takes.')
+    expect(s.choices[2].text).toBe('4 weeks more to build up gradually: all the time there is.')
   })
 
   it('takes longer to come back from a quiet spell', () => {
@@ -261,33 +276,42 @@ describe('suggestCampaignLength', () => {
       ...history(15000).activities.filter((a) => new Date(a.date) >= recent),
     ]
     const s = suggestCampaignLength(race({ date: '2026-07-26' }), comeback, { today: TODAY })!
-    expect(s.weeks).toBeGreaterThan(12)
+    expect(s.suggested.weeks).toBeGreaterThan(12)
     expect(s.reason).toMatch(/^Time to build from 15 km a week to about 49.5 km/)
   })
 
-  it('takes all the weeks left when the race is close', () => {
+  it('offers what fits when the race is close', () => {
     const s = suggestCampaignLength(race({ date: '2026-02-15' }), runner.activities, { today: TODAY })!
-    expect(s.weeks).toBe(6)
-    expect(s.start <= TODAY).toBe(true)
+    expect(s.suggested.weeks).toBe(6)
+    expect(weeksOf(s)).toEqual([4, 5, 6])
+    expect(s.choices.map((c) => c.label)).toEqual(['Shortest', 'Shorter', 'Suggested'])
     expect(s.reason).toMatch(/^Only 6 weeks left/)
   })
 
-  it('with a reachable target: the usual length, on track', () => {
+  it('with a reachable target: the usual length, on track, each choice projected', () => {
     const target = race({ target_seconds: 2 * 3600 + 5 * 60 })
     const s = suggestCampaignLength(target, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
-    expect(s.weeks).toBe(12)
-    expect(s.verdict).toBe('on_track')
-    expect(s.chance!).toBeGreaterThanOrEqual(ON_TRACK_CHANCE)
-    expect(s.options.map((o) => o.weeks)).toEqual([10, 12, 14, 16])
+    expect(s.suggested.weeks).toBe(12)
+    expect(s.suggested.verdict).toBe('on_track')
+    expect(s.suggested.chance!).toBeGreaterThanOrEqual(ON_TRACK_CHANCE)
+    expect(s.choices.every((c) => c.seconds !== null && c.chance !== null)).toBe(true)
     expect(s.reason).toMatch(/on track for 2:05:00/)
+  })
+
+  it('keeps a pick when the choices change', () => {
+    const half = suggestCampaignLength(race(), runner.activities, { today: TODAY })!
+    const marathon = suggestCampaignLength(race({ distance_meters: 42195 }), runner.activities, { today: TODAY })!
+    expect(pickedLength(half, null)).toBe(half.suggested)
+    expect(pickedLength(half, { key: 'longer', weeks: 16 }).weeks).toBe(16)
+    expect(pickedLength(marathon, { key: 'shorter', weeks: 10 })).toBe(marathon.choices[0])
   })
 
   it('with an unreachable target: no longer than more weeks still help, and says so', () => {
     const fast = race({ target_seconds: 3600 + 30 * 60 })
     const s = suggestCampaignLength(fast, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
-    expect(s.verdict).toBe('unlikely')
-    const best = Math.max(...s.options.map((o) => o.chance!))
-    expect(s.chance!).toBeGreaterThanOrEqual(best - 0.05)
+    expect(s.suggested.verdict).toBe('unlikely')
+    const best = Math.max(...s.choices.map((c) => c.chance!))
+    expect(s.suggested.chance!).toBeGreaterThanOrEqual(best - 0.05)
     expect(s.reason).toMatch(/chance of 1:30:00: unlikely\.$/)
   })
 })
