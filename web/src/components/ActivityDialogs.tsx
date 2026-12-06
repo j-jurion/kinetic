@@ -208,13 +208,20 @@ export function ConfirmDeleteDialog({ activity, onClose, onDeleted }: DeleteProp
   )
 }
 
-/** Upload one or more .fit files; each is imported as soon as it is selected. */
+// Single activity files, gzipped or not, and the export zips of Strava and Apple Health
+const UPLOAD_ACCEPT = '.fit,.gpx,.tcx,.gz,.zip,application/zip'
+
 /**
- * Upload one or more .fit files. The uploads run in the background, so the dialog can be closed
- * (and the page left) while they are still going; the header shows their progress.
+ * Upload activity files: .fit from a watch, .gpx/.tcx (optionally gzipped) from Strava or Apple
+ * Health, or a whole Strava or Apple Health export .zip. The uploads run in the background, so the
+ * dialog can be closed (and the page left) while they are still going; the header shows their progress.
  */
 export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { uploads: items, uploadFiles, clearUploads } = useBackgroundJobs()
+  const { uploads: items, uploadFiles, clearUploads, apple, strava } = useBackgroundJobs()
+  const exports = [
+    strava.running && { key: 'strava', name: strava.label, detail: strava.progress?.message ?? 'Importing Strava export…' },
+    apple.running && { key: 'apple', name: apple.fileName, detail: apple.progress?.message ?? 'Importing Apple Health export…' },
+  ].filter((e): e is { key: string; name: string; detail: string } => !!e)
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
@@ -229,10 +236,13 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
 
   const pending = items.filter((i) => i.status === 'queued' || i.status === 'uploading').length
   const ok = items.filter((i) => i.status === 'done').length
+  const skipped = items.filter((i) => i.status === 'skipped').length
   const failed = items.filter((i) => i.status === 'error').length
   const status = pending
     ? `Processing… (${pending} remaining)`
-    : [ok ? `${ok} imported` : '', failed ? `${failed} failed` : ''].filter(Boolean).join(', ')
+    : [ok ? `${ok} imported` : '', skipped ? `${skipped} already there` : '', failed ? `${failed} failed` : '']
+        .filter(Boolean)
+        .join(', ')
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault()
@@ -243,9 +253,10 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
   return (
     <Dialog open={open} onClose={onClose} maxWidth={false}>
       <DialogContent sx={{ p: 3, width: 'min(520px, calc(100vw - 32px))' }}>
-        <div className="text-h6 q-mb-xs">Upload .fit files</div>
+        <div className="text-h6 q-mb-xs">Upload activities</div>
         <div className="text-body2 text-grey-6 q-mb-md">
-          Select one or more Garmin .fit files. They upload in the background: you can close this and keep browsing.
+          Garmin .fit files, .gpx or .tcx files from Strava or Apple Health, or a whole Strava or Apple Health
+          export .zip. They upload in the background: you can close this and keep browsing.
         </div>
         <div className="row items-center gap-2 q-mb-sm" style={{ minHeight: 24 }}>
           {pending > 0 && <CircularProgress size={18} />}
@@ -274,18 +285,27 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
             <div className="flex-1">
               <div className="text-subtitle2">Drop files here or click to browse</div>
               <div className="text-caption" style={{ opacity: 0.85 }}>
-                {items.length ? `${items.length} file${items.length === 1 ? '' : 's'}` : '.fit files only'}
+                {items.length ? `${items.length} file${items.length === 1 ? '' : 's'}` : '.fit, .gpx, .tcx or an export .zip'}
               </div>
             </div>
             <Icon name="add_box" />
           </div>
-          <div style={{ maxHeight: 220, overflowY: 'auto', padding: items.length ? 8 : 0 }}>
+          <div style={{ maxHeight: 220, overflowY: 'auto', padding: items.length || exports.length ? 8 : 0 }}>
+            {exports.map((job) => (
+              <div key={job.key} className="row items-center no-wrap gap-2 text-body2" style={{ padding: '2px 4px' }}>
+                <CircularProgress size={14} />
+                <span className="ellipsis flex-1">{job.name}</span>
+                <span className="text-caption text-grey-6 ellipsis">{job.detail}</span>
+              </div>
+            ))}
             {items.map((item) => (
               <div key={item.key} className="row items-center no-wrap gap-2 text-body2" style={{ padding: '2px 4px' }}>
                 {item.status === 'uploading' ? (
                   <CircularProgress size={14} />
                 ) : item.status === 'queued' ? (
                   <Icon name="schedule" size={16} className="text-grey-6" />
+                ) : item.status === 'skipped' ? (
+                  <Icon name="do_not_disturb_on" size={16} className="text-grey-6" />
                 ) : (
                   <Icon
                     name={item.status === 'done' ? 'check_circle' : 'error'}
@@ -294,14 +314,18 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
                   />
                 )}
                 <span className="ellipsis flex-1">{item.name}</span>
-                {item.error && <span className="text-caption text-negative ellipsis">{item.error}</span>}
+                {item.error && (
+                  <span className={`text-caption ellipsis ${item.status === 'skipped' ? 'text-grey-6' : 'text-negative'}`}>
+                    {item.error}
+                  </span>
+                )}
               </div>
             ))}
           </div>
           <input
             ref={input}
             type="file"
-            accept=".fit"
+            accept={UPLOAD_ACCEPT}
             multiple
             hidden
             onChange={(e) => {

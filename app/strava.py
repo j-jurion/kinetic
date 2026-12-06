@@ -13,6 +13,7 @@ importing the export twice, or an activity that also came in from Garmin, adds n
 """
 
 import io
+import threading
 import zlib
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -29,6 +30,9 @@ from app.models import Activity, SportType
 from app.ownership import UserSession as Session
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
+# Files arrive a few at a time; one at a time through the duplicate check and import, so the
+# same activity sent twice at once (say its .gpx and its .fit) is not added twice
+_import_lock = threading.Lock()
 EXTENSIONS = (".fit", ".gpx", ".tcx")
 
 # Strava activity types (activities.csv "Activity Type", GPX <type>) → FIT sport, sub-sport
@@ -348,12 +352,12 @@ def import_file(
         or (until is not None and _naive_utc(start) >= until)
     ):
         return {"status": "skipped", "id": None}
-    if start is not None and apple_health.activity_exists_near(start, sport):
-        if gear and gear.strip():
-            _gear_on_duplicate(start, sport, gear)
-        return {"status": "skipped", "id": None}
-
-    activity_id = import_fit_bytes(fit_bytes, name=name, gear=gear)
+    with _import_lock:
+        if start is not None and apple_health.activity_exists_near(start, sport):
+            if gear and gear.strip():
+                _gear_on_duplicate(start, sport, gear)
+            return {"status": "skipped", "id": None}
+        activity_id = import_fit_bytes(fit_bytes, name=name, gear=gear)
     description = (description or "").replace("\r\n", "\n").strip()
     if description:
         with Session(engine) as session:

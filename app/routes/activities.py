@@ -326,11 +326,27 @@ def delete_activity(activity_id: int) -> None:
 
 @router.post("/activities/upload-fit", status_code=201)
 async def upload_fit(file: UploadFile) -> dict:
-    if not file.filename or not file.filename.lower().endswith(".fit"):
-        raise HTTPException(status_code=400, detail="Only .fit files are accepted")
+    """One activity file: a .fit from a watch, or a .gpx/.tcx (optionally gzipped) as Strava
+    and Apple Health export them. GPX and TCX files are converted to FIT; one that duplicates
+    an activity already here (same sport, starting within a minute) is refused with 409."""
+    filename = (file.filename or "").strip()
+    lower = filename.lower().removesuffix(".gz")
+    if not lower.endswith(strava.EXTENSIONS):
+        detail = "Only .fit, .gpx and .tcx files (optionally gzipped) are accepted"
+        raise HTTPException(status_code=400, detail=detail)
     content = await file.read(MAX_FIT_BYTES + 1)
     if len(content) > MAX_FIT_BYTES:
         raise HTTPException(status_code=413, detail="File is too large")
+    if filename.lower() != lower or not lower.endswith(".fit"):
+        try:
+            result = await run_in_thread(strava.import_file, filename, content)
+        except Exception as exc:
+            message = public_message(exc, "it is not a readable activity", "File upload failed")
+            detail = f"Could not import file: {message}"
+            raise HTTPException(status_code=400, detail=detail) from None
+        if result["status"] == "skipped":
+            raise HTTPException(status_code=409, detail="Already imported")
+        return get_activity(result["id"])
     try:
         activity_id = await run_in_thread(garmin_sync.import_fit_bytes, content)
     except Exception as exc:
