@@ -7,7 +7,9 @@ import { INTENSITIES, KINDS, SPORTS, kindLabel, sportLabel } from '@kinetic/shar
 import { DEFAULT_GEAR, activityForm, activityPayload } from '@kinetic/shared/forms'
 import type { ActivityForm } from '@kinetic/shared/forms'
 import type { Activity, Friend, Gear } from '@kinetic/shared/types'
+import { ApiError } from '@kinetic/shared/api'
 import { api } from '../lib/api'
+import { importStravaActivities, importStravaGear, openStravaZip, type PickedFile } from '../lib/stravaExport'
 import { FriendPicker } from './FriendPicker'
 import { GearSelect } from './GearSheets'
 import { Icon } from './Icon'
@@ -138,11 +140,19 @@ export function confirmDelete(activity: Activity, onDeleted: () => void, notify:
 interface UploadItem {
   key: string
   name: string
-  status: 'pending' | 'done' | 'error'
+  /** skipped: the server already has an activity at that time. */
+  status: 'pending' | 'done' | 'skipped' | 'error'
+  /** Progress while a Strava export zip imports, or its result. */
+  detail?: string
   error?: string
 }
 
-/** Pick one or more .fit files; each is imported as soon as it is picked. */
+const isZip = (name: string) => /\.zip$/i.test(name)
+
+/**
+ * Pick activity files: .fit from a watch, .gpx/.tcx (optionally gzipped) from Strava or Apple
+ * Health, or a whole Strava export .zip. Each is imported as soon as it is picked.
+ */
 export function UploadSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const c = useColors()
   const [items, setItems] = useState<UploadItem[]>([])
@@ -151,32 +161,74 @@ export function UploadSheet({ visible, onClose }: { visible: boolean; onClose: (
     if (visible) setItems([])
   }, [visible])
 
+  const update = (key: string, change: Partial<UploadItem>) =>
+    setItems((list) => list.map((i) => (i.key === key ? { ...i, ...change } : i)))
+
+  const uploadFile = (key: string, file: PickedFile) => {
+    const form = new FormData()
+    // React Native's FormData takes a file as { uri, name, type }
+    form.append('file', { uri: file.uri, name: file.name, type: 'application/octet-stream' } as unknown as Blob)
+    api.upload('/activities/upload-fit', form).then(
+      () => update(key, { status: 'done' }),
+      (error: Error) =>
+        error instanceof ApiError && error.status === 409
+          ? update(key, { status: 'skipped', error: 'Already imported' })
+          : update(key, { status: 'error', error: error.message }),
+    )
+  }
+
+  // A Strava export: its activity files one by one, as on the Sync screen, with no date range
+  const importZip = async (key: string, file: PickedFile) => {
+    let close = () => {}
+    try {
+      const zip = await openStravaZip(file.uri)
+      close = zip.close
+      await importStravaGear(zip.gear)
+      const summary = await importStravaActivities(zip.activities, {
+        range: { sinceMs: null, untilMs: null },
+        onProgress: (progress) => update(key, { detail: progress.message }),
+      })
+      const failed = summary.errors.length
+      update(key, {
+        status: failed ? 'error' : 'done',
+        detail: `${summary.imported} imported, ${summary.skipped} already there`,
+        error: failed ? `${failed} failed` : undefined,
+      })
+    } catch (error) {
+      update(key, { status: 'error', detail: undefined, error: (error as Error).message })
+    } finally {
+      close()
+    }
+  }
+
   const pick = async () => {
     const result = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true, type: '*/*' })
     if (result.canceled) return
-    for (const file of result.assets) {
-      const key = `${file.uri}-${Math.random()}`
+    for (const asset of result.assets) {
+      const key = `${asset.uri}-${Math.random()}`
+      const file = { name: asset.name, uri: asset.uri }
       setItems((list) => [...list, { key, name: file.name, status: 'pending' }])
-      const form = new FormData()
-      // React Native's FormData takes a file as { uri, name, type }
-      form.append('file', { uri: file.uri, name: file.name, type: 'application/octet-stream' } as unknown as Blob)
-      api.upload('/activities/upload-fit', form).then(
-        () => setItems((list) => list.map((i) => (i.key === key ? { ...i, status: 'done' } : i))),
-        (error: Error) => setItems((list) => list.map((i) => (i.key === key ? { ...i, status: 'error', error: error.message } : i))),
-      )
+      if (isZip(file.name)) void importZip(key, file)
+      else uploadFile(key, file)
     }
   }
 
   const pending = items.filter((i) => i.status === 'pending').length
   const ok = items.filter((i) => i.status === 'done').length
+  const skipped = items.filter((i) => i.status === 'skipped').length
   const failed = items.filter((i) => i.status === 'error').length
   const status = pending
     ? `Processing… (${pending} remaining)`
-    : [ok ? `${ok} imported` : '', failed ? `${failed} failed` : ''].filter(Boolean).join(', ')
+    : [ok ? `${ok} imported` : '', skipped ? `${skipped} already there` : '', failed ? `${failed} failed` : '']
+        .filter(Boolean)
+        .join(', ')
 
   return (
-    <FormSheet visible={visible} title="Upload .fit files" onClose={() => !pending && onClose()} onSave={() => !pending && onClose()} saveLabel="Done">
-      <Caption>Pick one or more Garmin .fit files. Each is imported as soon as it is picked.</Caption>
+    <FormSheet visible={visible} title="Upload activities" onClose={() => !pending && onClose()} onSave={() => !pending && onClose()} saveLabel="Done">
+      <Caption>
+        Garmin .fit files, .gpx or .tcx files from Strava or Apple Health, or a whole Strava export .zip. Keep this open until
+        they are imported.
+      </Caption>
       <Button title="Choose files" icon="upload_file" onPress={pick} />
       {status ? <T>{status}</T> : null}
       {items.map((item) => (
@@ -184,10 +236,21 @@ export function UploadSheet({ visible, onClose }: { visible: boolean; onClose: (
           {item.status === 'pending' ? (
             <ActivityIndicator size="small" />
           ) : (
-            <Icon name={item.status === 'done' ? 'check_circle' : 'error'} size={18} color={item.status === 'done' ? c.positive : c.negative} />
+            <Icon
+              name={item.status === 'done' ? 'check_circle' : item.status === 'skipped' ? 'do_not_disturb_on' : 'error'}
+              size={18}
+              color={item.status === 'done' ? c.positive : item.status === 'skipped' ? c.muted : c.negative}
+            />
           )}
-          <T style={{ flex: 1 }} numberOfLines={1}>{item.name}</T>
-          {item.error && <T style={{ color: c.negative, fontSize: 12, flexShrink: 1 }} numberOfLines={2}>{item.error}</T>}
+          <View style={{ flex: 1 }}>
+            <T numberOfLines={1}>{item.name}</T>
+            {item.detail ? <T muted numberOfLines={1} style={{ fontSize: 12 }}>{item.detail}</T> : null}
+          </View>
+          {item.error && (
+            <T style={{ color: item.status === 'skipped' ? c.muted : c.negative, fontSize: 12, flexShrink: 1 }} numberOfLines={2}>
+              {item.error}
+            </T>
+          )}
         </View>
       ))}
     </FormSheet>
