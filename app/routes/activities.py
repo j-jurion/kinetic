@@ -27,8 +27,6 @@ from app.models import (
     BestEffort,
     Friend,
     Lap,
-    RaceResult,
-    RaceResultSplit,
     SportType,
 )
 from app.ownership import UserSession as Session
@@ -48,7 +46,7 @@ from app.routes.common import (
     run_in_thread,
     sport_filter,
 )
-from app.routes.races import race_result_dump
+from app.routes.races import delete_race_result_rows, race_result_dump
 
 router = APIRouter()
 
@@ -284,6 +282,9 @@ def update_activity(activity_id: int, data: ActivityUpdate) -> dict:
             require_gear(session, data.gear_id)
         for key, value in data.model_dump(exclude_unset=True, exclude={"friend_ids"}).items():
             setattr(activity, key, value)
+        # Race results belong to races only: untagging a race drops its result
+        if activity.kind != ActivityKind.race:
+            delete_race_result_rows(session, activity_id)
         activity.updated_at = datetime.now(timezone.utc)
         session.add(activity)
         if data.friend_ids is not None:
@@ -298,13 +299,7 @@ def _delete_activity_rows(session, activity: Activity) -> None:
     for model in (Lap, BestEffort, ActivityFriend, ActivityMetrics):
         for row in session.exec(select(model).where(model.activity_id == activity_id)).all():
             session.delete(row)
-    result = session.exec(select(RaceResult).where(RaceResult.activity_id == activity_id)).first()
-    if result:
-        for split in session.exec(
-            select(RaceResultSplit).where(RaceResultSplit.race_result_id == result.id)
-        ).all():
-            session.delete(split)
-        session.delete(result)
+    delete_race_result_rows(session, activity_id)
     forget_activity(session, activity_id)
     session.delete(activity)
 

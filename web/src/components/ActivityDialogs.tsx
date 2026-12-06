@@ -101,7 +101,16 @@ export function ActivityEditDialog({ open, activity, onClose, onSaved }: EditPro
           </TextField>
         </div>
         <div className="row no-wrap w-full gap-3">
-          <TextField select label="Kind" value={form.kind ?? 'training'} onChange={set('kind')} className="flex-1">
+          <TextField
+            select
+            label="Kind"
+            value={form.kind ?? 'training'}
+            onChange={set('kind')}
+            className="flex-1"
+            helperText={
+              activity?.kind === 'race' && form.kind !== 'race' ? 'Only races have race results: any entered result will be removed.' : undefined
+            }
+          >
             {KINDS.map((k) => (
               <MenuItem key={k} value={k}>
                 {kindLabel(k)}

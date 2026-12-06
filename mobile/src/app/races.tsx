@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import { View } from 'react-native'
-import { activityTag, formatDate, formatDuration, kindLabel } from '@kinetic/shared/format'
+import { activityTag, formatDate, formatDistance, formatDuration, kindLabel } from '@kinetic/shared/format'
 import { formatRank } from '@kinetic/shared/forms'
 import { signedDuration } from '@kinetic/shared/goals'
 import type { RaceRow } from '@kinetic/shared/types'
@@ -19,9 +19,9 @@ export default function RacesScreen() {
       <PageHeader
         kicker="Race results"
         title="Races"
-        subtitle={`${results.length} ${results.length === 1 ? 'result' : 'results'} on record — official times, rankings and splits.`}
+        subtitle={`${results.length} ${results.length === 1 ? 'race' : 'races'} on record — official times, rankings and splits where entered, else the GPS results.`}
       />
-      {results.length === 0 && <Empty icon="emoji_events">No race results recorded yet.</Empty>}
+      {results.length === 0 && <Empty icon="emoji_events">No races yet. Tag an activity as a race to see it here.</Empty>}
       {results.map((r) => {
         const a = r.activity
         const splitSummary = r.splits.map((s) => (s.duration_seconds ? `${s.label}: ${formatDuration(s.duration_seconds)}` : s.label)).join(' · ')
@@ -29,15 +29,18 @@ export default function RacesScreen() {
         const time = r.official_time_seconds ?? a.duration_seconds
         const target = r.goal?.target_seconds ?? null
         const margin = target !== null && time ? time - target : null
+        // Without an official time the recorded (GPS) time stands in
         const metrics: [string, string | null][] = [
           ['Official time', r.official_time_seconds ? formatDuration(r.official_time_seconds) : null],
+          ['GPS time', !r.official_time_seconds && a.duration_seconds ? formatDuration(a.duration_seconds) : null],
+          ['Distance', !r.has_result && a.distance_meters ? formatDistance(a.distance_meters, a.sport) : null],
           ['Target', target !== null ? formatDuration(target) : null],
           ['Overall', formatRank(r.overall_rank, r.overall_total)],
           ['Gender', formatRank(r.gender_rank, r.gender_total)],
           ['Age group rank', formatRank(r.age_group_rank, r.age_group_total)],
         ]
         return (
-          <Card key={r.id} onPress={() => router.push(`/activity/${a.id}`)}>
+          <Card key={a.id} onPress={() => router.push(`/activity/${a.id}`)}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <SportIcon sport={a.sport} size={28} />
               <View style={{ flex: 1 }}>
@@ -49,6 +52,7 @@ export default function RacesScreen() {
                   {formatDate(a.date)} · {activityTag(a)?.label ?? kindLabel(a.kind)}
                 </Caption>
                 {details.length > 0 && <Caption>{details.join(' · ')}</Caption>}
+                {!r.has_result && <Caption>No race result entered — GPS results</Caption>}
                 {r.goal && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Icon name="sports_score" size={14} color={c.primary} />

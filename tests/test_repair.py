@@ -19,6 +19,7 @@ from app.models import (
     BestEffort,
     Friend,
     Lap,
+    RaceResult,
     SportType,
 )
 from tests.fit_samples import write_sample_run, write_sessions_fit
@@ -180,6 +181,21 @@ class RepairTests(unittest.TestCase):
         self.assertEqual(len(self.rows(Activity, Activity.parent_id == event_id)), 3)
         sports = {a.sport for a in self.rows(Activity, Activity.parent_id.is_(None))}
         self.assertEqual(sports, {SportType.triathlon, SportType.swimming})
+
+
+    def test_activities_with_a_race_result_are_tagged_as_races(self):
+        with Session(self.engine) as session:
+            raced = self.add(session, name="Raced", sport=SportType.running)
+            plain = self.add(session, name="Plain", sport=SportType.running)
+            session.add(RaceResult(activity_id=raced.id, official_time_seconds=1790))
+            session.commit()
+            raced_id, plain_id = raced.id, plain.id
+
+        self.assertEqual(repair.repair_race_results_without_race(), 1)
+        self.assertEqual(repair.repair_race_results_without_race(), 0)
+        with Session(self.engine) as session:
+            self.assertEqual(session.get(Activity, raced_id).kind, ActivityKind.race)
+            self.assertEqual(session.get(Activity, plain_id).kind, ActivityKind.training)
 
 
 if __name__ == "__main__":
