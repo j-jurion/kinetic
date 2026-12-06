@@ -2,7 +2,11 @@
 // (web/src/components/GoalDialogs.tsx), with the same form logic (packages/shared/src/goals.ts).
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, View } from 'react-native'
-import { SPORTS, distanceLabel, sportColor, sportLabel } from '@kinetic/shared/format'
+import { SPORTS, distanceLabel, formatDate, sportColor, sportLabel } from '@kinetic/shared/format'
+import { suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
+import type { CampaignLength } from '@kinetic/shared/campaignSchemes'
+import { effortSport } from '@kinetic/shared/campaignTools'
+import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
@@ -24,10 +28,11 @@ import {
 import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
 import { invalidTime } from '@kinetic/shared/forms'
 import { TIME_RULE } from '@kinetic/shared/time'
-import type { Campaign, Goal, GoalKind, GoalPriority } from '@kinetic/shared/types'
+import type { BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, TrainingOverview } from '@kinetic/shared/types'
 import { api } from '../../lib/api'
+import { useApi } from '../../lib/useApi'
 import { useNotify } from '../Notify'
-import { Caption, Field, FilterChip, FormSheet, Select, T, Toggle, useColors } from '../ui'
+import { Button, Caption, Field, FilterChip, FormSheet, Select, T, Toggle, useColors } from '../ui'
 import { DateField } from '../DateField'
 
 const NO_CAMPAIGN = 'none'
@@ -180,6 +185,24 @@ export function GoalSheet({ visible, goal, campaigns, campaignId = null, onClose
   )
 }
 
+
+/**
+ * How long a new campaign towards `main` should run, from the training so far; null until
+ * loaded, or for a goal that suggestions cannot be made for (no dated running race).
+ */
+function useCampaignLength(main: Goal | null): CampaignLength | null {
+  const suggestible = !!main?.date && canSuggest(main)
+  const { data: overview } = useApi<TrainingOverview>(suggestible ? '/training' : null)
+  const { data: efforts, error } = useApi<BestEffortRow[]>(suggestible ? `/best-efforts?sport=${encodeURIComponent(effortSport(main!.sport))}` : null)
+  return useMemo(
+    () =>
+      suggestible && overview && (efforts || error)
+        ? suggestCampaignLength(main, overview.activities, { efforts: efforts ?? [], maxHr: overview.thresholds.max_hr })
+        : null,
+    [suggestible, overview, efforts, error, main],
+  )
+}
+
 /** Start or edit a campaign: its goals, its period and its name ("Road to …" by default). */
 export function CampaignSheet({ visible, campaign, goals, goal = null, onClose, onSaved }: {
   visible: boolean
@@ -208,6 +231,14 @@ export function CampaignSheet({ visible, campaign, goals, goal = null, onClose, 
   // Goals of other campaigns stay there
   const choices = useMemo(() => goals.filter((g) => g.campaign_id === null || g.campaign_id === campaign?.id), [goals, campaign])
   const main = mainGoal(goals.filter((g) => form.goalIds.includes(g.id)))
+  const length = useCampaignLength(visible && !campaign ? main : null)
+  const suggestedStart = length ? formatDate(length.start) : null
+  const suggestedEnd = length ? formatDate(length.end) : null
+  // Until the dates are changed by hand, they follow the suggestion
+  useEffect(() => {
+    if (suggestedStart && suggestedEnd && !datesTouched) setForm((f) => ({ ...f, start: suggestedStart, end: suggestedEnd }))
+  }, [suggestedStart, suggestedEnd, datesTouched])
+  const followsSuggestion = form.start === suggestedStart && form.end === suggestedEnd
 
   const toggleGoal = (id: number) =>
     setForm((f) => {
@@ -277,6 +308,18 @@ export function CampaignSheet({ visible, campaign, goals, goal = null, onClose, 
         <DateField label="First day" value={form.start} onChange={setDate('start')} style={{ flex: 1 }} />
         <DateField label="Last day" value={form.end} onChange={setDate('end')} style={{ flex: 1 }} />
       </View>
+      {length && (
+        <View style={{ gap: 6, padding: 10, borderRadius: 8, backgroundColor: `${c.primary}14` }}>
+          <T style={{ fontSize: 13 }}>
+            <T style={{ fontSize: 13, fontWeight: '700' }}>Suggested: {length.weeks} weeks</T>, {suggestedStart} – {suggestedEnd}. {length.reason}
+          </T>
+          {!followsSuggestion && (
+            <View style={{ flexDirection: 'row' }}>
+              <Button title="Use these dates" variant="text" onPress={() => setForm((f) => ({ ...f, start: suggestedStart!, end: suggestedEnd! }))} />
+            </View>
+          )}
+        </View>
+      )}
       <Field label="Notes" value={form.notes} onChangeText={(v) => setForm((f) => ({ ...f, notes: v }))} multiline />
     </FormSheet>
   )

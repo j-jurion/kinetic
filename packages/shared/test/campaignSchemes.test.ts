@@ -8,7 +8,9 @@ import {
   sameScheme,
   schemeText,
   schemeWeeks,
+  suggestCampaignLength,
   suggestSchemes,
+  usualCampaignWeeks,
 } from '../src/campaignSchemes'
 import { ON_TRACK_CHANCE } from '../src/fitnessProjection'
 import { campaignSuggestedWeek, LIGHT_WEEK_FACTOR, MIN_WEEK_METERS, phaseRamp, rampedVolume, TAPER_FACTORS } from '../src/suggestedWeek'
@@ -221,6 +223,72 @@ describe('suggestSchemes', () => {
     expect(result.chosen!.peakMeters).toBeLessThanOrEqual(33000)
     expect(sameScheme(result.chosen!.scheme, chosen)).toBe(true)
     expect(sameScheme(result.schemes[2].scheme, chosen)).toBe(false)
+  })
+})
+
+describe('suggestCampaignLength', () => {
+  const runner = history()
+  const race = (fields: Partial<Goal> = {}) => goal({ campaign_id: null, ...fields })
+
+  it('knows the usual build-up per distance', () => {
+    expect(usualCampaignWeeks(5000)).toEqual({ usual: 8, least: 6 })
+    expect(usualCampaignWeeks(21097.5)).toEqual({ usual: 12, least: 10 })
+    expect(usualCampaignWeeks(42195)).toEqual({ usual: 16, least: 12 })
+    expect(usualCampaignWeeks(100000)).toEqual({ usual: 20, least: 16 })
+  })
+
+  it('suggests nothing without a dated running race, or after race day', () => {
+    expect(suggestCampaignLength(race({ date: null }), runner.activities, { today: TODAY })).toBeNull()
+    expect(suggestCampaignLength(race({ sport: 'cycling' }), runner.activities, { today: TODAY })).toBeNull()
+    expect(suggestCampaignLength(race({ date: '2025-12-01' }), runner.activities, { today: TODAY })).toBeNull()
+  })
+
+  it('without a target: the usual weeks for the distance, ending on race day', () => {
+    const s = suggestCampaignLength(race(), runner.activities, { today: TODAY })!
+    expect(s.weeks).toBe(12)
+    expect(dayKey(s.end)).toBe('2026-04-26')
+    expect(dayKey(s.start)).toBe('2026-02-02')
+    expect(s.start.getDay()).toBe(1)
+    expect(s.chance).toBeNull()
+    expect(s.reason).toBe('The usual build-up for the distance.')
+  })
+
+  it('takes longer to come back from a quiet spell', () => {
+    // 50 km a week for months, then 15 km a week the last 4 weeks
+    const recent = addDays(TODAY, -28)
+    const comeback = [
+      ...history(50000).activities.filter((a) => new Date(a.date) < recent),
+      ...history(15000).activities.filter((a) => new Date(a.date) >= recent),
+    ]
+    const s = suggestCampaignLength(race({ date: '2026-07-26' }), comeback, { today: TODAY })!
+    expect(s.weeks).toBeGreaterThan(12)
+    expect(s.reason).toMatch(/^Time to build from 15 km a week to about 49.5 km/)
+  })
+
+  it('takes all the weeks left when the race is close', () => {
+    const s = suggestCampaignLength(race({ date: '2026-02-15' }), runner.activities, { today: TODAY })!
+    expect(s.weeks).toBe(6)
+    expect(s.start <= TODAY).toBe(true)
+    expect(s.reason).toMatch(/^Only 6 weeks left/)
+  })
+
+  it('with a reachable target: the usual length, on track', () => {
+    const target = race({ target_seconds: 2 * 3600 + 5 * 60 })
+    const s = suggestCampaignLength(target, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
+    expect(s.weeks).toBe(12)
+    expect(s.verdict).toBe('on_track')
+    expect(s.chance!).toBeGreaterThanOrEqual(ON_TRACK_CHANCE)
+    expect(s.options.map((o) => o.weeks)).toEqual([10, 12, 14, 16])
+    expect(s.reason).toMatch(/on track for 2:05:00/)
+  })
+
+  it('with an unreachable target: no longer than more weeks still help, and says so', () => {
+    const fast = race({ target_seconds: 3600 + 30 * 60 })
+    const s = suggestCampaignLength(fast, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
+    expect(s.verdict).toBe('unlikely')
+    const best = Math.max(...s.options.map((o) => o.chance!))
+    expect(s.chance!).toBeGreaterThanOrEqual(best - 0.05)
+    expect(s.reason).toMatch(/chance of 1:30:00: unlikely\.$/)
   })
 })
 

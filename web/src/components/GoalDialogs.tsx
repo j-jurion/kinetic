@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Checkbox, Chip, Dialog, DialogContent, FormControlLabel, InputAdornment, MenuItem, TextField } from '@mui/material'
-import { api } from '../lib/api'
+import { api, qs } from '../lib/api'
 import { DateField } from './DateField'
-import { SPORTS, distanceLabel, sportLabel } from '@kinetic/shared/format'
+import { SPORTS, distanceLabel, formatDate, sportLabel } from '@kinetic/shared/format'
+import { suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
+import type { CampaignLength } from '@kinetic/shared/campaignSchemes'
+import { effortSport } from '@kinetic/shared/campaignTools'
+import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
@@ -24,7 +28,7 @@ import {
 import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
 import { invalidTime } from '@kinetic/shared/forms'
 import { TIME_RULE } from '@kinetic/shared/time'
-import type { Campaign, Goal, GoalKind, GoalPriority } from '@kinetic/shared/types'
+import type { BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, TrainingOverview } from '@kinetic/shared/types'
 import { Toggle } from './ChartCard'
 import { useNotify } from './Notify'
 
@@ -256,6 +260,35 @@ interface CampaignDialogProps {
 }
 
 /** Start or edit a campaign: its goals, its period and its name ("Road to …" by default). */
+/**
+ * How long a new campaign towards `main` should run, from the training so far; null until
+ * loaded, or for a goal that suggestions cannot be made for (no dated running race).
+ */
+function useCampaignLength(main: Goal | null): CampaignLength | null {
+  const suggestible = !!main?.date && canSuggest(main)
+  const sport = suggestible ? effortSport(main!.sport) : null
+  const [overview, setOverview] = useState<TrainingOverview | null>(null)
+  const [efforts, setEfforts] = useState<{ sport: string; rows: BestEffortRow[] } | null>(null)
+  useEffect(() => {
+    if (!suggestible || overview) return
+    api.get<TrainingOverview>('/training').then(setOverview).catch(() => undefined)
+  }, [suggestible, overview])
+  useEffect(() => {
+    if (!sport || efforts?.sport === sport) return
+    api
+      .get<BestEffortRow[]>(`/best-efforts${qs({ sport })}`)
+      .then((rows) => setEfforts({ sport, rows }))
+      .catch(() => setEfforts({ sport, rows: [] }))
+  }, [sport, efforts])
+  return useMemo(
+    () =>
+      suggestible && overview && efforts?.sport === sport
+        ? suggestCampaignLength(main, overview.activities, { efforts: efforts.rows, maxHr: overview.thresholds.max_hr })
+        : null,
+    [suggestible, overview, efforts, sport, main],
+  )
+}
+
 export function CampaignDialog({ open, campaign, goals, goal = null, onClose, onSaved }: CampaignDialogProps) {
   const notify = useNotify()
   const [form, setForm] = useState<CampaignForm>(campaignForm(null))
@@ -276,6 +309,14 @@ export function CampaignDialog({ open, campaign, goals, goal = null, onClose, on
   )
   const picked = goals.filter((g) => form.goalIds.includes(g.id))
   const main = mainGoal(picked)
+  const length = useCampaignLength(open && !campaign ? main : null)
+  const suggestedStart = length ? formatDate(length.start) : null
+  const suggestedEnd = length ? formatDate(length.end) : null
+  // Until the dates are changed by hand, they follow the suggestion
+  useEffect(() => {
+    if (suggestedStart && suggestedEnd && !datesTouched) setForm((f) => ({ ...f, start: suggestedStart, end: suggestedEnd }))
+  }, [suggestedStart, suggestedEnd, datesTouched])
+  const followsSuggestion = form.start === suggestedStart && form.end === suggestedEnd
 
   const toggleGoal = (id: number) =>
     setForm((f) => {
@@ -347,6 +388,18 @@ export function CampaignDialog({ open, campaign, goals, goal = null, onClose, on
           <DateField label="First day" value={form.start} onChange={setDate('start')} className="flex-1" />
           <DateField label="Last day" value={form.end} onChange={setDate('end')} className="flex-1" />
         </div>
+        {length && (
+          <div className="campaign-length text-body2">
+            <span>
+              <b>Suggested: {length.weeks} weeks</b>, {suggestedStart} – {suggestedEnd}. {length.reason}
+            </span>
+            {!followsSuggestion && (
+              <Button size="small" onClick={() => setForm((f) => ({ ...f, start: suggestedStart!, end: suggestedEnd! }))}>
+                Use these dates
+              </Button>
+            )}
+          </div>
+        )}
         <TextField label="Notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} multiline minRows={2} className="w-full" />
         <div className="row justify-end gap-2 w-full">
           <Button color="inherit" onClick={onClose}>
