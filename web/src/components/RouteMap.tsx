@@ -12,9 +12,10 @@ export const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 export const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 
-export function baseMap(el: HTMLElement): L.Map {
-  const map = L.map(el, { center: [50.85, 4.35], zoom: 8 })
-  L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }).addTo(map)
+/** A map in the element; `tiles: false` leaves choosing the base layer to the caller. */
+export function baseMap(el: HTMLElement, { tiles = true, ...options }: { tiles?: boolean } & L.MapOptions = {}): L.Map {
+  const map = L.map(el, { center: [50.85, 4.35], zoom: 8, ...options })
+  if (tiles) L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }).addTo(map)
   // Leaflet measures its container once; re-measure whenever the layout resizes it.
   const observer = new ResizeObserver(() => map.invalidateSize())
   observer.observe(el)
