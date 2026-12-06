@@ -25,7 +25,7 @@ import { FriendPicker } from '../../components/FriendPicker'
 import { Medal, SportIcon } from '../../components/Icon'
 import { useNotify } from '../../components/Notify'
 import { ActivityBreakdown } from '../../components/RaceBreakdown'
-import { ActivityBadges } from '../../components/ActivityBadges'
+import { ActivityBadgeChips } from '../../components/ActivityBadges'
 import { ActivityPlanChips } from '../../components/goals/PlanHooks'
 import { RaceResultSheet } from '../../components/RaceResultSheet'
 import { RouteMap } from '../../components/RouteMap'
@@ -218,13 +218,13 @@ export default function ActivityScreen() {
           <View style={{ flex: 1, gap: 3 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <T style={{ fontSize: 20, fontWeight: '800', flexShrink: 1 }}>{a.name}</T>
-              <ActivityBadges badges={detail.badges} size={20} />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <T muted style={{ fontSize: 12 }}>{formatDate(a.date)}</T>
               <KindChip activity={a} />
               <T muted style={{ fontSize: 12 }}>{sportLabel(sport)}</T>
             </View>
+            <ActivityBadgeChips badges={detail.badges} />
             <ActivityPlanChips activityId={activityId} />
           </View>
         </View>
