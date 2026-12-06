@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { activityPagePath, activityTotalsPath, appendPage, byMonth, hours, km, monthSummary, monthTitle, nextPageCursor, totals } from '../src/activityList'
+import { activityPagePath, activityTotalsPath, appendPage, byMonth, filterRaces, hours, km, monthSummary, monthTitle, nextPageCursor, totals } from '../src/activityList'
 import { dashboardSince } from '../src/dashboard'
 import { activity } from './factories'
+import type { RaceRow } from '../src/types'
 
 describe('activity list', () => {
   it('counts a multisport leg only when its event is not listed', () => {
@@ -58,5 +59,41 @@ describe('dashboard window', () => {
   it('starts on 1 January of last year', () => {
     expect(dashboardSince(new Date(2026, 10, 24))).toBe('2025-01-01')
     expect(dashboardSince(new Date(2026, 0, 1))).toBe('2025-01-01')
+  })
+})
+
+describe('race list filters', () => {
+  const race = (fields: Parameters<typeof activity>[0], notes: string | null = null): RaceRow => ({
+    has_result: notes !== null,
+    official_time_seconds: null, bib_number: null, age_group: null, overall_rank: null, overall_total: null,
+    gender_rank: null, gender_total: null, age_group_rank: null, age_group_total: null, results_url: null, notes,
+    splits: [],
+    activity: activity({ kind: 'race', ...fields }),
+    parent_sport: null,
+  })
+  const rotterdam = race({ name: 'Rotterdam Marathon', sport: 'running', date: '2026-04-12T09:00:00' }, 'Hot day')
+  const trail = race({ name: 'Ardennes Trail', sport: 'trail_running', date: '2025-10-04T08:00:00', notes: 'Muddy' })
+  const tri = race({ name: 'Olympic tri', sport: 'triathlon', date: '2026-06-20T08:00:00' })
+  const all = [rotterdam, trail, tri]
+  const names = (rows: RaceRow[]) => rows.map((r) => r.activity.name)
+
+  it('keeps everything without filters', () => {
+    expect(filterRaces(all, { sport: '', year: null, search: '' })).toEqual(all)
+  })
+
+  it('filters by sport, sport group and umbrella sport', () => {
+    expect(names(filterRaces(all, { sport: 'running', year: null, search: '' }))).toEqual(['Rotterdam Marathon'])
+    expect(names(filterRaces(all, { sport: 'all_running', year: null, search: '' }))).toEqual(['Rotterdam Marathon', 'Ardennes Trail'])
+    expect(names(filterRaces(all, { sport: 'multisport', year: null, search: '' }))).toEqual(['Olympic tri'])
+  })
+
+  it('filters by year', () => {
+    expect(names(filterRaces(all, { sport: '', year: 2025, search: '' }))).toEqual(['Ardennes Trail'])
+  })
+
+  it('needs every search word in the name or notes, case ignored', () => {
+    expect(names(filterRaces(all, { sport: '', year: null, search: 'muddy ARDENNES' }))).toEqual(['Ardennes Trail'])
+    expect(names(filterRaces(all, { sport: '', year: null, search: 'hot' }))).toEqual(['Rotterdam Marathon'])
+    expect(filterRaces(all, { sport: '', year: null, search: 'rotterdam trail' })).toEqual([])
   })
 })
