@@ -13,8 +13,10 @@
 // Nothing is stored: everything follows from the activities, best efforts and maximum heart rate.
 
 import { parseDate } from './format'
-import { canPredict, PREDICTION_WINDOW_WEEKS, predictToday, volumeExponent, weeklyRunning } from './campaignTools'
-import { RIEGEL_EXPONENT } from './performance'
+import { canPredict, predictFrom, PREDICTION_WINDOW_WEEKS, SOURCE_WEEKS, sourceSports, weeklyRunning } from './campaignTools'
+import { DEFAULT_GAIN, fitnessBenefit, fitnessFactor } from './fitnessGain'
+
+export { DEFAULT_GAIN, FITNESS_SATURATION, fitnessBenefit, fitnessFactor, MAX_CHANGE } from './fitnessGain'
 import { addDays, dayKey, FITNESS_DAYS, fitnessSeries, speedOf, startOfDay, topLevel } from './training'
 import type { BestEffortRow, Goal, TrainingActivity } from './types'
 
@@ -27,18 +29,12 @@ export const MIN_RUN_METERS = 3000
 export const MIN_RESERVE_SHARE = 0.5
 /** Resting heart rate assumed for the heart-rate reserve: it is not recorded. */
 export const RESTING_HR = 50
-/** Fitness at which the benefit of more fitness has run 63% of its course: gains diminish. */
-export const FITNESS_SATURATION = 80
-/** Speed gain per unit of fitness benefit (log of time) without own history: about 5% from CTL 30 to 60. */
-export const DEFAULT_GAIN = 0.003
 /** How far the gain of runners spreads around the default (one standard deviation). */
 export const GAIN_SPREAD = 0.0015
 /** The gain is never below 0 (fitness making slower) or above this. */
 export const MAX_GAIN = 0.008
 /** Fewer points than this and the default gain is used as it is. */
 export const MIN_POINTS = 8
-/** The most fitness changes a projection, faster or slower. */
-export const MAX_CHANGE = 0.08
 /** Weeks ahead the back-test projects, the length of a typical campaign. */
 export const BACKTEST_WEEKS = 12
 /** Back-test samples needed before its error sets the range. */
@@ -58,8 +54,6 @@ const RUNNING = new Set(['running', 'trail_running'])
 
 // ── Performance and fitness ──────────────────────────────────────────────────
 
-/** What fitness is worth for speed: rises with CTL, less and less (saturating at FITNESS_SATURATION). */
-export const fitnessBenefit = (ctl: number) => FITNESS_SATURATION * (1 - Math.exp(-Math.max(0, ctl) / FITNESS_SATURATION))
 
 /**
  * How fast a run was for how hard it was: seconds per 10 km at its speed (grade-adjusted on
@@ -181,11 +175,6 @@ export function calibrate(points: PerformancePoint[]): Calibration {
   return { gain, personalGain, personalError, weight, points: points.length, source }
 }
 
-/** Factor on a time for going from one fitness to another: below 1 is faster, within MAX_CHANGE. */
-export function fitnessFactor(gain: number, ctlFrom: number, ctlTo: number): number {
-  const factor = Math.exp(-gain * (fitnessBenefit(ctlTo) - fitnessBenefit(ctlFrom)))
-  return Math.min(1 + MAX_CHANGE, Math.max(1 - MAX_CHANGE, factor))
-}
 
 // ── Back-test ────────────────────────────────────────────────────────────────
 
@@ -258,10 +247,11 @@ export interface Projection {
   high: number
   /** Standard deviation of the projection, as the log of time. */
   spread: number
-  /** The prediction today, from the same efforts. */
+  /** The prediction today, from the same efforts with today's fitness and running. */
   todaySeconds: number
   ctlToday: number
-  /** Fitness on the day of the effort the prediction comes from: the speed it showed. */
+  /** The effort the projection starts from, and the fitness on its day: the speed it showed. */
+  source: BestEffortRow
   ctlSource: number
   /** Fitness on the morning of race day. */
   ctlRace: number
@@ -308,10 +298,12 @@ export function projectFitness(ctlToday: number, plannedWeeklyMeters: number[], 
 }
 
 /**
- * A running goal's finish time on `raceDay` if the planned running is done: the prediction
- * from the recent fastest effort, faster or slower by how the fitness the plan leads to differs
- * from the fitness on that effort's day (as learned from the history), with the endurance for the distance of the weekly running before the race.
- * Null when no prediction can be made.
+ * A running goal's finish time on `raceDay` if the planned running is done. Every effort of
+ * the last SOURCE_WEEKS near the race distance (road efforts for a road race) predicts it with
+ * Riegel's formula, faster or slower by how the fitness the plan leads to differs from the
+ * fitness on the effort's day (as learned from the history), and with the endurance the
+ * weekly running before the race gives; the fastest prediction counts, as most efforts are
+ * not all-out. Null when no effort can predict it.
  */
 export function projectFinish(
   goal: Pick<Goal, 'kind' | 'sport' | 'distance_meters'>,
@@ -323,14 +315,18 @@ export function projectFinish(
   const today = startOfDay(options.today ?? new Date())
   if (!canPredict(goal)) return null
   const distance = goal.distance_meters!
-  const now = predictToday(goal, efforts, today, activities)
-  if (!now) return null
+  const until = addDays(today, 1)
+  const from = addDays(until, -SOURCE_WEEKS * 7)
+  const sports = sourceSports(goal.sport)
+  const candidates = efforts.filter((e) => {
+    const d = parseDate(e.date)
+    return sports.has(e.sport) && d !== null && d >= from && d < until
+  })
   const series = fitnessSeries(activities, today)
   const ctlToday = series.length ? series[series.length - 1].ctl : 0
-  // The effort shows the speed at the fitness of its day; fitness moves on from there
-  const sourceDay = parseDate(now.source.date)
   const ctlBy = new Map(series.map((d) => [dayKey(d.date), d.ctl]))
-  const ctlSource = (sourceDay && ctlMorning(ctlBy, sourceDay)) ?? ctlToday
+  // An effort shows the speed at the fitness of its day; fitness moves on from there
+  const ctlOn = (day: Date) => ctlMorning(ctlBy, day)
 
   const days = Math.max(0, Math.round((startOfDay(raceDay).getTime() - today.getTime()) / 86400000) - 1)
   const weeks = Math.ceil(days / 7)
@@ -350,9 +346,13 @@ export function projectFinish(
   const points = options.calibration && options.backtest ? null : performanceHistory(activities, options.maxHr ?? null, today)
   const calibration = options.calibration ?? calibrate(points!)
   const test = options.backtest ?? backtest(points!)
-  const factor = fitnessFactor(calibration.gain, ctlSource, ctlRace)
-  const exponent = distance > now.source.distance_meters ? volumeExponent(distance, weeklyMeters) : RIEGEL_EXPONENT
-  const seconds = now.source.duration_seconds * factor * (distance / now.source.distance_meters) ** exponent
+
+  // The fastest prediction of the efforts, each brought to the fitness and running then
+  const race = predictFrom(candidates, distance, weeklyMeters, { ctlOn, ctl: ctlRace, gain: calibration.gain })
+  const now = predictFrom(candidates, distance, weeklyRunning(activities, until), { ctlOn, ctl: ctlToday, gain: calibration.gain })
+  if (!race || !now) return null
+  const raceDayOfSource = parseDate(race.source.date)
+  const seconds = race.seconds
   const spread = projectionSpread(test, weeks)
 
   return {
@@ -362,9 +362,10 @@ export function projectFinish(
     spread,
     todaySeconds: now.seconds,
     ctlToday,
-    ctlSource,
+    source: race.source,
+    ctlSource: (raceDayOfSource && ctlOn(raceDayOfSource)) ?? ctlToday,
     ctlRace,
-    fitnessFactor: factor,
+    fitnessFactor: race.factor,
     weeklyMeters,
     weeks,
     calibration,
