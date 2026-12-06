@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { campaignSuggestedWeek, dashboardCampaign, matchRuns, paceRange, paceSourceText, runningHistory, suggestedWeek, trainingPaces } from '../src/suggestedWeek'
-import type { SuggestedWeek } from '../src/suggestedWeek'
+import { HARD_SESSIONS, MATCH_SHARE, campaignSuggestedWeek, dashboardCampaign, matchRuns, runPace, paceRange, paceSourceText, runningHistory, suggestedWeek, trainingPaces } from '../src/suggestedWeek'
+import type { SessionType, SuggestedWeek } from '../src/suggestedWeek'
 import { addDays, dayKey } from '../src/training'
 import type { Campaign, Goal, TrainingActivity } from '../src/types'
 import { bestEffort, trainingActivity } from './factories'
@@ -151,7 +151,7 @@ describe('suggestedWeek', () => {
 
   it('ticks off sessions with this week’s runs and leaves out excluded ones', () => {
     const today = day(2026, 2, 6)
-    const tempo = at(day(2026, 2, 3), { intensity: 'tempo', name: 'Tempo Tuesday', distance_meters: 9000 })
+    const tempo = at(day(2026, 2, 3), { intensity: 'tempo', name: 'Tempo Tuesday', distance_meters: 9000, moving_seconds: 2520 })
     const long = at(day(2026, 2, 5), { kind: 'training', name: 'Long one', distance_meters: 14000 })
     const gone = at(day(2026, 2, 6), { intensity: 'easy', distance_meters: 6000 })
     const w = week(today, [...before(new Date(2026, 1, 2)), tempo, long, gone], goal(), { excludedIds: new Set([gone.id]) })
@@ -163,25 +163,62 @@ describe('suggestedWeek', () => {
 })
 
 describe('matchRuns', () => {
-  const sessions = [
-    { type: 'long' as const, meters: 20000 },
-    { type: 'tempo' as const, meters: 9000 },
-    { type: 'easy' as const, meters: 8000 },
-  ]
-  it('matches by kind first, then by distance, and keeps the rest as extra', () => {
+  // Easy pace from 5:10 /km: hard sessions want a faster average
+  const session = (type: SessionType, meters: number) => ({
+    type,
+    meters,
+    minMeters: meters * MATCH_SHARE[type],
+    maxPace: HARD_SESSIONS.has(type) ? 310 : null,
+  })
+  const sessions = [session('long', 20000), session('race_pace', 9000), session('easy', 8000)]
+  const fast = { avg_speed_ms: 1000 / 280 }
+  it('matches by intensity first, then by distance, and keeps the rest as extra', () => {
     const runs = [
       at(day(2026, 2, 2), { intensity: 'easy', distance_meters: 8000 }),
-      at(day(2026, 2, 3), { intensity: 'interval', distance_meters: 10000 }),
-      at(day(2026, 2, 4), { kind: 'training', distance_meters: 7000 }),
-      at(day(2026, 2, 5), { kind: 'training', distance_meters: 6000 }),
+      at(day(2026, 2, 3), { intensity: 'tempo', distance_meters: 10000, ...fast }),
+      at(day(2026, 2, 4), { distance_meters: 7000 }),
+      at(day(2026, 2, 5), { distance_meters: 6000 }),
     ]
     const { done, extra } = matchRuns(sessions, runs)
     expect(done.map((d) => d?.id)).toEqual([undefined, runs[1].id, runs[0].id])
     expect(extra.map((e) => e.id)).toEqual([runs[2].id, runs[3].id])
   })
-  it('counts a run nearly as long as the long run as the long run', () => {
-    const { done } = matchRuns(sessions, [at(day(2026, 2, 7), { distance_meters: 16000 })])
-    expect(done[0]).not.toBeNull()
+  it('needs 80% of the long run', () => {
+    expect(matchRuns(sessions, [at(day(2026, 2, 7), { distance_meters: 16000 })]).done[0]).not.toBeNull()
+    const short = matchRuns(sessions, [at(day(2026, 2, 7), { distance_meters: 15000 })])
+    expect(short.done[0]).toBeNull()
+    // Still long enough for the easy run
+    expect(short.done[2]).not.toBeNull()
+  })
+  it('needs 70% of an easy run', () => {
+    expect(matchRuns(sessions, [at(day(2026, 2, 7), { distance_meters: 5500 })]).extra).toHaveLength(1)
+    expect(matchRuns(sessions, [at(day(2026, 2, 7), { distance_meters: 5600 })]).done[2]).not.toBeNull()
+  })
+  it('does not count a short hard run, a trail race or a tempo run, for a longer hard session', () => {
+    for (const fields of [{ kind: 'race', sport: 'trail_running' }, { intensity: 'tempo' }]) {
+      const { done, extra } = matchRuns(sessions, [at(day(2026, 2, 7), { distance_meters: 5000, ...fast, ...fields })])
+      expect(done.every((d) => d === null)).toBe(true)
+      expect(extra).toHaveLength(1)
+    }
+  })
+  it('needs a hard session faster than easy pace, grade-adjusted when known', () => {
+    const slow = at(day(2026, 2, 7), { intensity: 'tempo', distance_meters: 9000, avg_speed_ms: 1000 / 340 })
+    expect(matchRuns(sessions, [slow]).done[1]).toBeNull()
+    const hilly = { ...slow, grade_adjusted_speed: 1000 / 300 }
+    expect(matchRuns(sessions, [hilly]).done[1]).not.toBeNull()
+  })
+  it('counts an easy race as an easy run', () => {
+    const { done } = matchRuns(sessions, [at(day(2026, 2, 7), { kind: 'race', intensity: 'easy', distance_meters: 8000 })])
+    expect(done[2]).not.toBeNull()
+  })
+})
+
+describe('runPace', () => {
+  it('prefers grade-adjusted speed, then the average, then distance over moving time', () => {
+    expect(runPace({ distance_meters: 10000, moving_seconds: 3000, avg_speed_ms: 4, grade_adjusted_speed: 5 })).toBe(200)
+    expect(runPace({ distance_meters: 10000, moving_seconds: 3000, avg_speed_ms: 4, grade_adjusted_speed: null })).toBe(250)
+    expect(runPace({ distance_meters: 10000, moving_seconds: 3000, avg_speed_ms: null, grade_adjusted_speed: null })).toBe(300)
+    expect(runPace({ distance_meters: null, moving_seconds: 0, avg_speed_ms: null, grade_adjusted_speed: null })).toBeNull()
   })
 })
 

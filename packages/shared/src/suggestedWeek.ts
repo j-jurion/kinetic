@@ -53,6 +53,24 @@ export const SESSION_LABELS: Record<SessionType, string> = {
 /** Hard sessions, which want an easy day between them. */
 export const HARD_SESSIONS = new Set<SessionType>(['tempo', 'intervals', 'race_pace'])
 
+/** Share of a session's planned distance a run must cover to tick it off. */
+export const MATCH_SHARE: Record<SessionType, number> = {
+  easy: 0.7,
+  recovery: 0.7,
+  shakeout: 0.7,
+  long: 0.8,
+  tempo: 0.8,
+  intervals: 0.8,
+  race_pace: 0.8,
+  race: 0.9,
+}
+
+/** How runs tick off sessions, to show under them. */
+export const MATCHING_TEXT =
+  'A run ticks off a session when it covers at least 70% of an easy run, 80% of a long run or hard session, and for a hard ' +
+  'session averages faster than easy pace (grade-adjusted on hills). Set a run\'s intensity to tempo or interval to tick off ' +
+  'the matching hard session.'
+
 export interface SessionDone {
   id: number
   name: string
@@ -67,6 +85,10 @@ export interface SuggestedSession {
   meters: number
   /** What to run: "8 km at 5:20–5:50 /km". */
   detail: string
+  /** The least distance a run needs to tick it off (MATCH_SHARE of `meters`). */
+  minMeters: number
+  /** For a hard session with paces, the slowest average pace in s/km that ticks it off: the fast end of easy pace. */
+  maxPace: number | null
   /** The run this week that did it, or null while still to do. */
   done: SessionDone | null
 }
@@ -270,7 +292,14 @@ export function suggestedWeek(
   // Sessions
   const sessions: Omit<SuggestedSession, 'done'>[] = []
   const add = (type: SessionType, meters: number, detail: string, title = SESSION_LABELS[type]) =>
-    sessions.push({ type, title, meters: half(meters), detail })
+    sessions.push({
+      type,
+      title,
+      meters: half(meters),
+      detail,
+      minMeters: half(meters) * MATCH_SHARE[type],
+      maxPace: HARD_SESSIONS.has(type) && paces ? paces.easy[0] : null,
+    })
   const weekInPhase = week - phase.firstWeek
   const short = raceMeters <= SHORT_RACE
 
@@ -382,24 +411,53 @@ const KIND_SESSIONS: Record<string, SessionType[]> = {
   race: ['race', 'race_pace', 'intervals', 'tempo'],
   recovery: ['recovery', 'shakeout', 'easy'],
 }
-/** The sessions a run names: a race by its kind, any other run by its intensity. */
+const EASY_INTENSITIES = new Set(['easy', 'recovery'])
+/** The sessions a run names: a race by its kind (unless run easy), any other run by its intensity. */
 const sessionsOf = (run: Pick<TrainingActivity, 'kind' | 'intensity'>) =>
-  KIND_SESSIONS[run.kind === 'race' ? 'race' : (run.intensity ?? '')]
+  KIND_SESSIONS[run.kind === 'race' && !EASY_INTENSITIES.has(run.intensity ?? '') ? 'race' : (run.intensity ?? '')]
 const EASY_SESSIONS: SessionType[] = ['easy', 'shakeout', 'recovery']
 
+type MatchRun = Pick<
+  TrainingActivity,
+  'id' | 'name' | 'date' | 'kind' | 'intensity' | 'distance_meters' | 'avg_speed_ms' | 'moving_seconds' | 'grade_adjusted_speed'
+>
+
+/** A run's average pace in s/km, grade-adjusted when known (trail runs), or null without one. */
+export function runPace(run: Pick<MatchRun, 'distance_meters' | 'avg_speed_ms' | 'moving_seconds' | 'grade_adjusted_speed'>): number | null {
+  const speed =
+    run.grade_adjusted_speed && run.grade_adjusted_speed > 0
+      ? run.grade_adjusted_speed
+      : run.avg_speed_ms && run.avg_speed_ms > 0
+        ? run.avg_speed_ms
+        : run.distance_meters && run.moving_seconds > 0
+          ? run.distance_meters / run.moving_seconds
+          : null
+  return speed ? 1000 / speed : null
+}
+
 /**
- * Which run did which session: first runs whose kind or intensity names a session (a race,
- * a tempo run), then the rest by distance: one nearly as long as the long run does it, any other an
- * easy session. Runs left over are extra.
+ * Whether a run does a session: it covers the session's least distance, and for a hard
+ * session averages faster than easy pace (when both paces are known).
+ */
+export function runFits(session: Pick<SuggestedSession, 'minMeters' | 'maxPace'>, run: Parameters<typeof runPace>[0]): boolean {
+  if ((run.distance_meters || 0) < session.minMeters) return false
+  const pace = session.maxPace === null ? null : runPace(run)
+  return pace === null || pace <= session.maxPace!
+}
+
+/**
+ * Which run did which session: first runs whose kind or intensity names a session (a race, a
+ * tempo run), then the rest as a long run or an easy session. A run only does a session it
+ * fits (runFits): far enough, and fast enough for a hard one. Runs left over are extra.
  */
 export function matchRuns(
-  sessions: Pick<SuggestedSession, 'type' | 'meters'>[],
-  runs: Pick<TrainingActivity, 'id' | 'name' | 'date' | 'kind' | 'intensity' | 'distance_meters'>[],
+  sessions: Pick<SuggestedSession, 'type' | 'meters' | 'minMeters' | 'maxPace'>[],
+  runs: MatchRun[],
 ): { done: (SessionDone | null)[]; extra: SessionDone[] } {
   const done: (SessionDone | null)[] = sessions.map(() => null)
-  const take = (types: SessionType[], run: (typeof runs)[number]): boolean => {
+  const take = (types: SessionType[], run: MatchRun): boolean => {
     for (const type of types) {
-      const i = sessions.findIndex((s, j) => s.type === type && !done[j])
+      const i = sessions.findIndex((s, j) => s.type === type && !done[j] && runFits(s, run))
       if (i >= 0) {
         done[i] = { id: run.id, name: run.name, date: run.date, meters: run.distance_meters || 0 }
         return true
@@ -407,15 +465,14 @@ export function matchRuns(
     }
     return false
   }
-  const left = runs.filter((run) => !(sessionsOf(run) && take(sessionsOf(run), run)))
-  const extra: SessionDone[] = []
-  for (const run of left) {
-    const long = sessions.findIndex((s, j) => s.type === 'long' && !done[j])
-    const nearlyLong = long >= 0 && (run.distance_meters || 0) >= sessions[long].meters * 0.75
-    if (!take(nearlyLong ? ['long', ...EASY_SESSIONS] : EASY_SESSIONS, run)) {
-      extra.push({ id: run.id, name: run.name, date: run.date, meters: run.distance_meters || 0 })
-    }
-  }
+  // Named runs first, so a run without a name cannot take the session a named one was for. A
+  // run named as a hard one that does not fit its session does not count as an easy one either.
+  const named = runs.filter((run) => sessionsOf(run))
+  const unmatched = new Set(named.filter((run) => !take(sessionsOf(run), run)).map((run) => run.id))
+  for (const run of runs) if (!sessionsOf(run) && !take(['long', ...EASY_SESSIONS], run)) unmatched.add(run.id)
+  const extra = runs
+    .filter((run) => unmatched.has(run.id))
+    .map((run) => ({ id: run.id, name: run.name, date: run.date, meters: run.distance_meters || 0 }))
   return { done, extra }
 }
 
