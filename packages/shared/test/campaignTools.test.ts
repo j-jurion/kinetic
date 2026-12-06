@@ -124,11 +124,39 @@ describe('tune-up races', () => {
 })
 
 describe('predicted finish', () => {
-  it('extrapolates from the effort closest in distance', () => {
+  it('extrapolates from the effort that predicts the fastest time', () => {
     const p = predictFrom([effort(5000, 1200, '2026-02-01'), effort(21097.5, 5400, '2026-02-15'), effort(1000, 200, '2026-02-01')], MARATHON)!
     expect(p.source.distance_meters).toBe(21097.5)
     expect(p.seconds).toBeCloseTo(5400 * 2 ** 1.06, -1)
     expect(predictFrom([effort(1000, 200, '2026-02-01')], MARATHON)).toBeNull()
+    // A slow effort at the exact distance does not hide a fast one nearby
+    const fast10k = predictFrom([effort(21097.5, 8000, '2026-02-15'), effort(10000, 2500, '2026-02-01')], 21097.5)!
+    expect(fast10k.source.distance_meters).toBe(10000)
+    expect(fast10k.seconds).toBeCloseTo(2500 * 2.10975 ** 1.06, -1)
+  })
+  it('leaves trail runs out of a road prediction', () => {
+    const trail = { ...effort(21097.5, 8300, '2026-02-15'), sport: 'trail_running' } as BestEffortRow
+    const road = effort(21097.5, 5760, '2025-11-01')
+    const runs = [{ date: '2026-02-01T08:00:00', sport: 'running', distance_meters: 10000, load: 50 }]
+    expect(predictToday(goal({ distance_meters: 21097.5 }), [trail, road], at(2026, 3, 1), runs)?.source).toBe(road)
+    expect(predictToday(goal({ sport: 'trail_running', distance_meters: 21097.5 }), [trail], at(2026, 3, 1), runs)?.source).toBe(trail)
+  })
+  it('looks back a year and corrects for the fitness since', () => {
+    const old = effort(21097.5, 5760, '2025-06-01')
+    const half = goal({ distance_meters: 21097.5 })
+    // Training steadily up to the effort, then nothing for months: slower now, within 8%
+    const daily = (from: Date, days: number, load: number) =>
+      Array.from({ length: days }, (_, i) => ({ date: `${new Date(from.getTime() + i * 864e5).toISOString().slice(0, 10)}T08:00:00`, sport: 'running', distance_meters: 8000, load }))
+    const fit = daily(new Date(Date.UTC(2025, 1, 1)), 120, 60)
+    const detrained = predictToday(half, [old], at(2026, 3, 1), fit)!
+    expect(detrained.source).toBe(old)
+    expect(detrained.factor).toBeGreaterThan(1)
+    expect(detrained.seconds).toBeLessThanOrEqual(5760 * 1.08 + 1)
+    // Fitter now than then: faster
+    const fitter = predictToday(half, [old], at(2026, 3, 1), [...daily(new Date(Date.UTC(2025, 4, 20)), 10, 30), ...daily(new Date(Date.UTC(2025, 11, 1)), 90, 80)])!
+    expect(fitter.factor).toBeLessThan(1)
+    // Without runs: only the last 12 weeks, as before
+    expect(predictToday(half, [old], at(2026, 3, 1))).toBeNull()
   })
   it('follows the campaign week by week', () => {
     const points = predictionTrend(goal(), { start_date: '2026-01-05', end_date: '2026-04-12' }, [
@@ -172,7 +200,8 @@ describe('weekly distance in the prediction', () => {
     expect(volumeText(low, MARATHON)).toBe('20 km a week, which adds 9 min')
     expect(volumeText(high, MARATHON)).toBe('70 km a week, enough for the distance')
     expect(volumeText({ ...high, weeklyMeters: null }, MARATHON)).toBeNull()
-    expect(predictionSummary(goal(), high)).toMatch(/^Predicted .*, from your best effort and 70 km a week over the last 12 weeks\.$/)
+    expect(predictionSummary(goal(), high)).toMatch(/^Predicted .*, from your best effort of the last year, adjusted to your fitness now, and 70 km a week\.$/)
+    expect(predictionSummary(goal(), { ...high, weeklyMeters: null })).toMatch(/^Predicted .*, from your best effort of the last 12 weeks\.$/)
   })
   it('follows the weekly distance week by week', () => {
     const efforts = [effort(21097.5, 5400, '2026-01-04')]
