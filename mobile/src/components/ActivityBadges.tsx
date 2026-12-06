@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native'
 import { badgeIcons, type ActivityBadge } from '@kinetic/shared/badges'
 import { Icon } from './Icon'
+import { T } from './ui'
 
 /** A medal with the place on it, for podium places: a ribbon above a disc with the number. */
 function PlaceMedal({ place, color, size, label }: { place: number; color: string; size: number; label: string }) {
@@ -29,6 +30,37 @@ export function ActivityBadges({ badges, size = 15 }: { badges: ActivityBadge[] 
           <Icon key={b.key} name={b.icon} size={size} color={b.color} label={b.title} />
         ),
       )}
+    </View>
+  )
+}
+
+/** An activity's badges spelled out, one chip each ("Personal record: 5 km in 19:30",
+ * "With Anna & Ben"), for its detail page: there is no hover on a phone to explain an icon. */
+export function ActivityBadgeChips({ badges }: { badges: ActivityBadge[] | undefined }) {
+  if (!badges?.length) return null
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {badges.map((badge, i) => {
+        const [b] = badgeIcons([badge])
+        return (
+          <View
+            key={i}
+            accessible
+            accessibilityLabel={b.title}
+            style={{
+              flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingLeft: 6, paddingRight: 8,
+              paddingVertical: 3, backgroundColor: `${b.color}24`, maxWidth: '100%',
+            }}
+          >
+            {b.place ? (
+              <PlaceMedal place={b.place} color={b.color} size={14} label="" />
+            ) : (
+              <Icon name={b.icon} size={13} color={b.color} />
+            )}
+            <T style={{ fontSize: 11, fontWeight: '600', flexShrink: 1 }}>{b.title}</T>
+          </View>
+        )
+      })}
     </View>
   )
 }

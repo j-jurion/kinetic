@@ -303,6 +303,29 @@ describe('timeline', () => {
     expect(year.today).toBeCloseTo(50, 0)
   })
 
+  it('stacks goals on the same day in extra rows under their lane', () => {
+    const spring = campaign({ id: 1, start_date: '2026-01-05', end_date: '2026-04-12' })
+    const overlap = campaign({ id: 2, start_date: '2026-03-01', end_date: '2026-05-31' })
+    const a = goal({ id: 10, campaign_id: 1, date: '2026-04-12' })
+    const b = goal({ id: 11, campaign_id: 1, date: '2026-04-12' })
+    const c = goal({ id: 12, campaign_id: 1, date: '2026-04-05' })
+    const d = goal({ id: 13, campaign_id: null, date: '2026-07-01' })
+    const e = goal({ id: 14, campaign_id: null, date: '2026-07-01' })
+    const layout = timelineLayout([spring, overlap], [a, b, c, d, e], at(2026, 2, 1))!
+    expect(layout.bars.map((bar) => [bar.campaign.id, bar.lane])).toEqual([
+      [1, 0],
+      [2, 2],
+    ])
+    expect(layout.markers.map((m) => [m.goal.id, m.lane])).toEqual([
+      [10, 0],
+      [11, 1],
+      [12, 0],
+      [13, 3],
+      [14, 4],
+    ])
+    expect(layout.lanes).toBe(5)
+  })
+
   it('shows a PR goal without a deadline on the day it was reached', () => {
     const pr = goal({ kind: 'pr', date: null, result_date: '2026-02-01T08:00:00', status: 'achieved' })
     const layout = timelineLayout([], [pr], at(2026, 3, 1))!
