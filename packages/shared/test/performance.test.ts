@@ -255,6 +255,7 @@ describe('multisport breakdown', () => {
     official_time_seconds: null, bib_number: null, age_group: null, overall_rank: null, overall_total: null,
     gender_rank: null, gender_total: null, age_group_rank: null, age_group_total: null, results_url: null, notes: null,
     splits: splits.map(([label, duration_seconds, order]) => ({ label, duration_seconds, order, rank: null })),
+    has_result: true,
     activity: activity({ id, date, sport: 'triathlon' }),
     parent_sport: null,
   })

@@ -411,15 +411,18 @@ export function ActivityDetailPage() {
       )}
       {detail.children.length >= 2 && <ActivityBreakdown activity={a} raceResult={detail.race_result} />}
 
-      <RaceResultsCard
-        activity={a}
-        result={detail.race_result}
-        onEdit={() => setRaceDialog(true)}
-        onDelete={async () => {
-          await api.delete(`/activities/${activityId}/race-result`)
-          load()
-        }}
-      />
+      {/* The race tag enables race results */}
+      {a.kind === 'race' && (
+        <RaceResultsCard
+          activity={a}
+          result={detail.race_result}
+          onEdit={() => setRaceDialog(true)}
+          onDelete={async () => {
+            await api.delete(`/activities/${activityId}/race-result`)
+            load()
+          }}
+        />
+      )}
 
       {a.has_route && (
         <div className="card w-full q-mb-md" style={{ padding: 0, overflow: 'hidden' }}>
