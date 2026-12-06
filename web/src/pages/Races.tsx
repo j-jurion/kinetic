@@ -2,7 +2,7 @@ import { ActivityBadges } from '../components/ActivityBadges'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
-import { activityTag, formatDate, formatDuration, kindLabel } from '@kinetic/shared/format'
+import { activityTag, formatDate, formatDistance, formatDuration, kindLabel } from '@kinetic/shared/format'
 import { formatRank } from '@kinetic/shared/forms'
 import { signedDuration } from '@kinetic/shared/goals'
 import type { RaceRow } from '@kinetic/shared/types'
@@ -29,11 +29,11 @@ export function RacesPage() {
         icon="flag"
         kicker="Race results"
         title="Races"
-        subtitle={`${results.length} ${results.length === 1 ? 'result' : 'results'} on record — official times, rankings and splits.`}
+        subtitle={`${results.length} ${results.length === 1 ? 'race' : 'races'} on record — official times, rankings and splits where entered, else the GPS results.`}
       />
 
       {results.length === 0 ? (
-        <EmptyCard icon="emoji_events">No race results recorded yet.</EmptyCard>
+        <EmptyCard icon="emoji_events">No races yet. Tag an activity as a race to see it here.</EmptyCard>
       ) : (
         <div className="column w-full gap-0">
           {results.map((r) => {
@@ -49,15 +49,18 @@ export function RacesPage() {
             const time = r.official_time_seconds ?? a.duration_seconds
             const target = r.goal?.target_seconds ?? null
             const margin = target !== null && time ? time - target : null
+            // Without an official time the recorded (GPS) time stands in
             const metrics: [string, string | null][] = [
               ['Official time', r.official_time_seconds ? formatDuration(r.official_time_seconds) : null],
+              ['GPS time', !r.official_time_seconds && a.duration_seconds ? formatDuration(a.duration_seconds) : null],
+              ['Distance', !r.has_result && a.distance_meters ? formatDistance(a.distance_meters, a.sport) : null],
               ['Target', target !== null ? formatDuration(target) : null],
               ['Overall', formatRank(r.overall_rank, r.overall_total)],
               ['Gender', formatRank(r.gender_rank, r.gender_total)],
               ['Age group rank', formatRank(r.age_group_rank, r.age_group_total)],
             ]
             return (
-              <div key={r.id} className="card w-full q-pa-sm q-mb-sm races-result-card">
+              <div key={a.id} className="card w-full q-pa-sm q-mb-sm races-result-card">
                 <Link to={`/activity/${a.id}`} className="row items-center no-wrap gap-3 w-full card-link">
                   <SportIcon sport={a.sport} size={28} />
                   <div className="column gap-0 min-w-0">
@@ -70,6 +73,7 @@ export function RacesPage() {
                       {formatDate(a.date)}&nbsp;&nbsp;·&nbsp;&nbsp;{activityTag(a)?.label ?? kindLabel(a.kind)}
                     </div>
                     {details.length > 0 && <div className="text-caption text-grey-6">{details.join(' · ')}</div>}
+                    {!r.has_result && <div className="text-caption text-grey-6">No race result entered — GPS results</div>}
                     {r.goal && (
                       <div className="text-caption race-goal">
                         <Icon name="sports_score" size={14} className="text-primary" />

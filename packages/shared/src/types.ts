@@ -166,7 +166,10 @@ export interface RaceResult {
   splits: RaceSplit[]
 }
 
+/** An activity tagged as a race, with its race result fields (all empty without one). */
 export interface RaceRow extends RaceResult {
+  /** Whether a race result was entered; without one only the recorded (GPS) data is known. */
+  has_result: boolean
   activity: Activity
   parent_sport: string | null
   /** The goal the race was run for. */

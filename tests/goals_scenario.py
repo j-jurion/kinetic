@@ -109,10 +109,12 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     goal = client.get(f"/api/goals/{goal['id']}").json()
     assert goal["status"] == "achieved" and goal["result_seconds"] == 11650, goal
 
-    # Unlinking undoes the race mark, and the activity is not linked again
+    # Unlinking keeps the race mark while the race has a result (results belong to races)
     goal = delete(f"/api/goals/{goal['id']}/activity", status=200)
     assert goal["activity_id"] is None and goal["status"] == "awaiting", goal
-    assert kind_of(race) == ActivityKind.training
+    assert kind_of(race) == ActivityKind.race
+    delete(f"/api/activities/{race}/race-result")
+    patch(f"/api/activities/{race}", {"kind": "training"})
     assert client.get(f"/api/goals/{goal['id']}").json()["activity_id"] is None
 
     # Picking it by hand links it again

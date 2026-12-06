@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from sqlmodel import col, select
 
@@ -48,6 +48,17 @@ class RaceResultIn(BaseModel):
     splits: list[RaceSplitIn] = []
 
 
+def delete_race_result_rows(session, activity_id: int) -> None:
+    """Delete the race result of an activity with its splits; the caller commits."""
+    result = session.exec(select(RaceResult).where(RaceResult.activity_id == activity_id)).first()
+    if result:
+        for split in session.exec(
+            select(RaceResultSplit).where(RaceResultSplit.race_result_id == result.id)
+        ).all():
+            session.delete(split)
+        session.delete(result)
+
+
 def race_result_dump(session, activity_id: int) -> Optional[dict]:
     result = session.exec(select(RaceResult).where(RaceResult.activity_id == activity_id)).first()
     if not result:
@@ -66,7 +77,10 @@ def race_result_dump(session, activity_id: int) -> Optional[dict]:
 @router.put("/activities/{activity_id}/race-result")
 def save_race_result(activity_id: int, data: RaceResultIn) -> dict:
     with Session(engine) as session:
-        fetch_activity(session, activity_id)
+        activity = fetch_activity(session, activity_id)
+        # Only a race has race results: the race tag is what enables them
+        if activity.kind != ActivityKind.race:
+            raise HTTPException(409, "Tag the activity as a race to add race results")
         fields = data.model_dump(exclude={"splits"})
         result = session.exec(
             select(RaceResult).where(RaceResult.activity_id == activity_id)
@@ -101,16 +115,8 @@ def save_race_result(activity_id: int, data: RaceResultIn) -> dict:
 @router.delete("/activities/{activity_id}/race-result", status_code=204)
 def delete_race_result(activity_id: int) -> None:
     with Session(engine) as session:
-        result = session.exec(
-            select(RaceResult).where(RaceResult.activity_id == activity_id)
-        ).first()
-        if result:
-            for split in session.exec(
-                select(RaceResultSplit).where(RaceResultSplit.race_result_id == result.id)
-            ).all():
-                session.delete(split)
-            session.delete(result)
-            session.commit()
+        delete_race_result_rows(session, activity_id)
+        session.commit()
 
 
 # Gaps between legs shorter than this are clock jitter, not a transition
@@ -198,14 +204,19 @@ def list_multisport() -> list[dict]:
 
 @router.get("/races")
 def list_races() -> list[dict]:
+    """Every activity tagged as a race, newest first, with its race result when entered.
+
+    A race without a result still shows, with its recorded (GPS) time and distance.
+    """
     with Session(engine) as session:
-        results = session.exec(
-            select(RaceResult, Activity)
-            .join(Activity, col(RaceResult.activity_id) == col(Activity.id))
+        rows = session.exec(
+            select(Activity, RaceResult)
+            .join(RaceResult, col(RaceResult.activity_id) == col(Activity.id), isouter=True)
+            .where(Activity.kind == ActivityKind.race)
             .order_by(col(Activity.date).desc(), col(Activity.id).desc())
         ).all()
-        parents = multisport_parent_sports(session, (a.parent_id for _, a in results))
-        result_ids = [r.id for r, _ in results if r.id is not None]
+        parents = multisport_parent_sports(session, (a.parent_id for a, _ in rows))
+        result_ids = [r.id for _, r in rows if r is not None and r.id is not None]
         splits_by_result: dict[int, list[dict]] = {}
         if result_ids:
             for split in session.exec(
@@ -215,19 +226,24 @@ def list_races() -> list[dict]:
             ).all():
                 splits_by_result.setdefault(split.race_result_id, []).append(dump(split))
         # The goal each race was run for, to show its target next to the result
-        activity_ids = [a.id for _, a in results]
+        activity_ids = [a.id for a, _ in rows]
         goals = {
             g.activity_id: {"id": g.id, "name": g.name, "target_seconds": g.target_seconds}
             for g in session.exec(select(Goal).where(col(Goal.activity_id).in_(activity_ids))).all()
         } if activity_ids else {}
-        badges = activity_badges(session, (a for _, a in results))
+        badges = activity_badges(session, (a for a, _ in rows))
         return [
             {
-                **dump(result),
+                **(dump(result) if result else _NO_RESULT),
+                "has_result": result is not None,
                 "activity": {**activity_dump(activity), "badges": badges[activity.id]},
                 "parent_sport": parents.get(activity.parent_id) if activity.parent_id else None,
-                "splits": splits_by_result.get(result.id or -1, []),
+                "splits": splits_by_result.get(result.id or -1, []) if result else [],
                 "goal": goals.get(activity.id),
             }
-            for result, activity in results
+            for activity, result in rows
         ]
+
+
+# The fields of a race result, empty, for a race without one
+_NO_RESULT = {name: None for name in RaceResultIn.model_fields if name != "splits"}

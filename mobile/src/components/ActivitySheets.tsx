@@ -81,6 +81,9 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
           onChange={set('intensity')}
         />
       </View>
+      {activity?.kind === 'race' && form.kind !== 'race' && (
+        <T muted style={{ fontSize: 12 }}>Only races have race results: any entered result will be removed.</T>
+      )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {number('Duration (seconds)', 'duration')}
         {number('Distance (meters)', 'distance')}

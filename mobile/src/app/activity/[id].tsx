@@ -269,14 +269,17 @@ export default function ActivityScreen() {
       )}
       {detail.children.length >= 2 && <ActivityBreakdown activity={a} raceResult={detail.race_result} />}
 
-      <RaceResultCard
-        result={detail.race_result}
-        onEdit={() => setRaceSheet(true)}
-        onDelete={async () => {
-          await api.delete(`/activities/${activityId}/race-result`)
-          reload()
-        }}
-      />
+      {/* The race tag enables race results */}
+      {a.kind === 'race' && (
+        <RaceResultCard
+          result={detail.race_result}
+          onEdit={() => setRaceSheet(true)}
+          onDelete={async () => {
+            await api.delete(`/activities/${activityId}/race-result`)
+            reload()
+          }}
+        />
+      )}
 
       {a.has_route && <RouteMap activityId={activityId} sport={sport} streams={streams} legs={legs} />}
 

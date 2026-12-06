@@ -153,7 +153,11 @@ def unlink_race(session, goal: Goal, dismiss: bool = True) -> None:
         return
     activity = session.get(Activity, goal.activity_id)
     if activity is not None:
-        if goal.marked_race and activity.kind == ActivityKind.race:
+        # A race result entered since keeps the race tag: results belong to races only
+        has_result = session.exec(
+            select(RaceResult).where(RaceResult.activity_id == activity.id)
+        ).first()
+        if goal.marked_race and activity.kind == ActivityKind.race and not has_result:
             activity.kind = ActivityKind.training
             session.add(activity)
         if dismiss and session.get(GoalLinkDismissal, (goal.id, activity.id)) is None:
