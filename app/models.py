@@ -96,6 +96,40 @@ class TogetherDismissal(SQLModel, table=True):
     friend_id: int = Field(primary_key=True)
 
 
+# ── Gear ────────────────────────────────────────────────────────────────────
+
+
+class GearKind(str, Enum):
+    shoes = "shoes"
+    bike = "bike"
+    other = "other"
+
+
+class Gear(SQLModel, table=True):
+    """Shoes, a bike or other equipment that activities are done with.
+
+    Its distance is ``start_distance_meters`` (what it had done before Kinetic tracked it)
+    plus the distance of the activities that use it. ``sports`` lists the sports (comma
+    separated) whose new activities get this gear by default. ``garmin_uuid`` links it to
+    the same gear on Garmin Connect, whose activity links are copied on every sync.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_id: Optional[str] = Field(default=None, index=True)
+    name: str
+    kind: GearKind = GearKind.shoes
+    brand: Optional[str] = None
+    model: Optional[str] = None
+    sports: Optional[str] = None
+    start_distance_meters: float = 0
+    # Distance after which it is due for replacement (e.g. 700 km for running shoes)
+    max_distance_meters: Optional[float] = None
+    retired: bool = False
+    notes: Optional[str] = None
+    garmin_uuid: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 # ── Activity ─────────────────────────────────────────────────────────────────
 
 
@@ -136,11 +170,16 @@ class Activity(SQLModel, table=True):
     # route, and a light version of it for the all-activities map
     has_route: bool = False
     map_route_json: Optional[str] = None
+    # The version of route_shapes.simplify() that made map_route_json; older shapes are made
+    # again at startup
+    map_shape_version: int = 0
     # Parent activity id for multi-sport children (e.g. triathlon sub-sports)
     parent_id: Optional[int] = Field(default=None, foreign_key="activity.id", nullable=True)
     # Garmin Connect activity ID for deduplication during sync
     # Garmin ids exceed 32 bits, so Postgres needs BIGINT (SQLite integers are 64-bit anyway)
     garmin_activity_id: Optional[int] = Field(default=None, sa_column=Column(BigInteger))
+    # The gear used; no foreign key, like Goal.activity_id: deleting the gear clears it
+    gear_id: Optional[int] = Field(default=None, index=True)
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

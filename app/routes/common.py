@@ -39,7 +39,7 @@ def dump(model) -> dict:
 
 def activity_dump(activity: Activity) -> dict:
     """An activity without its (large) GPS routes; ``has_route`` says whether it has one."""
-    return activity.model_dump(mode="json", exclude=set(HEAVY_COLUMNS))
+    return activity.model_dump(mode="json", exclude={*HEAVY_COLUMNS, "map_shape_version"})
 
 
 def fetch_activity(session, activity_id: int) -> Activity:

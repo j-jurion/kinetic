@@ -771,20 +771,29 @@ def is_duplicate(workout: Workout) -> bool:
     return activity_exists_near(workout.start, workout.sport_type)
 
 
-def activity_exists_near(start: datetime, sport: SportType) -> bool:
-    """Whether an activity of the same sport family starts within a minute of ``start``."""
+def activities_near(start: datetime, sport: SportType) -> list[int]:
+    """Ids of the activities of the same sport family starting within a minute of ``start``."""
     if start.tzinfo is not None:
         start = start.astimezone(timezone.utc)
     start = start.replace(tzinfo=None)  # stored as naive UTC
     family = _family(sport)
     with Session(engine) as session:
-        sports = session.exec(
-            select(Activity.sport).where(
+        rows = session.exec(
+            select(Activity.id, Activity.sport).where(
                 col(Activity.date) >= start - DUPLICATE_WINDOW,
                 col(Activity.date) <= start + DUPLICATE_WINDOW,
             )
         ).all()
-    return any(_family(SportType(sport)) == family for sport in sports)
+    return [
+        activity_id
+        for activity_id, found in rows
+        if activity_id is not None and _family(SportType(found)) == family
+    ]
+
+
+def activity_exists_near(start: datetime, sport: SportType) -> bool:
+    """Whether an activity of the same sport family starts within a minute of ``start``."""
+    return bool(activities_near(start, sport))
 
 
 def import_workouts(items: Any) -> dict:
