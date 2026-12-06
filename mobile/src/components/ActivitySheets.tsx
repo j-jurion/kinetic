@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, View } from 'react-native'
 import * as DocumentPicker from 'expo-document-picker'
 import { INTENSITIES, KINDS, SPORTS, kindLabel, sportLabel } from '@kinetic/shared/format'
-import { activityForm, activityPayload } from '@kinetic/shared/forms'
+import { DEFAULT_GEAR, activityForm, activityPayload } from '@kinetic/shared/forms'
 import type { ActivityForm } from '@kinetic/shared/forms'
-import type { Activity, Friend } from '@kinetic/shared/types'
+import type { Activity, Friend, Gear } from '@kinetic/shared/types'
 import { api } from '../lib/api'
 import { FriendPicker } from './FriendPicker'
+import { GearSelect } from './GearSheets'
 import { Icon } from './Icon'
 import { useNotify } from './Notify'
 import { Button, Caption, Field, FormSheet, Select, T, useColors } from './ui'
@@ -25,6 +26,7 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
   const [form, setForm] = useState<ActivityForm>(() => activityForm(null))
   const [friends, setFriends] = useState<Friend[]>([])
   const [selected, setSelected] = useState<number[]>([])
+  const [gear, setGear] = useState<Gear[]>([])
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -32,6 +34,7 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
     setForm(activityForm(activity))
     setSelected([])
     api.get<Friend[]>('/friends').then(setFriends, () => setFriends([]))
+    api.get<Gear[]>('/gear').then(setGear, () => setGear([]))
     if (activity) {
       api.get<Friend[]>(`/activities/${activity.id}/friends`).then((list) => setSelected(list.map((f) => f.id)), () => setSelected([]))
     }
@@ -91,6 +94,9 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
         {number('Avg speed (m/s)', 'avgSpeed')}
       </View>
       <Field label="Notes" value={form.notes} onChangeText={set('notes')} multiline />
+      {(gear.length > 0 || (!!form.gear && form.gear !== DEFAULT_GEAR)) && (
+        <GearSelect gear={gear} sport={form.sport} value={form.gear} withDefault={!activity} onChange={set('gear')} />
+      )}
       <View style={{ gap: 6 }}>
         <T muted style={{ fontSize: 11, fontWeight: '600' }}>Friends</T>
         <FriendPicker

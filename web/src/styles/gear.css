@@ -1,0 +1,26 @@
+/* ── Gear ──────────────────────────────────────────────────────────────── */
+.gear-grid {
+  display: grid; width: 100%; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+.gear-card { gap: 10px; padding: 14px; }
+.gear-card .gear-meta { padding-right: 32px; }
+.gear-card--retired { opacity: .72; }
+.gear-icon {
+  flex: none; display: grid; place-items: center;
+  width: 44px; height: 44px; border-radius: 12px;
+  color: var(--primary-text); background: var(--primary-soft);
+}
+.body--dark .gear-icon { color: #fdba74; }
+.gear-distance { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.gear-wear { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.gear-wear-track { width: 100%; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--card-border); }
+.gear-wear-fill { height: 100%; border-radius: 999px; background: #22c55e; }
+.gear-wear--warn .gear-wear-fill { background: #f59e0b; }
+.gear-wear--over .gear-wear-fill { background: #ef4444; }
+.gear-wear--over .gear-wear-label { color: #ef4444; font-weight: 600; }
+.gear-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 600;
+  background: var(--surface-2); border: 1px solid var(--card-border); color: var(--grey-7);
+}

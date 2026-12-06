@@ -1,7 +1,8 @@
 // Reads a Strava bulk export (export_123456.zip) in the browser and uploads each activity's
-// original file (.fit, .gpx or .tcx, often gzipped) to the API, together with its name, type
-// and description from activities.csv. The zip can be gigabytes because of photos, so it is
-// never uploaded whole: only the activity files are read from it, one at a time.
+// original file (.fit, .gpx or .tcx, often gzipped) to the API, together with its name, type,
+// description and gear from activities.csv; the gear itself (shoes.csv, bikes.csv) goes first.
+// The zip can be gigabytes because of photos, so it is never uploaded whole: only the activity
+// files are read from it, one at a time.
 
 import {
   csvInfoFor,
@@ -10,8 +11,10 @@ import {
   fileName,
   isActivitiesCsv,
   isActivityFile,
+  isGearCsv,
   NO_ACTIVITY_FILES,
   readActivitiesCsv,
+  readGearCsv,
   runImports,
   type ImportFileResult,
   type ImportProgress,
@@ -19,6 +22,7 @@ import {
   type StravaFileInfo,
 } from '@kinetic/shared/stravaImport'
 import type { DateRange } from '@kinetic/shared/format'
+import { api } from './api'
 import { listZip, openEntry, readEntryText } from './zip'
 
 export type { ImportProgress as StravaProgress, ImportSummary as StravaSummary }
@@ -42,6 +46,20 @@ export async function activitiesFromZip(zip: File): Promise<StravaActivity[]> {
   }))
 }
 
+/**
+ * Add the shoes and bikes of a Strava export zip (shoes.csv, bikes.csv) with their brand, model
+ * and default sports. A failure is not fatal: the activities still bring their gear by name.
+ */
+export async function importStravaGear(zip: File): Promise<void> {
+  try {
+    const entries = (await listZip(zip)).filter((e) => isGearCsv(e.name))
+    const gear = (await Promise.all(entries.map(async (e) => readGearCsv(await readEntryText(zip, e), e.name)))).flat()
+    if (gear.length) await api.post('/gear/import-strava', gear)
+  } catch (error) {
+    console.warn('Could not import the Strava gear', error)
+  }
+}
+
 /** Loose activity files chosen directly (for instance the unzipped activities folder). */
 export function activitiesFromFiles(files: File[]): StravaActivity[] {
   return files.filter((f) => isActivityFile(f.name)).map((f) => ({ name: f.name, file: f }))
@@ -54,6 +72,7 @@ async function send(activity: StravaActivity, range: DateRange, signal?: AbortSi
   if (activity.title) form.append('name', activity.title)
   if (activity.type) form.append('activity_type', activity.type)
   if (activity.description) form.append('description', activity.description)
+  if (activity.gear) form.append('gear', activity.gear)
   for (const [key, value] of dateRangeFields(range)) form.append(key, value)
   const response = await fetch('/api/activities/import-file', {
     method: 'POST',

@@ -12,8 +12,9 @@ import { api } from '../lib/api'
 import { INTENSITIES, KINDS, SPORTS, kindLabel, sportLabel } from '@kinetic/shared/format'
 import { activityForm, activityPayload } from '@kinetic/shared/forms'
 import type { ActivityForm } from '@kinetic/shared/forms'
-import type { Activity, Friend } from '@kinetic/shared/types'
+import type { Activity, Friend, Gear } from '@kinetic/shared/types'
 import { FriendPicker } from './FriendPicker'
+import { GearSelect } from './GearParts'
 import { DateField } from './DateField'
 import { Icon } from './icons'
 import { useNotify } from './Notify'
@@ -34,6 +35,7 @@ export function ActivityEditDialog({ open, activity, onClose, onSaved }: EditPro
   const [form, setForm] = useState<Record<string, string>>({})
   const [friends, setFriends] = useState<Friend[]>([])
   const [selected, setSelected] = useState<Friend[]>([])
+  const [gear, setGear] = useState<Gear[]>([])
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -42,6 +44,7 @@ export function ActivityEditDialog({ open, activity, onClose, onSaved }: EditPro
     setForm(activityForm(a))
     setSelected([])
     api.get<Friend[]>('/friends').then(setFriends).catch(() => setFriends([]))
+    api.get<Gear[]>('/gear').then(setGear).catch(() => setGear([]))
     if (a) {
       api.get<Friend[]>(`/activities/${a.id}/friends`).then(setSelected).catch(() => setSelected([]))
     }
@@ -133,6 +136,16 @@ export function ActivityEditDialog({ open, activity, onClose, onSaved }: EditPro
           {numberField('Avg speed (m/s)', 'avgSpeed', 0.1)}
         </div>
         <TextField label="Notes" value={form.notes ?? ''} onChange={set('notes')} multiline minRows={2} className="w-full" />
+        {(gear.length > 0 || (form.gear && form.gear !== 'default')) && (
+          <GearSelect
+            gear={gear}
+            sport={form.sport ?? 'running'}
+            value={form.gear ?? ''}
+            withDefault={!isEdit}
+            onChange={(v) => setForm((f) => ({ ...f, gear: v }))}
+            className="w-full"
+          />
+        )}
         <FriendPicker
           className="w-full"
           friends={friends}
