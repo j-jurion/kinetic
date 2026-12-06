@@ -192,6 +192,7 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
         "date",
         "sport",
         "kind",
+        "intensity",
         "distance_meters",
         "duration_seconds",
         "elevation_meters",

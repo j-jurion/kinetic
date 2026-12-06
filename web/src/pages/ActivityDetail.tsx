@@ -14,7 +14,6 @@ import {
   formatDistance,
   formatDuration,
   formatPace,
-  kindLabel,
   ordinal,
   sportColor,
   sportLabel,
@@ -30,6 +29,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 import { ActivityBreakdown } from '../components/performance/ActivityBreakdown'
 import { ActivityPlanChips } from '../components/goals/ActivityPlanChips'
 import { ActivityBadgeChips } from '../components/ActivityBadges'
+import { ActivityTag } from '../components/ActivityTag'
 import { Icon, Medal, SportIcon } from '../components/icons'
 import { FriendAvatar } from '../components/FriendAvatar'
 import { FriendPicker } from '../components/FriendPicker'
@@ -342,9 +342,7 @@ export function ActivityDetailPage() {
             </div>
             <div className="activity-sub">
               <span>{formatDate(a.date)}</span>
-              <span className="kind-chip" data-kind={a.kind}>
-                {kindLabel(a.kind)}
-              </span>
+              <ActivityTag activity={a} />
               <span>{sportLabel(sport)}</span>
             </div>
             <ActivityBadgeChips badges={detail.badges} />

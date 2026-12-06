@@ -9,7 +9,7 @@ import {
   TextField,
 } from '@mui/material'
 import { api } from '../lib/api'
-import { KINDS, SPORTS, sportLabel } from '@kinetic/shared/format'
+import { INTENSITIES, KINDS, SPORTS, kindLabel, sportLabel } from '@kinetic/shared/format'
 import { activityForm, activityPayload } from '@kinetic/shared/forms'
 import type { ActivityForm } from '@kinetic/shared/forms'
 import type { Activity, Friend, Gear } from '@kinetic/shared/types'
@@ -99,10 +99,26 @@ export function ActivityEditDialog({ open, activity, onClose, onSaved }: EditPro
               </MenuItem>
             ))}
           </TextField>
+        </div>
+        <div className="row no-wrap w-full gap-3">
           <TextField select label="Kind" value={form.kind ?? 'training'} onChange={set('kind')} className="flex-1">
             {KINDS.map((k) => (
               <MenuItem key={k} value={k}>
-                {k}
+                {kindLabel(k)}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField select label="Intensity" value={form.intensity ?? ''}
+            onChange={set('intensity')}
+            className="flex-1"
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+          >
+            <MenuItem value="">
+              <em>Not set</em>
+            </MenuItem>
+            {INTENSITIES.map((i) => (
+              <MenuItem key={i} value={i}>
+                {kindLabel(i)}
               </MenuItem>
             ))}
           </TextField>

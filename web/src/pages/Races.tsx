@@ -2,7 +2,7 @@ import { ActivityBadges } from '../components/ActivityBadges'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
-import { formatDate, formatDuration, kindLabel } from '@kinetic/shared/format'
+import { activityTag, formatDate, formatDuration, kindLabel } from '@kinetic/shared/format'
 import { formatRank } from '@kinetic/shared/forms'
 import { signedDuration } from '@kinetic/shared/goals'
 import type { RaceRow } from '@kinetic/shared/types'
@@ -67,7 +67,7 @@ export function RacesPage() {
                       <ActivityBadges badges={a.badges} />
                     </div>
                     <div className="text-caption text-grey-6">
-                      {formatDate(a.date)}&nbsp;&nbsp;·&nbsp;&nbsp;{kindLabel(a.kind)}
+                      {formatDate(a.date)}&nbsp;&nbsp;·&nbsp;&nbsp;{activityTag(a)?.label ?? kindLabel(a.kind)}
                     </div>
                     {details.length > 0 && <div className="text-caption text-grey-6">{details.join(' · ')}</div>}
                     {r.goal && (
