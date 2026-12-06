@@ -42,6 +42,23 @@ export function isActivityFile(path: string): boolean {
 
 export const isActivitiesCsv = (path: string) => /(^|\/)activities\.csv$/i.test(path)
 
+/**
+ * Which export a zip is, from the names of its entries: a Strava bulk export (activities.csv,
+ * or just activity files), an Apple Health export.zip, or neither (null). Apple's export also
+ * holds .gpx routes, so it is recognised first, by its folder or its XML files (export.xml has
+ * a localised name).
+ */
+export function exportKindOf(paths: string[]): 'strava' | 'apple' | null {
+  const names = paths.filter((n) => !n.startsWith('__MACOSX'))
+  if (names.some(isActivitiesCsv)) return 'strava'
+  if (names.some((n) => /(^|\/)apple_health_export\//i.test(n) || /^([^/]+\/)?[^/]+\.xml$/i.test(n))) return 'apple'
+  if (names.some(isActivityFile)) return 'strava'
+  return null
+}
+
+export const APPLE_EXPORT_ON_WEB =
+  'This is an Apple Health export: import it on the website, under Sync → Apple Watch'
+
 /** Rows of a CSV file (RFC 4180: quoted fields may hold commas, quotes and newlines). */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = []
