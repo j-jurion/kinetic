@@ -1,28 +1,59 @@
+import { useMemo, useState } from 'react'
 import { router } from 'expo-router'
 import { View } from 'react-native'
+import { filterRaces } from '@kinetic/shared/activityList'
 import { activityTag, formatDate, formatDistance, formatDuration, kindLabel } from '@kinetic/shared/format'
 import { formatRank } from '@kinetic/shared/forms'
 import { signedDuration } from '@kinetic/shared/goals'
 import type { RaceRow } from '@kinetic/shared/types'
 import { Icon, SportIcon } from '../components/Icon'
-import { Card, Caption, Empty, LoadFailed, Loading, PageHeader, Screen, T, loadErrorText, useColors } from '../components/ui'
+import {
+  Card,
+  Caption,
+  Empty,
+  FilterRow,
+  LoadFailed,
+  Loading,
+  PageHeader,
+  Screen,
+  SearchField,
+  SportSelect,
+  T,
+  YearSelect,
+  loadErrorText,
+  useColors,
+} from '../components/ui'
 import { useApi } from '../lib/useApi'
 
 export default function RacesScreen() {
   const { data: results, error, reload } = useApi<RaceRow[]>('/races')
   const c = useColors()
+  const [sport, setSport] = useState('')
+  const [year, setYear] = useState<number | null>(null)
+  const [search, setSearch] = useState('')
+  const shown = useMemo(() => (results ? filterRaces(results, { sport, year, search }) : null), [results, sport, year, search])
 
   if (error && !results) return <LoadFailed message={loadErrorText('Your race results', error)} onRetry={reload} />
-  if (!results) return <Loading />
+  if (!results || !shown) return <Loading />
   return (
     <Screen onRefresh={reload}>
       <PageHeader
         kicker="Race results"
         title="Races"
         subtitle={`${results.length} ${results.length === 1 ? 'race' : 'races'} on record — official times, rankings and splits where entered, else the GPS results.`}
-      />
-      {results.length === 0 && <Empty icon="emoji_events">No races yet. Tag an activity as a race to see it here.</Empty>}
-      {results.map((r) => {
+      >
+        <SearchField value={search} onChange={setSearch} />
+        <FilterRow>
+          <SportSelect value={sport} onChange={setSport} />
+          <YearSelect value={year} onChange={setYear} />
+        </FilterRow>
+      </PageHeader>
+      {shown.length === 0 && (
+        <Empty icon={results.length ? 'search_off' : 'emoji_events'}>
+          {results.length ? 'No races match these filters.' : 'No races yet. Tag an activity as a race to see it here.'}
+        </Empty>
+      )}
+      {shown.map((r) => {
         const a = r.activity
         const splitSummary = r.splits.map((s) => (s.duration_seconds ? `${s.label}: ${formatDuration(s.duration_seconds)}` : s.label)).join(' · ')
         const details = [r.bib_number ? `Bib ${r.bib_number}` : '', r.age_group ? `Age group ${r.age_group}` : '', splitSummary].filter(Boolean)
