@@ -97,9 +97,55 @@ def create_db_and_tables() -> None:
             conn.execute(
                 sqlalchemy.text("ALTER TABLE activitymetrics ADD COLUMN moving_seconds FLOAT")
             )
+        if "intensity" not in existing:
+            _add_intensity_column(conn)
         _add_garmin_id_index(conn)
         conn.commit()
+        _split_activity_kinds(conn)
         _backfill_route_shapes(conn)
+
+
+def _add_intensity_column(conn) -> None:
+    """Add activity.intensity, as the enum type create_all would give it in Postgres."""
+    if IS_SQLITE:
+        conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN intensity VARCHAR(8)"))
+        return
+    from app.models import ActivityIntensity
+
+    labels = ", ".join(f"'{i.name}'" for i in ActivityIntensity)
+    conn.execute(
+        sqlalchemy.text(
+            "DO $$ BEGIN CREATE TYPE activityintensity AS ENUM "
+            f"({labels}); EXCEPTION WHEN duplicate_object THEN NULL; END $$"
+        )
+    )
+    conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN intensity activityintensity"))
+
+
+def _split_activity_kinds(conn) -> None:
+    """Move the intensities that used to be kinds to activity.intensity.
+
+    Kinds were once one list (easy, tempo, long run, ...); now an activity has a kind
+    (training, social or race) and, apart from it, an intensity. Old intensity kinds become
+    training with that intensity, a long run an easy one, and "other" plain training. Runs at
+    every start and changes nothing once no old kinds are left. In Postgres the old labels
+    stay in the activitykind type, unused.
+    """
+    from app.models import INTENSITY_KINDS
+
+    moves = [(kind, kind) for kind in INTENSITY_KINDS] + [("long_run", "easy"), ("other", None)]
+    for old, intensity in moves:
+        # Constants only, so they are written into the statement: Postgres then reads them
+        # as labels of the enum types. The old kind is compared as text, as a Postgres
+        # database created after the split has no such label.
+        value = f"'{intensity}'" if intensity else "NULL"
+        conn.execute(
+            sqlalchemy.text(
+                f"UPDATE activity SET kind = 'training', intensity = {value} "
+                f"WHERE CAST(kind AS VARCHAR) = '{old}'"
+            )
+        )
+    conn.commit()
 
 
 def _backfill_route_shapes(conn, batch: int = 200) -> int:

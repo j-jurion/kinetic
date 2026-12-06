@@ -16,7 +16,7 @@ import {
 } from 'react-native'
 import type { StyleProp, TextInputProps, TextStyle, ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { kindLabel, sportFilterOptions, yearOptions } from '@kinetic/shared/format'
+import { activityTag, sportFilterOptions, yearOptions } from '@kinetic/shared/format'
 import { kindChipColors, useColors, useTextColor } from '../lib/theme'
 import { readableColor } from '@kinetic/shared/color'
 import { Icon } from './Icon'
@@ -206,12 +206,14 @@ export function StatGrid({ children }: { children: ReactNode }) {
   return <View style={styles.statGrid}>{children}</View>
 }
 
-export function KindChip({ kind }: { kind: string }) {
+export function KindChip({ activity }: { activity: { kind: string; intensity?: string | null } }) {
   const c = useColors()
-  const colors = kindChipColors(kind, c)
+  const tag = activityTag(activity)
+  if (!tag) return null
+  const colors = kindChipColors(tag.tone, c)
   return (
     <View style={[styles.kindChip, { backgroundColor: colors.backgroundColor }]}>
-      <Text style={{ color: colors.color, fontSize: 11, fontWeight: '600' }}>{kindLabel(kind)}</Text>
+      <Text style={{ color: colors.color, fontSize: 11, fontWeight: '600' }}>{tag.label}</Text>
     </View>
   )
 }

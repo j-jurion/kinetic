@@ -4,7 +4,10 @@ export interface Activity {
   id: number
   name: string
   sport: string
+  /** training, social or race. */
   kind: string
+  /** recovery, easy, tempo or interval; null when not set. */
+  intensity: string | null
   date: string
   duration_seconds: number
   distance_meters: number | null
@@ -292,6 +295,7 @@ export interface TrainingActivity {
   date: string
   sport: string
   kind: string
+  intensity: string | null
   /** Set for the legs of a multisport event; the parent covers the whole event. */
   parent_id: number | null
   duration_seconds: number
@@ -368,6 +372,7 @@ export interface GraphPoint {
   date: string
   sport: string
   kind: string
+  intensity: string | null
   distance_meters: number | null
   duration_seconds: number
   elevation_meters: number | null

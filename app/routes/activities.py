@@ -21,6 +21,7 @@ from app.gear import apply_default_gear, require_gear
 from app.models import (
     Activity,
     ActivityFriend,
+    ActivityIntensity,
     ActivityKind,
     ActivityMetrics,
     BestEffort,
@@ -61,6 +62,7 @@ class ActivityCreate(BaseModel):
     name: str
     sport: SportType = SportType.running
     kind: ActivityKind = ActivityKind.training
+    intensity: Optional[ActivityIntensity] = None
     date: datetime
     duration_seconds: float
     distance_meters: Optional[float] = None
@@ -82,6 +84,7 @@ class ActivityUpdate(BaseModel):
     name: Optional[str] = None
     sport: Optional[SportType] = None
     kind: Optional[ActivityKind] = None
+    intensity: Optional[ActivityIntensity] = None
     date: Optional[datetime] = None
     duration_seconds: Optional[float] = None
     distance_meters: Optional[float] = None

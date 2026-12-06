@@ -15,17 +15,11 @@ export const SPORTS = [
   'other',
 ]
 
-export const KINDS = [
-  'race',
-  'training',
-  'easy',
-  'social',
-  'long_run',
-  'tempo',
-  'interval',
-  'recovery',
-  'other',
-]
+/** Why an activity was done. */
+export const KINDS = ['training', 'social', 'race']
+
+/** How hard an activity was, easiest first; an activity may have none. */
+export const INTENSITIES = ['recovery', 'easy', 'tempo', 'interval']
 
 export const SPORT_COLORS: Record<string, string> = {
   running: '#ff2d55',
@@ -86,6 +80,17 @@ export function kindLabel(kind: string): string {
   return kind
     .replace(/_/g, ' ')
     .replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+}
+
+/**
+ * An activity's kind and intensity as one chip: "Tempo", "Social · Easy", "Race · Easy",
+ * "Race". Training, the default, is left out next to an intensity, and plain training has no
+ * chip (null). `tone` is what the chip is coloured by: the kind, or for training its intensity.
+ */
+export function activityTag(a: { kind: string; intensity?: string | null }): { label: string; tone: string } | null {
+  const intensity = a.intensity || null
+  if (a.kind === 'training') return intensity ? { label: kindLabel(intensity), tone: intensity } : null
+  return { label: intensity ? `${kindLabel(a.kind)} · ${kindLabel(intensity)}` : kindLabel(a.kind), tone: a.kind }
 }
 
 /** Options for a sport filter, as [value, label] pairs. */

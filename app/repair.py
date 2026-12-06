@@ -37,8 +37,8 @@ MULTISPORT = (SportType.triathlon, SportType.duathlon, SportType.multisport)
 # The name the importer gave an event, e.g. "Multisport 20-11-2026"; a name the user or
 # Garmin chose is kept
 _DEFAULT_NAME = re.compile(r"^(Multisport|Triathlon|Duathlon) \d{2}-\d{2}-\d{4}$")
-# What the activity takes over from the file (or its only leg); its id, owner, kind, notes,
-# date, Garmin id, friends and race result stay as they are
+# What the activity takes over from the file (or its only leg); its id, owner, kind,
+# intensity, notes, date, Garmin id, friends and race result stay as they are
 _STATS = (
     "sport",
     "duration_seconds",
