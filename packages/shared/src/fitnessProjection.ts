@@ -256,6 +256,8 @@ export interface Projection {
   seconds: number
   low: number
   high: number
+  /** Standard deviation of the projection, as the log of time. */
+  spread: number
   /** The prediction today, from the same efforts. */
   todaySeconds: number
   ctlToday: number
@@ -351,12 +353,13 @@ export function projectFinish(
   const factor = fitnessFactor(calibration.gain, ctlSource, ctlRace)
   const exponent = distance > now.source.distance_meters ? volumeExponent(distance, weeklyMeters) : RIEGEL_EXPONENT
   const seconds = now.source.duration_seconds * factor * (distance / now.source.distance_meters) ** exponent
-  const spread = projectionSpread(test, weeks) * RANGE_Z
+  const spread = projectionSpread(test, weeks)
 
   return {
     seconds,
-    low: seconds * Math.exp(-spread),
-    high: seconds * Math.exp(spread),
+    low: seconds * Math.exp(-spread * RANGE_Z),
+    high: seconds * Math.exp(spread * RANGE_Z),
+    spread,
     todaySeconds: now.seconds,
     ctlToday,
     ctlSource,
@@ -379,10 +382,28 @@ export const VERDICT_LABELS: Record<ProjectionVerdict, string> = {
   unlikely: 'Unlikely',
 }
 
-/** On track when even the slow end of the range makes the target, unlikely when even the fast end misses it. */
-export function projectionVerdict(projection: Pick<Projection, 'low' | 'high'>, targetSeconds: number): ProjectionVerdict {
-  if (projection.high <= targetSeconds) return 'on_track'
-  if (projection.low <= targetSeconds) return 'stretch'
+/** A chance of making the target from this up is on track; below UNLIKELY_CHANCE unlikely. */
+export const ON_TRACK_CHANCE = 0.75
+export const UNLIKELY_CHANCE = 0.35
+
+/** The standard normal distribution function (Abramowitz and Stegun 7.1.26, error below 1e-7). */
+export function normalCdf(z: number): number {
+  const x = Math.abs(z) / Math.SQRT2
+  const t = 1 / (1 + 0.3275911 * x)
+  const erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)
+  return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2
+}
+
+/** The chance of finishing within the target, from the projection and its spread. */
+export function targetChance(projection: Pick<Projection, 'seconds' | 'spread'>, targetSeconds: number): number {
+  return normalCdf(Math.log(targetSeconds / projection.seconds) / projection.spread)
+}
+
+/** On track from a ON_TRACK_CHANCE chance of making the target, unlikely below UNLIKELY_CHANCE. */
+export function projectionVerdict(projection: Pick<Projection, 'seconds' | 'spread'>, targetSeconds: number): ProjectionVerdict {
+  const chance = targetChance(projection, targetSeconds)
+  if (chance >= ON_TRACK_CHANCE) return 'on_track'
+  if (chance >= UNLIKELY_CHANCE) return 'stretch'
   return 'unlikely'
 }
 

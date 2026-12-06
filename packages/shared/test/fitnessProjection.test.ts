@@ -11,12 +11,14 @@ import {
   hrAdjustedSeconds,
   MIN_POINTS,
   MIN_SPREAD,
+  normalCdf,
   performanceHistory,
   projectFinish,
   projectFitness,
   projectionSpread,
   projectionVerdict,
   recentLoads,
+  targetChance,
 } from '../src/fitnessProjection'
 import type { PerformancePoint } from '../src/fitnessProjection'
 import { addDays, dayKey } from '../src/training'
@@ -316,10 +318,26 @@ describe('projectFinish', () => {
   })
 })
 
+describe('normalCdf and targetChance', () => {
+  it('is the standard normal distribution', () => {
+    expect(normalCdf(0)).toBeCloseTo(0.5, 6)
+    expect(normalCdf(1.2816)).toBeCloseTo(0.9, 3)
+    expect(normalCdf(-1.96)).toBeCloseTo(0.025, 3)
+  })
+
+  it('is the chance of finishing within the target', () => {
+    const p = { seconds: 5000, spread: 0.03 }
+    expect(targetChance(p, 5000)).toBeCloseTo(0.5)
+    expect(targetChance(p, 5000 * Math.exp(0.03))).toBeCloseTo(0.841, 2)
+    expect(targetChance(p, 4500)).toBeLessThan(0.01)
+  })
+})
+
 describe('projectionVerdict', () => {
-  it('is on track when even the slow end makes the target', () => {
-    expect(projectionVerdict({ low: 5000, high: 5200 }, 5300)).toBe('on_track')
-    expect(projectionVerdict({ low: 5000, high: 5200 }, 5100)).toBe('stretch')
-    expect(projectionVerdict({ low: 5000, high: 5200 }, 4900)).toBe('unlikely')
+  const p = { seconds: 5000, spread: 0.03 }
+  it('is on track from a 75% chance and unlikely below 35%', () => {
+    expect(projectionVerdict(p, 5200)).toBe('on_track')
+    expect(projectionVerdict(p, 5000)).toBe('stretch')
+    expect(projectionVerdict(p, 4900)).toBe('unlikely')
   })
 })

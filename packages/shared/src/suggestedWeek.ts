@@ -10,13 +10,26 @@ import { campaignPhases, phaseOn, predictToday } from './campaignTools'
 import type { PhaseName } from './campaignTools'
 import { RIEGEL_EXPONENT } from './performance'
 import { addDays, dayKey, fitnessSeries, formBand, startOfDay } from './training'
-import type { BestEffortRow, Campaign, Goal, TrainingActivity } from './types'
+import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } from './types'
 
 /** Weeks of running before this one that the volume and the number of runs come from. */
 export const HISTORY_WEEKS = 4
 /** Weekly distance rise in base and build weeks: below the ramp rate that counts as steep. */
 export const BASE_RAMP = 0.07
 export const BUILD_RAMP = 0.05
+
+/** A phase's weekly rise: the scheme's ramp in base weeks and 2 points less in build weeks. */
+export function phaseRamp(phase: PhaseName, scheme: Pick<CampaignScheme, 'ramp'> | null): number {
+  if (phase !== 'Base' && phase !== 'Build') return 0
+  if (!scheme) return phase === 'Base' ? BASE_RAMP : BUILD_RAMP
+  return phase === 'Base' ? scheme.ramp : Math.max(0.03, scheme.ramp - 0.02)
+}
+
+/** Next week's distance from a level: up by the ramp, but not past the scheme's peak (a level above it holds). */
+export function rampedVolume(level: number, ramp: number, peak: number | null): number {
+  if (peak === null) return level * (1 + ramp)
+  return level >= peak ? level : Math.min(peak, level * (1 + ramp))
+}
 /** Every this many weeks a base or build week is lighter, to absorb the training. */
 export const LIGHT_WEEK_EVERY = 4
 export const LIGHT_WEEK_FACTOR = 0.8
@@ -163,6 +176,12 @@ const km = kmText
 /** Rounded to half kilometres. */
 const half = (meters: number) => Math.round(meters / 500) * 500
 
+/** The long run of a week: a share of its distance, at least 8 km, at most 32 km and at most 1.1 × the race. */
+export function longRunMeters(weekMeters: number, phase: PhaseName, raceMeters: number): number {
+  const cap = Math.min(32000, Math.max(16000, raceMeters * 1.1))
+  return half(Math.min(cap, Math.max(8000, weekMeters * LONG_SHARE[phase])))
+}
+
 // ── History ──────────────────────────────────────────────────────────────────
 
 const isRunning = (a: Pick<TrainingActivity, 'sport'>) => RUNNING.has(a.sport)
@@ -196,6 +215,8 @@ function median(xs: number[]): number {
 export interface SuggestOptions {
   /** Race pace in seconds per km when the goal has no target, e.g. from the predicted finish. */
   predictedSeconds?: number | null
+  /** The campaign's chosen scheme: its runs, ramp, peak volume and hard sessions. */
+  scheme?: CampaignScheme | null
   /** Activities taken out of the campaign: they do not tick a session off. */
   excludedIds?: Set<number>
   today?: Date
@@ -243,6 +264,7 @@ export function suggestedWeek(
   const raceDay = goal.date ? parseDate(goal.date) : null
   const raceWeek = raceDay ? raceDay >= start && raceDay < end : week === period.totalWeeks
   const notes: string[] = []
+  const scheme = options.scheme ?? null
 
   // Paces
   const raceSeconds = goal.target_seconds || options.predictedSeconds || null
@@ -266,13 +288,19 @@ export function suggestedWeek(
     target = baseline
     notes.push(`Peak: hold the ${km(baseline)} a week of the last ${HISTORY_WEEKS} weeks and make the sessions count.`)
   } else {
-    const ramp = phase.name === 'Base' ? BASE_RAMP : BUILD_RAMP
+    const ramp = phaseRamp(phase.name, scheme)
     if (week % LIGHT_WEEK_EVERY === 0) {
       target = baseline * LIGHT_WEEK_FACTOR
       notes.push(`A lighter week: every ${ordinalWeek(LIGHT_WEEK_EVERY)} week drops to ${Math.round(LIGHT_WEEK_FACTOR * 100)}% to absorb the training.`)
     } else {
-      target = baseline * (1 + ramp)
-      notes.push(`${phase.name}: ${Math.round(ramp * 100)}% more than the ${km(baseline)} a week of the last ${HISTORY_WEEKS} weeks.`)
+      target = rampedVolume(baseline, ramp, scheme?.peak_weekly_meters ?? null)
+      if (scheme && baseline >= scheme.peak_weekly_meters) {
+        notes.push(`${phase.name}: hold the ${km(baseline)} a week of the last ${HISTORY_WEEKS} weeks, at or above the peak of your scheme.`)
+      } else if (scheme && target >= scheme.peak_weekly_meters) {
+        notes.push(`${phase.name}: ${km(target)}, the peak of your scheme.`)
+      } else {
+        notes.push(`${phase.name}: ${Math.round(ramp * 100)}% more than the ${km(baseline)} a week of the last ${HISTORY_WEEKS} weeks.`)
+      }
     }
   }
   // The taper comes down on purpose; any other week starts from a minimum
@@ -282,7 +310,9 @@ export function suggestedWeek(
   }
 
   const runDays = history.map((w) => w.days).filter((d) => d > 0)
-  const runs = Math.min(MAX_RUNS, Math.max(MIN_RUNS, runDays.length ? Math.round(median(runDays)) : MIN_RUNS))
+  const runs = scheme
+    ? Math.min(MAX_RUNS, Math.max(MIN_RUNS, scheme.runs_per_week))
+    : Math.min(MAX_RUNS, Math.max(MIN_RUNS, runDays.length ? Math.round(median(runDays)) : MIN_RUNS))
 
   // Form
   const series = fitnessSeries(activities, today)
@@ -318,21 +348,22 @@ export function suggestedWeek(
       2 * WARM_UP + metersFor(minutes, 'threshold'),
       `2 km easy, ${minutes} min at ${pace('threshold', 'a comfortably hard effort')}, 2 km easy`,
     ]
+    // The race-specific session: intervals for short races, race pace for longer ones
+    const specific = (reps: number, raceKm: number): [SessionType, number, string] =>
+      short
+        ? [
+            'intervals',
+            2 * WARM_UP + reps * 1000 + (reps - 1) * 400,
+            `2 km easy, ${reps} × 1 km at ${pace('interval', 'a hard but even effort')} with 400 m jogging, 2 km easy`,
+          ]
+        : ['race_pace', 2 * WARM_UP + raceKm * 1000, `2 km easy, ${raceKm} km at ${pace('race', 'race effort')}, 2 km easy`]
+    const raceKm = (extra: number) => Math.min(14, Math.max(5, Math.round((raceMeters * 0.3) / 1000) + extra))
     if (phase.name === 'Build') {
       hard.push(tempo(Math.min(35, 20 + 5 * weekInPhase)))
+      if ((scheme?.hard_build ?? 1) >= 2 && runs >= 4) hard.push(specific(4, raceKm(-2)))
     } else if (phase.name === 'Peak') {
-      if (short) {
-        const reps = Math.min(6, 4 + weekInPhase)
-        hard.push([
-          'intervals',
-          2 * WARM_UP + reps * 1000 + (reps - 1) * 400,
-          `2 km easy, ${reps} × 1 km at ${pace('interval', 'a hard but even effort')} with 400 m jogging, 2 km easy`,
-        ])
-      } else {
-        const raceKm = Math.min(14, Math.max(5, Math.round((raceMeters * 0.3) / 1000) + weekInPhase))
-        hard.push(['race_pace', 2 * WARM_UP + raceKm * 1000, `2 km easy, ${raceKm} km at ${pace('race', 'race effort')}, 2 km easy`])
-      }
-      if (runs >= 4) hard.push(tempo(30))
+      hard.push(specific(Math.min(6, 4 + weekInPhase), raceKm(weekInPhase)))
+      if ((scheme?.hard_peak ?? 2) >= 2 && runs >= 4) hard.push(tempo(30))
     } else if (phase.name === 'Taper') {
       const [reps, rep] = short ? [4, 1000] : [3, 2000]
       hard.push([
@@ -343,8 +374,7 @@ export function suggestedWeek(
     }
 
     // Long run
-    const longCap = Math.min(32000, Math.max(16000, raceMeters * 1.1))
-    const longMeters = half(Math.min(longCap, Math.max(8000, target * LONG_SHARE[phase.name])))
+    const longMeters = longRunMeters(target, phase.name, raceMeters)
     const finish = phase.name === 'Peak' && !short ? half(Math.min(longMeters * 0.3, raceMeters * 0.25)) : 0
     add(
       'long',
@@ -491,7 +521,7 @@ export function paceSourceText(source: SuggestedWeek['paceSource'], main: Pick<G
  * the campaign (`excludedIds`) do not tick sessions off.
  */
 export function campaignSuggestedWeek(
-  campaign: Pick<Campaign, 'start_date' | 'end_date' | 'goals'>,
+  campaign: Pick<Campaign, 'start_date' | 'end_date' | 'goals'> & { scheme?: CampaignScheme | null },
   activities: TrainingActivity[],
   efforts: BestEffortRow[] | null,
   excludedIds: Set<number> = new Set(),
@@ -499,7 +529,7 @@ export function campaignSuggestedWeek(
 ): SuggestedWeek | NoSuggestions | null {
   const main = mainGoal(campaign.goals)
   const predictedSeconds = main && !main.target_seconds && efforts ? (predictToday(main, efforts, today, activities)?.seconds ?? null) : null
-  return suggestedWeek(campaign, main, activities, { predictedSeconds, excludedIds, today })
+  return suggestedWeek(campaign, main, activities, { predictedSeconds, excludedIds, today, scheme: campaign.scheme ?? null })
 }
 
 /**

@@ -17,6 +17,7 @@ import { Icon, SportIcon } from '../../components/Icon'
 import { useNotify } from '../../components/Notify'
 import { GoalCard } from '../../components/goals/GoalCard'
 import { SuggestedWeekSection } from '../../components/goals/SuggestedWeek'
+import { SchemesSection } from '../../components/goals/Schemes'
 import { CampaignSheet, GoalSheet, confirmRemove } from '../../components/goals/GoalSheets'
 import { CompareCampaigns, PaceBandSheet, PhaseProgress, PredictionCard, TuneUpRaces } from '../../components/goals/CampaignExtras'
 import { Button, Caption, Card, Empty, IconButton, Loading, PageHeader, Screen, SectionHeading, Stat, StatGrid, T, useColors } from '../../components/ui'
@@ -234,6 +235,7 @@ export default function CampaignScreen() {
           <T muted>{campaign.notes}</T>
         </Card>
       )}
+      <SchemesSection campaign={campaign} onChanged={reloadAll} />
       <SuggestedWeekSection campaign={campaign} />
 
       <SectionHeading icon="flag" title="Goals" />
