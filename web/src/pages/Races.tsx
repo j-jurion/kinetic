@@ -1,26 +1,40 @@
 import { ActivityBadges } from '../components/ActivityBadges'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
+import { filterRaces } from '@kinetic/shared/activityList'
 import { activityTag, formatDate, formatDistance, formatDuration, kindLabel } from '@kinetic/shared/format'
 import { formatRank } from '@kinetic/shared/forms'
 import { signedDuration } from '@kinetic/shared/goals'
 import type { RaceRow } from '@kinetic/shared/types'
-import { EmptyCard } from '../components/fields'
+import { EmptyCard, SearchField, SportSelect, YearSelect } from '../components/fields'
 import { Icon, MultisportMarker, SportIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import '../styles/goals.css'
 import '../styles/races.css'
 import { PageLoading } from '../components/PageLoading'
+import { StickyFilters } from '../components/StickyFilters'
 
 export function RacesPage() {
   const [results, setResults] = useState<RaceRow[] | null>(null)
+  const [sport, setSport] = useState('')
+  const [year, setYear] = useState<number | null>(null)
+  const [search, setSearch] = useState('')
+  const shown = useMemo(() => (results ? filterRaces(results, { sport, year, search }) : null), [results, sport, year, search])
 
   useEffect(() => {
     api.get<RaceRow[]>('/races').then(setResults)
   }, [])
 
-  if (!results) return <PageLoading />
+  if (!results || !shown) return <PageLoading />
+
+  const filterFields = (
+    <>
+      <SearchField value={search} onChange={setSearch} />
+      <SportSelect value={sport} onChange={setSport} />
+      <YearSelect value={year} onChange={setYear} />
+    </>
+  )
 
   return (
     <>
@@ -30,13 +44,20 @@ export function RacesPage() {
         kicker="Race results"
         title="Races"
         subtitle={`${results.length} ${results.length === 1 ? 'race' : 'races'} on record — official times, rankings and splits where entered, else the GPS results.`}
-      />
+      >
+        {filterFields}
+      </PageHeader>
+      <StickyFilters icon="flag" title="Races">
+        {filterFields}
+      </StickyFilters>
 
-      {results.length === 0 ? (
-        <EmptyCard icon="emoji_events">No races yet. Tag an activity as a race to see it here.</EmptyCard>
+      {shown.length === 0 ? (
+        <EmptyCard icon={results.length ? 'search_off' : 'emoji_events'}>
+          {results.length ? 'No races match these filters.' : 'No races yet. Tag an activity as a race to see it here.'}
+        </EmptyCard>
       ) : (
         <div className="column w-full gap-0">
-          {results.map((r) => {
+          {shown.map((r) => {
             const a = r.activity
             const splitSummary = r.splits
               .map((s) => (s.duration_seconds ? `${s.label}: ${formatDuration(s.duration_seconds)}` : s.label))
