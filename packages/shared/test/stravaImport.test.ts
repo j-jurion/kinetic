@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   csvInfoFor,
   dateRangeFields,
+  exportKindOf,
   filterByDate,
   fileName,
   isActivitiesCsv,
@@ -51,6 +52,15 @@ describe('activities.csv', () => {
   it('recognises activity files and the CSV', () => {
     expect(['a/1.fit', 'a/1.FIT.GZ', 'a/1.gpx.gz', 'a/1.tcx'].every(isActivityFile)).toBe(true)
     expect(['a/1.fit.zip', 'a/1.json', '__MACOSX/a/1.fit', 'a/1.fitx'].some(isActivityFile)).toBe(false)
+  })
+
+  it('tells a Strava export from an Apple Health export', () => {
+    expect(exportKindOf(['activities.csv', 'activities/1.fit.gz', 'media/1.jpg'])).toBe('strava')
+    expect(exportKindOf(['export_1/activities/1.gpx'])).toBe('strava')
+    const apple = ['apple_health_export/export.xml', 'apple_health_export/workout-routes/route_1.gpx']
+    expect(exportKindOf(apple)).toBe('apple')
+    expect(exportKindOf(['Exporteren.xml', 'workout-routes/route_1.gpx'])).toBe('apple')
+    expect(exportKindOf(['photos/1.jpg', '__MACOSX/1.fit'])).toBe(null)
     expect(isActivitiesCsv('export/activities.csv')).toBe(true)
     expect(isActivitiesCsv('export/my_activities.csv')).toBe(false)
     expect(fileName('a/b/c.fit')).toBe('c.fit')
