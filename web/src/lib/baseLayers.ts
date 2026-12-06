@@ -2,23 +2,16 @@ import L from 'leaflet'
 import { TILE_ATTRIBUTION, TILE_URL } from '../components/RouteMap'
 
 /** The map styles the all-activities map can be drawn on. */
-export type BaseLayerKey = 'auto' | 'streets' | 'light' | 'dark' | 'topo' | 'satellite'
+export type BaseLayerKey = 'streets' | 'topo' | 'satellite'
 
 export const BASE_LAYER_OPTIONS: [BaseLayerKey, string][] = [
-  ['auto', 'Auto (follows theme)'],
   ['streets', 'Streets'],
-  ['light', 'Light'],
-  ['dark', 'Dark'],
   ['topo', 'Topographic'],
   ['satellite', 'Satellite'],
 ]
 
-// Light and Dark are OpenStreetMap's own tiles through a CSS filter (map.css): keyless, and they
-// zoom in as far as Streets
-const LAYERS: Record<Exclude<BaseLayerKey, 'auto'>, { url: string; options: L.TileLayerOptions }> = {
+const LAYERS: Record<BaseLayerKey, { url: string; options: L.TileLayerOptions }> = {
   streets: { url: TILE_URL, options: { attribution: TILE_ATTRIBUTION, maxZoom: 19 } },
-  light: { url: TILE_URL, options: { attribution: TILE_ATTRIBUTION, maxZoom: 19, className: 'kin-tiles-light' } },
-  dark: { url: TILE_URL, options: { attribution: TILE_ATTRIBUTION, maxZoom: 19, className: 'kin-tiles-dark' } },
   topo: {
     url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
     options: {
@@ -33,19 +26,14 @@ const LAYERS: Record<Exclude<BaseLayerKey, 'auto'>, { url: string; options: L.Ti
   },
 }
 
-/** The style a choice stands for: Auto is Streets in light mode and Dark in dark mode. */
-export function resolveBaseLayer(key: BaseLayerKey, dark: boolean): Exclude<BaseLayerKey, 'auto'> {
-  return key === 'auto' ? (dark ? 'dark' : 'streets') : key
-}
-
-export function baseTileLayer(key: Exclude<BaseLayerKey, 'auto'>): L.TileLayer {
+export function baseTileLayer(key: BaseLayerKey): L.TileLayer {
   const { url, options } = LAYERS[key]
   return L.tileLayer(url, options)
 }
 
 const STORAGE_KEY = 'kinetic-map-base-layer'
 
-/** The style picked last in this browser; Auto when none was. */
+/** The style picked last in this browser; Streets when none was (or one that no longer exists). */
 export function savedBaseLayer(): BaseLayerKey {
   try {
     const value = localStorage.getItem(STORAGE_KEY)
@@ -53,12 +41,12 @@ export function savedBaseLayer(): BaseLayerKey {
   } catch {
     // Storage blocked: fall back to the default
   }
-  return 'auto'
+  return 'streets'
 }
 
 export function saveBaseLayer(key: BaseLayerKey): void {
   try {
-    if (key === 'auto') localStorage.removeItem(STORAGE_KEY)
+    if (key === 'streets') localStorage.removeItem(STORAGE_KEY)
     else localStorage.setItem(STORAGE_KEY, key)
   } catch {
     // Storage blocked: the choice lasts until the page is left

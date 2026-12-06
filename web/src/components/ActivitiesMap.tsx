@@ -94,7 +94,7 @@ interface Props {
   /** Lines in each sport's colour, or a heatmap of how often each road was used. */
   mode?: MapMode
   /** The map style drawn under the routes. */
-  baseLayer?: Exclude<BaseLayerKey, 'auto'>
+  baseLayer?: BaseLayerKey
   /** Where to open; by default on the area of the latest activity. */
   initialAt?: MapAt | null
   /** Called after every move or zoom. */
