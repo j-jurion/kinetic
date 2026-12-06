@@ -259,7 +259,7 @@ describe('runningHistory', () => {
 
 function campaign(id: number, fields: Partial<Campaign> = {}): Campaign {
   return {
-    id, name: `Campaign ${id}`, ...CAMPAIGN, notes: null, created_at: '', updated_at: '', goals: [goal({ campaign_id: id })],
+    id, name: `Campaign ${id}`, ...CAMPAIGN, notes: null, scheme: null, created_at: '', updated_at: '', goals: [goal({ campaign_id: id })],
     activity_count: 0, distance_meters: 0, duration_seconds: 0, elevation_gain_meters: 0, ...fields,
   }
 }
