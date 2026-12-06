@@ -5,7 +5,11 @@ import 'leaflet.markercluster'
 import 'leaflet.markercluster/dist/MarkerCluster.css'
 import { formatDate, formatDistance, formatDuration, formatPace, sportColor } from '@kinetic/shared/format'
 import { RECENT_AREA_MAX_ZOOM, recentArea } from '@kinetic/shared/mapView'
+import type { MapMode } from '@kinetic/shared/mapView'
 import type { MapRoute } from '@kinetic/shared/types'
+import { baseTileLayer } from '../lib/baseLayers'
+import type { BaseLayerKey } from '../lib/baseLayers'
+import { HeatLines } from '../lib/heatLayer'
 import { baseMap } from './RouteMap'
 import '../styles/map.css'
 
@@ -79,25 +83,60 @@ function clusterIcon(cluster: L.MarkerCluster): L.DivIcon {
   })
 }
 
+const LINE = { weight: 3, opacity: 0.75 }
+const LINE_HIGHLIGHTED = { weight: 7, opacity: 1 }
+
+/** Where the map is: latitude, longitude, zoom. */
+export type MapAt = [number, number, number]
+
+interface Props {
+  routes: MapRoute[]
+  /** Lines in each sport's colour, or a heatmap of how often each road was used. */
+  mode?: MapMode
+  /** The map style drawn under the routes. */
+  baseLayer?: Exclude<BaseLayerKey, 'auto'>
+  /** Where to open; by default on the area of the latest activity. */
+  initialAt?: MapAt | null
+  /** Called after every move or zoom. */
+  onMove?: (at: MapAt) => void
+}
+
 /** Every route on one map; hovering lists all routes under the cursor. */
-export function ActivitiesMap({ routes }: { routes: MapRoute[] }) {
+export function ActivitiesMap({ routes, mode = 'lines', baseLayer = 'streets', initialAt, onMove }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const navigateRef = useRef(navigate)
   navigateRef.current = navigate
   const routesRef = useRef(routes)
   routesRef.current = routes
+  const onMoveRef = useRef(onMove)
+  onMoveRef.current = onMove
+  const initialAtRef = useRef(initialAt)
   const mapRef = useRef<L.Map | null>(null)
+  // One canvas draws every route line: thousands of SVG paths would make panning sluggish
+  const rendererRef = useRef<L.Canvas | null>(null)
   // Whether the map has been placed on the routes yet: only the first routes move it, so
   // changing the sport filter keeps the map where it is
   const placed = useRef(false)
 
-  // The map itself lives as long as the component; the effect below swaps the routes on it
+  // The map itself lives as long as the component; the effects below swap what is on it
   useEffect(() => {
     const container = ref.current
     if (!container) return
-    const map = baseMap(container)
+    const map = baseMap(container, { tiles: false })
     mapRef.current = map
+    rendererRef.current = L.canvas({ padding: 0.5 })
+    // The heatmap sits under the line canvas, so a hovered route is drawn on top of it
+    map.createPane('kinHeat').style.zIndex = '390'
+    const at = initialAtRef.current
+    if (at) {
+      map.setView([at[0], at[1]], at[2], { animate: false })
+      placed.current = true
+    }
+    map.on('moveend', () => {
+      const c = map.getCenter()
+      onMoveRef.current?.([c.lat, c.lng, map.getZoom()])
+    })
 
     // Zooms out to every route shown, wherever the map is now
     const showAll = new L.Control({ position: 'topleft' })
@@ -122,15 +161,33 @@ export function ActivitiesMap({ routes }: { routes: MapRoute[] }) {
     return () => {
       map.remove()
       mapRef.current = null
+      rendererRef.current = null
       placed.current = false
     }
   }, [])
 
   useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const tiles = baseTileLayer(baseLayer).addTo(map)
+    tiles.bringToBack()
+    // A style that does not zoom in as far (topographic) brings the map back within reach
+    const max = tiles.options.maxZoom ?? 19
+    map.setMaxZoom(max)
+    if (map.getZoom() > max) map.setZoom(max)
+    return () => {
+      tiles.remove()
+    }
+  }, [baseLayer])
+
+  useEffect(() => {
     const container = ref.current
     const map = mapRef.current
-    if (!container || !map) return
+    const renderer = rendererRef.current
+    if (!container || !map || !renderer) return
+    const heat = mode === 'heat'
     const lines = L.layerGroup().addTo(map)
+    const heatLayer = heat ? new HeatLines(routes.map((r) => r.coords), { pane: 'kinHeat' }).addTo(map) : null
 
     const clusters = L.markerClusterGroup({
       showCoverageOnHover: false,
@@ -141,7 +198,7 @@ export function ActivitiesMap({ routes }: { routes: MapRoute[] }) {
 
     const items: Item[] = routes.map((r) => {
       const color = sportColor(r.sport, '#6b7280')
-      const line = L.polyline(r.coords, { color, weight: 3, opacity: 0.75, interactive: false })
+      const line = L.polyline(r.coords, { color, ...LINE, interactive: false, renderer })
       const mid = r.coords[Math.floor(r.coords.length / 2)]
       // Pins are found by the same hand-made hit-testing as lines, so they let events through
       const pin = L.marker(mid, { icon: pinIcon(color), interactive: false, keyboard: false, color } as L.MarkerOptions)
@@ -170,6 +227,8 @@ export function ActivitiesMap({ routes }: { routes: MapRoute[] }) {
         })
         it.bb = [minX, minY, maxX, maxY]
       }
+      // The heatmap draws every route itself, small ones included; lines are only drawn on hover
+      if (heat) return
       // Swap routes between line and pin to match their size at this zoom
       const toPins: L.Marker[] = []
       const fromPins: L.Marker[] = []
@@ -226,12 +285,14 @@ export function ActivitiesMap({ routes }: { routes: MapRoute[] }) {
     let highlighted: Item[] = []
     const highlight = (list: Item[]) => {
       highlighted.forEach((it) => {
-        it.line.setStyle({ weight: 3, opacity: 0.75 })
+        it.line.setStyle(LINE)
+        if (heat) it.line.remove()
         it.pin.getElement()?.classList.remove('is-hl')
       })
       highlighted = list
       highlighted.forEach((it) => {
-        it.line.setStyle({ weight: 7, opacity: 1 })
+        it.line.setStyle(heat ? { ...LINE_HIGHLIGHTED, weight: 4 } : LINE_HIGHLIGHTED)
+        if (heat) it.line.addTo(lines)
         if (lines.hasLayer(it.line)) it.line.bringToFront()
         it.pin.getElement()?.classList.add('is-hl')
       })
@@ -381,10 +442,11 @@ export function ActivitiesMap({ routes }: { routes: MapRoute[] }) {
       map.off('movestart zoomstart', onMoveStart)
       lines.remove()
       clusters.remove()
+      heatLayer?.remove()
       panel.remove()
       container.style.cursor = ''
     }
-  }, [routes])
+  }, [routes, mode])
 
   return (
     <div

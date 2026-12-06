@@ -90,16 +90,14 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     # ── Route shapes are derived when a route is saved ──
     with Session(engine) as session:
         run = session.get(Activity, 1)
-        assert run.has_route and len(json.loads(run.map_route_json)) == 251
+        # The route is a straight line, so only its ends are needed to draw it
+        assert run.has_route and json.loads(run.map_route_json) == [[50.0, 4.0], [50.999, 4.999]]
         assert not session.get(Activity, 2).has_route
         session.get(Activity, 2).route_json = json.dumps(route[:3])
         session.commit()
         assert session.get(Activity, 2).has_route
-        assert json.loads(session.get(Activity, 2).map_route_json) == [
-            [50.0, 4.0],
-            [50.001, 4.001],
-            [50.002, 4.002],
-        ]
+        # In a straight line too: its middle point adds nothing
+        assert json.loads(session.get(Activity, 2).map_route_json) == [[50.0, 4.0], [50.002, 4.002]]
 
     # Lists never fetch the full route from the database
     login("alice")
@@ -117,12 +115,25 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     data = client.get("/api/map").json()
     assert data["counts"] == {"drawn": 5, "total": 8, "without_gps": 3}, data["counts"]
     assert all(len(r["coords"]) <= 251 for r in data["routes"])
+    # Only the activities in a period, both days included
+    period = client.get("/api/map?since=2026-01-02&until=2026-01-03").json()
+    assert sorted(r["name"] for r in period["routes"]) == ["Run 2", "Run 3"], period["routes"]
+    assert period["available"] == data["available"]
+    assert client.get("/api/map?since=someday").status_code == 422
 
     # Activities stored before the shapes existed are filled in once at startup
     with engine.connect() as conn:  # like create_db_and_tables: commits as it goes
         conn.exec_driver_sql("UPDATE activity SET has_route = FALSE, map_route_json = NULL")
         conn.commit()
         assert _backfill_route_shapes(conn, batch=2) == 6
+        assert _backfill_route_shapes(conn) == 0
+        # Shapes an older simplify() made are made again
+        conn.exec_driver_sql(
+            "UPDATE activity SET map_shape_version = 1, map_route_json = '[]' "
+            "WHERE route_json IS NOT NULL"
+        )
+        conn.commit()
+        assert _backfill_route_shapes(conn) == 6
         assert _backfill_route_shapes(conn) == 0
     assert client.get("/api/map").json()["counts"]["drawn"] == 5
 

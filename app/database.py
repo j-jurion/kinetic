@@ -65,6 +65,13 @@ def create_db_and_tables() -> None:
             )
             conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN map_route_json TEXT"))
             conn.commit()
+        if "map_shape_version" not in existing:
+            conn.execute(
+                sqlalchemy.text(
+                    "ALTER TABLE activity ADD COLUMN map_shape_version INTEGER NOT NULL DEFAULT 0"
+                )
+            )
+            conn.commit()
         if "owner_id" not in existing:
             conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN owner_id VARCHAR"))
         friend_columns = _columns(conn, "friend")
@@ -91,30 +98,36 @@ def create_db_and_tables() -> None:
 
 
 def _backfill_route_shapes(conn, batch: int = 200) -> int:
-    """Fill has_route and map_route_json of activities stored before they existed.
+    """Fill has_route and map_route_json of activities stored before they existed, or whose
+    map_route_json an older version of route_shapes.simplify() made.
 
-    Runs once per activity: after that has_route is true for every stored route, and new
-    routes get both columns when they are saved (app/route_shapes.py).
+    Runs once per activity and version: new routes get the columns when they are saved
+    (app/route_shapes.py).
     """
-    from app.route_shapes import map_route_json
+    from app.route_shapes import MAP_SHAPE_VERSION, map_route_json
 
     done = 0
     while True:
         rows = conn.execute(
             sqlalchemy.text(
-                "SELECT id, route_json FROM activity "
-                "WHERE route_json IS NOT NULL AND has_route = FALSE LIMIT :batch"
+                "SELECT id, route_json FROM activity WHERE route_json IS NOT NULL "
+                "AND (has_route = FALSE OR map_shape_version < :version) LIMIT :batch"
             ),
-            {"batch": batch},
+            {"batch": batch, "version": MAP_SHAPE_VERSION},
         ).all()
         if not rows:
             return done
         for row in rows:
             conn.execute(
                 sqlalchemy.text(
-                    "UPDATE activity SET has_route = TRUE, map_route_json = :shape WHERE id = :id"
+                    "UPDATE activity SET has_route = TRUE, map_route_json = :shape, "
+                    "map_shape_version = :version WHERE id = :id"
                 ),
-                {"shape": map_route_json(row.route_json), "id": row.id},
+                {
+                    "shape": map_route_json(row.route_json),
+                    "version": MAP_SHAPE_VERSION,
+                    "id": row.id,
+                },
             )
         conn.commit()
         done += len(rows)
