@@ -1,8 +1,8 @@
 // Totals and month groups for the activity list, shared by the web and mobile apps.
 import { qs } from './api'
-import { formatDate } from './format'
+import { formatDate, resolveSports } from './format'
 import { dayKey } from './training'
-import type { ActivityRow } from './types'
+import type { ActivityRow, RaceRow } from './types'
 
 export interface Totals {
   count: number
@@ -121,4 +121,26 @@ export function periodLabel(since: string | null, until: string | null): string 
   if (since && until) return since === until ? show(since) : `${show(since)} – ${show(until)}`
   if (since) return `From ${show(since)}`
   return until ? `Until ${show(until)}` : ''
+}
+
+export interface RaceFilters {
+  /** A sport, sport group or umbrella sport, as the sport filter gives it; '' for all. */
+  sport: string
+  year: number | null
+  search: string
+}
+
+/**
+ * The races the filters keep, like the activity list filters them: of the sport (or its
+ * group), in the year, and with every word of the search in the name or notes (case ignored).
+ */
+export function filterRaces(races: RaceRow[], { sport, year, search }: RaceFilters): RaceRow[] {
+  const sports = resolveSports(sport)
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean)
+  return races.filter(({ activity: a, notes }) => {
+    if (sports && !sports.includes(a.sport)) return false
+    if (year && Number(a.date.slice(0, 4)) !== year) return false
+    const text = [a.name, a.notes ?? '', notes ?? ''].join(' ').toLowerCase()
+    return words.every((w) => text.includes(w))
+  })
 }
