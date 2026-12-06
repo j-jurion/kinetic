@@ -81,9 +81,28 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
         (MARATHON, 1, "race")
     ]
 
-    # Unmarking the race takes it away at once; a race result makes it count again
+    # A race without a result is listed on the races page with its GPS data
+    def race_rows():
+        return {r["activity"]["id"]: r for r in client.get("/api/races").json()}
+
+    assert [r["activity"]["name"] for r in race_rows().values()] == [
+        "Meerdaal marathon",
+        "Too short",
+    ]
+    assert not race_rows()[meerdaal]["has_result"]
+    assert race_rows()[meerdaal]["official_time_seconds"] is None
+
+    # Unmarking the race takes it away at once; only a race can have a race result
     client.patch(f"/api/activities/{meerdaal}", json={"kind": "training"}, headers=origin)
     assert marathons() == []
+    assert meerdaal not in race_rows()
+    refused = client.put(
+        f"/api/activities/{meerdaal}/race-result",
+        headers=origin,
+        json={"official_time_seconds": 12590, "splits": []},
+    )
+    assert refused.status_code == 409, refused.text
+    client.patch(f"/api/activities/{meerdaal}", json={"kind": "race"}, headers=origin)
     saved = client.put(
         f"/api/activities/{meerdaal}/race-result",
         headers=origin,
@@ -95,9 +114,12 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     detail = client.get(f"/api/activities/{meerdaal}/detail").json()
     assert detail["best_efforts"][0]["duration_seconds"] == 12590
     assert detail["activity"]["duration_seconds"] == 12600
-    client.delete(f"/api/activities/{meerdaal}/race-result", headers=origin)
+    assert race_rows()[meerdaal]["has_result"] is True
+    # Untagging the race drops its result
+    client.patch(f"/api/activities/{meerdaal}", json={"kind": "training"}, headers=origin)
     assert marathons() == []
     client.patch(f"/api/activities/{meerdaal}", json={"kind": "race"}, headers=origin)
+    assert client.get(f"/api/activities/{meerdaal}/detail").json()["race_result"] is None
 
     # A faster race ranks first; the stored GPS effort of another marathon is ranked with it
     full = add("Full distance", 42300, 3 * 3600 + 40 * 60, ActivityKind.race, day=10)

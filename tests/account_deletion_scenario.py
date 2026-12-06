@@ -60,7 +60,7 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     friend = post("/api/friends", {"name": "Dave"}).json()
     run = post(
         "/api/activities",
-        {"name": "Race", "date": "2026-01-01T10:00:00", "duration_seconds": 600,
+        {"name": "Race", "date": "2026-01-01T10:00:00", "duration_seconds": 600, "kind": "race",
          "friend_ids": [friend["id"]]},
     ).json()
     assert client.put(

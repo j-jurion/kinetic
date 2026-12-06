@@ -20,7 +20,11 @@ from app.auth_guard import AuthGuard
 from app.database import create_db_and_tables, lock_down_postgres_tables
 from app.friends import router as friends_router
 from app.gear import router as gear_router
-from app.repair import repair_impossible_best_efforts, repair_single_leg_events
+from app.repair import (
+    repair_impossible_best_efforts,
+    repair_race_results_without_race,
+    repair_single_leg_events,
+)
 from app.together import router as together_router
 from app.token_crypto import warn_if_unconfigured
 
@@ -55,6 +59,10 @@ async def lifespan(_app: FastAPI):
         repair_impossible_best_efforts()
     except Exception:
         logger.exception("Recomputing impossible best efforts failed")
+    try:
+        repair_race_results_without_race()
+    except Exception:
+        logger.exception("Tagging activities with a race result as races failed")
     warn_if_unconfigured()
     yield
 

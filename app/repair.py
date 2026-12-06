@@ -10,6 +10,9 @@ is touched.
 Earlier versions also counted jumps in the distance data (a GPS fix far off, or distance
 that arrived in one batch after a pause) as covered ground, which gave best efforts such as
 1 km in 23 seconds. ``repair_impossible_best_efforts`` recomputes those from the FIT file.
+
+Earlier versions also let any activity have a race result. Only races have one now, so
+``repair_race_results_without_race`` tags the activities that already have one as races.
 """
 
 import re
@@ -23,6 +26,7 @@ from app.fit_parser import MAX_EFFORT_SPEED_MS, parse_fit_file
 from app.models import (
     Activity,
     ActivityFriend,
+    ActivityKind,
     ActivityMetrics,
     BestEffort,
     Lap,
@@ -232,3 +236,20 @@ def repair_impossible_best_efforts() -> int:
                 continue
         logger.info("Recomputed the best efforts of activity {}", activity_id)
     return len(activity_ids)
+
+
+def repair_race_results_without_race() -> int:
+    """Tag every activity, of all accounts, that has a race result as a race; returns how many."""
+    with Session(engine) as session:
+        activities = session.exec(
+            select(Activity)
+            .join(RaceResult, col(RaceResult.activity_id) == col(Activity.id))
+            .where(Activity.kind != ActivityKind.race)
+        ).all()
+        for activity in activities:
+            activity.kind = ActivityKind.race
+            session.add(activity)
+        session.commit()
+    if activities:
+        logger.info("Tagged {} activities with a race result as races", len(activities))
+    return len(activities)

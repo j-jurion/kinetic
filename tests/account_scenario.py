@@ -44,6 +44,7 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
         "name": "Alice's run",
         "date": "2026-01-01T10:00:00",
         "duration_seconds": 60,
+        "kind": "race",
         "friend_ids": [friend["id"]],
     }
     response = client.post("/api/activities", json=activity, headers=origin)
