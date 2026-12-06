@@ -6,10 +6,9 @@ import { sportColor, sportLabel } from '@kinetic/shared/format'
 import { MAP_PERIODS, mapStateParams, parseMapState, periodRange } from '@kinetic/shared/mapView'
 import type { MapPeriod, MapState } from '@kinetic/shared/mapView'
 import type { MapData } from '@kinetic/shared/types'
-import { BASE_LAYER_OPTIONS, resolveBaseLayer, saveBaseLayer, savedBaseLayer } from '../lib/baseLayers'
+import { BASE_LAYER_OPTIONS, saveBaseLayer, savedBaseLayer } from '../lib/baseLayers'
 import type { BaseLayerKey } from '../lib/baseLayers'
 import { useLatestRequest } from '../lib/useLatestRequest'
-import { useDarkMode } from '../theme'
 import { ActivitiesMap } from '../components/ActivitiesMap'
 import type { MapAt } from '../components/ActivitiesMap'
 import { FilterChip } from '../components/FilterChip'
@@ -24,7 +23,6 @@ function loadError(error: { message?: string }): string {
 }
 
 export function MapPage() {
-  const { dark } = useDarkMode()
   // Filters and the map's position live in the address, so a reload or the back button
   // returns to the same view
   const [params, setParams] = useSearchParams()
@@ -172,14 +170,14 @@ export function MapPage() {
               label="How routes are drawn"
               value={state.mode}
               options={[
-                ['lines', 'Lines'],
+                ['lines', 'Routes'],
                 ['heat', 'Heatmap'],
               ]}
               onChange={(mode) => update({ mode })}
             />
             <SelectField
               label="Map style"
-              width={200}
+              width={160}
               value={baseLayer}
               options={BASE_LAYER_OPTIONS}
               onChange={(key) => pickBaseLayer(key as BaseLayerKey)}
@@ -197,7 +195,7 @@ export function MapPage() {
             <ActivitiesMap
               routes={selected.length ? shown.routes : []}
               mode={state.mode}
-              baseLayer={resolveBaseLayer(baseLayer, dark)}
+              baseLayer={baseLayer}
               initialAt={initialAt}
               onMove={onMove}
             />
