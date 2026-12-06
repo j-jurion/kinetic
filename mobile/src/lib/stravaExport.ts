@@ -8,7 +8,9 @@ import { File, FileMode, Paths } from 'expo-file-system'
 import { inflateSync, strFromU8 } from 'fflate'
 import { entryDataRange, listZip, type ReadRange, type ZipEntry } from '@kinetic/shared/zip'
 import {
+  APPLE_EXPORT_ON_WEB,
   csvInfoFor,
+  exportKindOf,
   dateRangeFields,
   filterByDate,
   fileName,
@@ -71,6 +73,8 @@ export async function openStravaZip(uri: string): Promise<StravaZip> {
     }
 
     const entries = await listZip(read, handle.size ?? 0, (bytes) => strFromU8(bytes))
+    // Its workout routes are .gpx files, but the workouts themselves are in export.xml
+    if (exportKindOf(entries.map((e) => e.name)) === 'apple') throw new Error(APPLE_EXPORT_ON_WEB)
     const csvEntry = entries.find((e) => isActivitiesCsv(e.name))
     const csv = csvEntry ? readActivitiesCsv(strFromU8(await entryBytes(csvEntry))) : new Map()
     const gear: StravaGear[] = []

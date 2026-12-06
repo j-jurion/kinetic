@@ -62,7 +62,7 @@ export default function ActivitiesScreen() {
         </FilterRow>
         <FilterRow>
           <View style={{ flex: 1 }}>
-            <Button title="Upload .fit" icon="upload_file" variant="outlined" onPress={() => setUploading(true)} />
+            <Button title="Upload files" icon="upload_file" variant="outlined" onPress={() => setUploading(true)} />
           </View>
           <View style={{ flex: 1 }}>
             <Button title="Add manual" icon="add" onPress={() => setEditing(null)} />
@@ -93,7 +93,7 @@ export default function ActivitiesScreen() {
 
       {activities && activities.length === 0 && (
         <Empty icon={filtered ? 'search_off' : 'directions_run'}>
-          {filtered ? 'No activities match these filters.' : 'No activities yet. Upload a .fit file or add one manually.'}
+          {filtered ? 'No activities match these filters.' : 'No activities yet. Upload a .fit, .gpx or .tcx file, or add one manually.'}
         </Empty>
       )}
 

@@ -2,11 +2,12 @@
 // the routes, instead of in the page that started it; the pages and the header status only read it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { api } from './api'
+import { api, ApiError } from './api'
 import { importAppleHealthExport } from './appleHealthExport'
 import type { ImportProgress, ImportSummary } from './appleHealthExport'
 import type { DateRange } from '@kinetic/shared/format'
 import { activitiesFromFiles, activitiesFromZip, importStravaActivities, importStravaGear } from './stravaExport'
+import { exportKind } from './exportKind'
 import type { StravaProgress, StravaSummary } from './stravaExport'
 import { useNotify } from '../components/Notify'
 
@@ -61,7 +62,8 @@ export interface StravaJob {
 export interface UploadItem {
   key: number
   name: string
-  status: 'queued' | 'uploading' | 'done' | 'error'
+  /** skipped: the server already has an activity at that time. */
+  status: 'queued' | 'uploading' | 'done' | 'skipped' | 'error'
   error?: string
 }
 
@@ -77,6 +79,10 @@ interface Jobs {
   strava: StravaJob
   startStravaImport: (source: StravaSource, range: DateRange) => void
   cancelStravaImport: () => void
+  /**
+   * Single activity files (.fit, .gpx, .tcx, optionally gzipped) upload one by one; a Strava or
+   * Apple Health export .zip starts that import instead.
+   */
   uploadFiles: (files: File[]) => void
   /** Drops the finished uploads from the list. */
   clearUploads: () => void
@@ -88,7 +94,7 @@ const IDLE_STRAVA: StravaJob = { id: 0, running: false, label: '', progress: nul
 // Results of a sync or import stay on screen until closed, so they can't be missed
 const STAY = null
 const MAX_LOG_LINES = 50
-// .fit files are parsed on the server; a few at a time keeps a big batch from flooding it
+// Activity files are parsed on the server; a few at a time keeps a big batch from flooding it
 const UPLOAD_CONCURRENCY = 3
 
 const JobsContext = createContext<Jobs | null>(null)
@@ -130,7 +136,7 @@ export function BackgroundJobsProvider({ children }: { children: ReactNode }) {
   const garminRunning = useRef(false)
   const queue = useRef<{ key: number; file: File }[]>([])
   const active = useRef(0)
-  const batch = useRef({ done: 0, failed: 0 })
+  const batch = useRef({ done: 0, skipped: 0, failed: 0 })
 
   const imported = useCallback((count: number) => {
     if (count > 0) setDataVersion((v) => v + 1)
@@ -311,16 +317,21 @@ export function BackgroundJobsProvider({ children }: { children: ReactNode }) {
           setUpload(key, { status: 'done' })
         })
         .catch((error: Error) => {
-          batch.current.failed += 1
-          setUpload(key, { status: 'error', error: error.message })
+          if (error instanceof ApiError && error.status === 409) {
+            batch.current.skipped += 1
+            setUpload(key, { status: 'skipped', error: 'Already imported' })
+          } else {
+            batch.current.failed += 1
+            setUpload(key, { status: 'error', error: error.message })
+          }
         })
         .finally(() => {
           active.current -= 1
           if (active.current === 0 && queue.current.length === 0) {
-            const { done, failed } = batch.current
-            batch.current = { done: 0, failed: 0 }
+            const { done, skipped, failed } = batch.current
+            batch.current = { done: 0, skipped: 0, failed: 0 }
             notify(
-              `Upload complete: ${done} ${done === 1 ? 'activity' : 'activities'} imported${failed ? `, ${failed} failed` : ''}`,
+              `Upload complete: ${done} ${done === 1 ? 'activity' : 'activities'} imported${skipped ? `, ${skipped} already there` : ''}${failed ? `, ${failed} failed` : ''}`,
               failed ? 'warning' : 'success',
               STAY,
             )
@@ -334,12 +345,29 @@ export function BackgroundJobsProvider({ children }: { children: ReactNode }) {
 
   const uploadFiles = useCallback(
     (files: File[]) => {
-      const added = files.map((file) => ({ key: Math.random(), file }))
+      const zips = files.filter((f) => /\.zip$/i.test(f.name))
+      const loose = files.filter((f) => !/\.zip$/i.test(f.name))
+      const everything: DateRange = { sinceMs: null, untilMs: null }
+      // A zip that is no export shows in the upload list, where a toast could not hide it
+      const refuse = (zip: File, error: string) =>
+        setUploads((items) => [...items, { key: Math.random(), name: zip.name, status: 'error', error }])
+      for (const zip of zips) {
+        exportKind(zip).then(
+          (kind) => {
+            if (kind === 'apple') startAppleImport(zip, everything)
+            else if (kind === 'strava') startStravaImport({ kind: 'zip', file: zip }, everything)
+            else refuse(zip, 'Not a Strava or Apple Health export')
+          },
+          () => refuse(zip, 'Not a readable zip file'),
+        )
+      }
+      if (!loose.length) return
+      const added = loose.map((file) => ({ key: Math.random(), file }))
       queue.current.push(...added)
       setUploads((items) => [...items, ...added.map(({ key, file }) => ({ key, name: file.name, status: 'queued' as const }))])
       pump()
     },
-    [pump],
+    [pump, startAppleImport, startStravaImport],
   )
 
   const clearUploads = useCallback(() => {
@@ -482,18 +510,20 @@ export function jobStatuses({
   }
 
   if (uploads.length) {
-    const finished = uploads.filter((u) => u.status === 'done' || u.status === 'error').length
+    const finished = uploads.filter((u) => u.status === 'done' || u.status === 'skipped' || u.status === 'error').length
     const failed = uploads.filter((u) => u.status === 'error').length
+    const skipped = uploads.filter((u) => u.status === 'skipped').length
+    const added = uploads.length - failed - skipped
     const running = finished < uploads.length
     statuses.push({
       // The newest file names the batch: adding files brings a dismissed status back
       key: `uploads-${uploads[uploads.length - 1].key}`,
       href: '/activities',
       state: running ? 'running' : failed ? 'error' : 'done',
-      label: running ? `Uploading ${finished}/${uploads.length}` : `Uploaded ${uploads.length - failed}`,
+      label: running ? `Uploading ${finished}/${uploads.length}` : `Uploaded ${added}`,
       detail: running
-        ? `Uploading .fit files: ${finished} of ${uploads.length} done`
-        : `Upload complete: ${uploads.length - failed} imported${failed ? `, ${failed} failed` : ''}`,
+        ? `Uploading activity files: ${finished} of ${uploads.length} done`
+        : `Upload complete: ${added} imported${skipped ? `, ${skipped} already there` : ''}${failed ? `, ${failed} failed` : ''}`,
       fraction: finished / uploads.length,
     })
   }
