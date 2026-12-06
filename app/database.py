@@ -74,6 +74,11 @@ def create_db_and_tables() -> None:
             conn.commit()
         if "owner_id" not in existing:
             conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN owner_id VARCHAR"))
+        if "gear_id" not in existing:
+            conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN gear_id INTEGER"))
+        conn.execute(
+            sqlalchemy.text("CREATE INDEX IF NOT EXISTS ix_activity_gear_id ON activity(gear_id)")
+        )
         friend_columns = _columns(conn, "friend")
         if "owner_id" not in friend_columns:
             conn.execute(sqlalchemy.text("ALTER TABLE friend ADD COLUMN owner_id VARCHAR"))
