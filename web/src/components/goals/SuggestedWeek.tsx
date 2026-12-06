@@ -7,7 +7,7 @@ import { api, qs } from '../../lib/api'
 import { formatDate } from '@kinetic/shared/format'
 import { canPredict, effortSport } from '@kinetic/shared/campaignTools'
 import { mainGoal } from '@kinetic/shared/goals'
-import { HARD_SESSIONS, campaignSuggestedWeek, dashboardCampaign, kmText, paceSourceText } from '@kinetic/shared/suggestedWeek'
+import { HARD_SESSIONS, MATCHING_TEXT, campaignSuggestedWeek, dashboardCampaign, kmText, paceSourceText } from '@kinetic/shared/suggestedWeek'
 import type { SuggestedSession, SuggestedWeek } from '@kinetic/shared/suggestedWeek'
 import { addDays } from '@kinetic/shared/training'
 import type { BestEffortRow, Campaign, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
@@ -84,8 +84,7 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
         </div>
       )}
       <div className="text-caption text-grey-6">
-        {week.notes.join(' ')} {paceSourceText(week.paceSource, main)} Suggestions follow your running; set an activity&apos;s kind (long run,
-        tempo, interval) to tick off the right session.
+        {week.notes.join(' ')} {paceSourceText(week.paceSource, main)} {MATCHING_TEXT}
       </div>
     </div>
   )
