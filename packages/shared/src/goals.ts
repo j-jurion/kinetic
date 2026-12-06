@@ -545,15 +545,34 @@ export function timelineLayout(
     })
   }
   const loose = dated.some(([g]) => g.campaign_id === null || !laneOf.has(g.campaign_id))
-  const lanes = laneEnds.length + (loose ? 1 : 0)
-  const markers: TimelineMarker[] = dated
+  const baseLanes = laneEnds.length + (loose ? 1 : 0)
+  // Goals on the same lane and day are stacked: the second one a row below the first, and so
+  // on. A lane is as many rows high as its busiest day needs, the extra rows right under it.
+  const stack = new Map<string, number>()
+  const placed = dated
     .filter(([, d]) => d >= start && d < end)
-    .map(([goal, d]) => ({
-      goal,
-      lane: goal.campaign_id !== null && laneOf.has(goal.campaign_id) ? laneOf.get(goal.campaign_id)! : laneEnds.length,
-      // In the middle of its day
-      left: at(d) + 50 / span,
-    }))
+    .map(([goal, d]) => {
+      const lane = goal.campaign_id !== null && laneOf.has(goal.campaign_id) ? laneOf.get(goal.campaign_id)! : laneEnds.length
+      const key = `${lane}:${dayIndex(d)}`
+      const row = stack.get(key) ?? 0
+      stack.set(key, row + 1)
+      return { goal, lane, row, d }
+    })
+  const rowsOf = new Array<number>(baseLanes).fill(1)
+  for (const p of placed) rowsOf[p.lane] = Math.max(rowsOf[p.lane], p.row + 1)
+  const firstRow: number[] = []
+  let lanes = 0
+  for (const rows of rowsOf) {
+    firstRow.push(lanes)
+    lanes += rows
+  }
+  for (const bar of bars) bar.lane = firstRow[bar.lane]
+  const markers: TimelineMarker[] = placed.map(({ goal, lane, row, d }) => ({
+    goal,
+    lane: firstRow[lane] + row,
+    // In the middle of its day
+    left: at(d) + 50 / span,
+  }))
 
   // A tick per month, or per quarter when the timeline is long
   const months = (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth()
