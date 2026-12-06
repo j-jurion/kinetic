@@ -118,6 +118,3 @@ html.dark, body.body--dark {
 .body--dark .leaflet-control-attribution a { color: var(--map-accent); }
 .body--dark .leaflet-tooltip { background: var(--map-panel); color: var(--map-text); border-color: transparent; }
 
-/* Map styles made from the standard OpenStreetMap tiles (lib/baseLayers.ts) */
-.kin-tiles-light { filter: grayscale(1) contrast(.85) brightness(1.08); }
-.kin-tiles-dark { filter: invert(1) hue-rotate(180deg) grayscale(.35) brightness(.9) contrast(.9); }
