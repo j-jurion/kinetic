@@ -1,0 +1,159 @@
+# Changelog
+
+All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
+Each entry links to its pull request.
+
+## 2026-12-06
+
+### Added
+- Gear: model, API with distance per item, and gear import from Strava and Garmin ([#101](https://github.com/j-jurion/kinetic/pull/101))
+- Map page: period filter, heatmap, map styles and faster drawing ([#99](https://github.com/j-jurion/kinetic/pull/99))
+
+### Changed
+- Activity kinds are split into a kind and an intensity ([#100](https://github.com/j-jurion/kinetic/pull/100))
+- Activity badges are spelled out as chips on the detail page ([#97](https://github.com/j-jurion/kinetic/pull/97))
+- Map page keeps only the Streets, Topographic and Satellite styles; the Lines toggle is renamed to Routes ([#102](https://github.com/j-jurion/kinetic/pull/102))
+- Runs are matched to suggested sessions more strictly ([#103](https://github.com/j-jurion/kinetic/pull/103))
+
+### Fixed
+- The timeline shows every goal when several fall on the same day ([#98](https://github.com/j-jurion/kinetic/pull/98))
+
+## 2026-12-04
+
+### Added
+- Activity badges highlighting PRs and achievements ([#93](https://github.com/j-jurion/kinetic/pull/93))
+- This week's suggested running sessions on the campaign page ([#90](https://github.com/j-jurion/kinetic/pull/90)) and on the dashboard ([#91](https://github.com/j-jurion/kinetic/pull/91))
+
+### Changed
+- Mobile app brought up to date with the web app ([#92](https://github.com/j-jurion/kinetic/pull/92))
+- The podium badge only counts overall places ([#96](https://github.com/j-jurion/kinetic/pull/96))
+
+### Removed
+- The season best badge ([#94](https://github.com/j-jurion/kinetic/pull/94))
+
+## 2026-12-03
+
+### Added
+- Goals and campaigns:
+  - Backend (phase 1) ([#85](https://github.com/j-jurion/kinetic/pull/85))
+  - Web pages (phase 2) ([#86](https://github.com/j-jurion/kinetic/pull/86))
+  - Shown on the activity, races, dashboard and training pages ([#87](https://github.com/j-jurion/kinetic/pull/87))
+  - Goals and campaign screens in the mobile app ([#88](https://github.com/j-jurion/kinetic/pull/88))
+  - Campaign extras: phases, pace band, prediction, tune-ups, comparing, friends and calendar ([#89](https://github.com/j-jurion/kinetic/pull/89))
+- Activity search ([#82](https://github.com/j-jurion/kinetic/pull/82))
+- Multisport: swim/bike/run leg pace & speed trend and a heart rate per leg chart ([#83](https://github.com/j-jurion/kinetic/pull/83))
+
+### Changed
+- Multisport breakdown charts moved to the Sports page ([#82](https://github.com/j-jurion/kinetic/pull/82))
+- Multisport: the per-leg breakdown is now the top "Event splits" chart, the duplicate splits chart is gone, and the activity page event breakdown no longer uses the teal race card ([#83](https://github.com/j-jurion/kinetic/pull/83))
+
+### Removed
+- The brick runs vs normal runs chart, table and calculation ([#83](https://github.com/j-jurion/kinetic/pull/83))
+
+## 2026-12-02
+
+### Added
+- Sports page with multisport, running, cycling and swimming graphs ([#81](https://github.com/j-jurion/kinetic/pull/81))
+
+### Changed
+- Filters stay within reach while scrolling on the Graphs page ([#79](https://github.com/j-jurion/kinetic/pull/79)) and the other filtered pages ([#80](https://github.com/j-jurion/kinetic/pull/80))
+
+## 2026-11-26
+
+### Added
+- Every chart point names and opens the activity behind it ([#71](https://github.com/j-jurion/kinetic/pull/71))
+
+### Changed
+- Routes are easier to find on the activities map ([#72](https://github.com/j-jurion/kinetic/pull/72))
+- Map: clearer hidden-sport chips, and bubbles split one zoom level sooner ([#73](https://github.com/j-jurion/kinetic/pull/73))
+- The map and charts stay in place on filter changes; one on/off chip style everywhere ([#74](https://github.com/j-jurion/kinetic/pull/74))
+- Races count at their official distance and time in best efforts ([#77](https://github.com/j-jurion/kinetic/pull/77))
+
+### Fixed
+- Timer time is used when the elapsed time ran on for weeks ([#70](https://github.com/j-jurion/kinetic/pull/70))
+- The app no longer goes blank after a new version is deployed ([#75](https://github.com/j-jurion/kinetic/pull/75))
+- The app no longer goes black when leaving a page with a chart ([#76](https://github.com/j-jurion/kinetic/pull/76))
+
+## 2026-11-25
+
+### Added
+- Cadence, running dynamics and weather imported from Apple Health ([#65](https://github.com/j-jurion/kinetic/pull/65))
+- Dashboard link to Training, clickable chart points, and "trained together?" suggestions ([#68](https://github.com/j-jurion/kinetic/pull/68))
+- Maintenance commands to recalculate multisport events and clean the uploads folder ([#63](https://github.com/j-jurion/kinetic/pull/63))
+
+### Changed
+- `recalc-durations` is fast enough to finish over `fly ssh` ([#69](https://github.com/j-jurion/kinetic/pull/69))
+
+### Fixed
+- Pace with pauses, decoupling on interval runs, and "Analyse now" failures ([#64](https://github.com/j-jurion/kinetic/pull/64))
+
+## 2026-11-24
+
+### Added
+- Bulk import of Strava activity files ([#44](https://github.com/j-jurion/kinetic/pull/44))
+- Optional From/Until dates for the Strava and Apple Health imports ([#60](https://github.com/j-jurion/kinetic/pull/60))
+- Apple multisport workouts are imported as an event with its legs ([#59](https://github.com/j-jurion/kinetic/pull/59))
+- Syncs and uploads run in the background, with a status in the header ([#43](https://github.com/j-jurion/kinetic/pull/43))
+- Pagination, route shape caching and stream compression ([#54](https://github.com/j-jurion/kinetic/pull/54))
+- Account deletion ([#47](https://github.com/j-jurion/kinetic/pull/47))
+- Unit tests for the shared calculations and formatting ([#48](https://github.com/j-jurion/kinetic/pull/48))
+
+### Changed
+- Multisport best efforts are named after the parent activity ([#42](https://github.com/j-jurion/kinetic/pull/42))
+- API routes refactored into modular route handlers ([#53](https://github.com/j-jurion/kinetic/pull/53))
+- Loading states, calmer dialogs, and import results that stay on screen ([#56](https://github.com/j-jurion/kinetic/pull/56))
+- Accessibility pass over the mobile app ([#58](https://github.com/j-jurion/kinetic/pull/58))
+
+### Fixed
+- Month ranges no longer roll over at the end of a month ([#50](https://github.com/j-jurion/kinetic/pull/50))
+- Multisport events: single-leg imports, leg colours without FIT files, and elapsed time ([#51](https://github.com/j-jurion/kinetic/pull/51))
+- Jumps in the distance data no longer produce impossible best efforts ([#57](https://github.com/j-jurion/kinetic/pull/57))
+- Outage: `KINETIC_PREVIEW_ORIGINS` can no longer stop the API from starting ([#55](https://github.com/j-jurion/kinetic/pull/55))
+
+### Security
+- Personal FIT files are no longer tracked, logins are rate-limited, and deploys are gated on CI ([#46](https://github.com/j-jurion/kinetic/pull/46))
+- Garmin tokens are encrypted and internal error details are hidden ([#47](https://github.com/j-jurion/kinetic/pull/47))
+
+## 2026-11-23
+
+### Added
+- Expo mobile app that shares all non-UI code with the web app ([#35](https://github.com/j-jurion/kinetic/pull/35))
+- Apple Watch sync via Health Auto Export and Apple Health export ([#37](https://github.com/j-jurion/kinetic/pull/37))
+- Friend requests, friend pages, and friends on mobile ([#38](https://github.com/j-jurion/kinetic/pull/38))
+
+### Changed
+- Deployment changes ([#34](https://github.com/j-jurion/kinetic/pull/34))
+
+### Fixed
+- Garmin sync is robust to rate limits, partial imports and stale tokens ([#36](https://github.com/j-jurion/kinetic/pull/36))
+
+## 2026-11-20
+
+### Changed
+- Next.js rewrite, continued ([#29](https://github.com/j-jurion/kinetic/pull/29))
+- All pages get a consistent, modern look ([#31](https://github.com/j-jurion/kinetic/pull/31))
+
+## 2026-11-19
+
+### Added
+- Accounts and authentication ([#23](https://github.com/j-jurion/kinetic/pull/23))
+- Sync with account ([#27](https://github.com/j-jurion/kinetic/pull/27))
+
+### Changed
+- Next.js rewrite ([#28](https://github.com/j-jurion/kinetic/pull/28))
+
+## 2026-11-14
+
+### Added
+- Race page ([#18](https://github.com/j-jurion/kinetic/pull/18))
+- systemd service file ([#22](https://github.com/j-jurion/kinetic/pull/22))
+
+## 2026-11-07
+
+### Changed
+- Alternative, modern-looking trophy case ([#19](https://github.com/j-jurion/kinetic/pull/19))
+
+## 2026-10-05
+
+### Added
+- All-activities map page with an overlap-aware hover card ([#1](https://github.com/j-jurion/kinetic/pull/1))
