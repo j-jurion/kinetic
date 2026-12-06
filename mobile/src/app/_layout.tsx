@@ -51,6 +51,8 @@ export default function RootLayout() {
               <Stack.Screen name="campaigns/[id]" options={title('/campaigns/')} />
               <Stack.Screen name="friends/index" options={title('/friends')} />
               <Stack.Screen name="friends/[id]" options={title('/friends')} />
+              <Stack.Screen name="gear/index" options={title('/gear')} />
+              <Stack.Screen name="gear/[id]" options={title('/gear')} />
               <Stack.Screen name="sync" options={title('/sync')} />
               <Stack.Screen name="best-efforts/index" options={title('/best-efforts')} />
               <Stack.Screen name="best-efforts/[distance]" options={title('/best-efforts')} />
