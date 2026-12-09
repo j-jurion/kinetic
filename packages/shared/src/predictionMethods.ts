@@ -5,8 +5,8 @@
 // The picker offers three (PREDICTION_METHODS); 'riegel' is the plain projection that the
 // campaign length suggestion and other callers keep using.
 //
-// - Personal Riegel: the same, with the fatigue exponent fitted on the runner's own best
-//   efforts of the last year instead of 1.06.
+// - Personal Riegel: Riegel's formula with the fatigue exponent fitted on the runner's own best
+//   efforts of the last year, or the textbook 1.06 until there are enough distances to fit it.
 // - VDOT (Daniels & Gilbert): an effective VO2max from an effort (corrected for fitness), which
 //   gives the time at the race distance. Computed from race times only, not from a watch or
 //   lab VO2max.
@@ -220,9 +220,12 @@ export function methodEfforts(goal: Pick<Goal, 'sport'>, efforts: BestEffortRow[
   })
 }
 
-/** The personal exponent of the efforts that may predict a goal; null when it cannot be fitted. */
+/**
+ * The personal exponent of the efforts that may predict a goal, or Riegel's 1.06 when it
+ * cannot be fitted (fewer than two distances far enough apart).
+ */
 export const personalExponent = (goal: Pick<Goal, 'sport'>, efforts: BestEffortRow[], today: Date) =>
-  fitExponent(fastestPerDistance(methodEfforts(goal, efforts, today)))
+  fitExponent(fastestPerDistance(methodEfforts(goal, efforts, today))) ?? RIEGEL_EXPONENT
 
 const km = (meters: number) => `${(meters / 1000).toFixed(1)} km`
 
@@ -252,12 +255,13 @@ export function methodAvailability(
       return { method, available: true, detail: `Your best VDOT of the last year is ${vdot(best.distance_meters, best.duration_seconds).toFixed(1)}.` }
     }
     if (method === 'personal') {
+      if (!usable.length) return { method, available: false, reason: noEfforts }
       const exponent = fitExponent(fastestPerDistance(usable))
       if (exponent === null) {
         return {
           method,
-          available: false,
-          reason: `Needs ${road}best efforts at two distances of 3 km or more, at least 1.5× apart (say 5 km and 10 km), in the last year.`,
+          available: true,
+          detail: `The textbook exponent 1.06 for now: your own needs ${road}best efforts at two distances of 3 km or more, at least 1.5× apart (say 5 km and 10 km), in the last year.`,
         }
       }
       const shape = exponent > RIEGEL_EXPONENT + 0.005 ? 'you slow down more than most' : exponent < RIEGEL_EXPONENT - 0.005 ? 'you slow down less than most' : 'like most runners'

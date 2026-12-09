@@ -367,7 +367,6 @@ export function projectFinish(
     now = predictFrom(candidates, distance, weeklyNow, atToday)
   } else if (method === 'personal') {
     const exponent = personalExponent(goal, efforts, today)
-    if (exponent === null) return null
     race = predictPersonal(candidates, distance, exponent, weeklyMeters, atRace)
     now = predictPersonal(candidates, distance, exponent, weeklyNow, atToday)
   } else if (method === 'vdot') {

@@ -121,8 +121,9 @@ describe('method availability', () => {
     expect(PREDICTION_METHODS).toEqual(['personal', 'vdot', 'volume'])
     const only5k = [bestEffort({ date: iso(addDays(TODAY, -10)), distance_meters: 5000, duration_seconds: 1200 })]
     const list = methodAvailability({ sport: 'running', distance_meters: 21097.5 }, [], only5k, TODAY)
-    expect(pickMethod(list, null)).toBe('vdot')
-    expect(pickMethod(list, 'personal')).toBe('vdot')
+    expect(pickMethod(list, null)).toBe('personal')
+    expect(pickMethod(list, 'vdot')).toBe('vdot')
+    expect(pickMethod(list, 'volume')).toBe('personal')
     expect(pickMethod(methodAvailability({ sport: 'running', distance_meters: 21097.5 }, [], [], TODAY), null)).toBe('vdot')
   })
 
@@ -138,11 +139,13 @@ describe('method availability', () => {
     }
   })
 
-  it('needs two distances for the personal exponent', () => {
+  it('fits the personal exponent on two distances, else uses 1.06', () => {
     const only5k = [bestEffort({ date: iso(addDays(TODAY, -10)), distance_meters: 5000, duration_seconds: 1200 })]
     const list = methodAvailability(half, [], only5k, TODAY)
     expect(byMethod(list, 'vdot').available).toBe(true)
-    expect(byMethod(list, 'personal').available).toBe(false)
+    const fallback = byMethod(list, 'personal')
+    expect(fallback.available && fallback.detail).toContain('1.06 for now')
+    expect(byMethod(methodAvailability(half, [], [], TODAY), 'personal').available).toBe(false)
     const { activities, efforts } = runner(12, 4, 10)
     const personal = byMethod(methodAvailability(half, activities, efforts, TODAY), 'personal')
     expect(personal.available && personal.detail).toContain('1.090')
@@ -185,6 +188,13 @@ describe('projections by method', () => {
 
   it('uses the personal exponent: a runner who slows down more gets a slower half than with 1.06', () => {
     expect(project(half, 'personal')!.seconds).toBeGreaterThan(project(half, 'riegel')!.seconds)
+  })
+
+  it('projects Personal Riegel with 1.06 when the exponent cannot be fitted', () => {
+    const only5k = efforts.filter((e) => e.distance_meters === 5000)
+    const personal = projectFinish(half, activities, only5k, raceDay, { today: TODAY, method: 'personal' })!
+    const plain = projectFinish(half, activities, only5k, raceDay, { today: TODAY, method: 'riegel' })!
+    expect(personal.seconds).toBeCloseTo(plain.seconds, 6)
   })
 
   it('projects the marathon from the planned volume with Tanda, with no source effort', () => {
