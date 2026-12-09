@@ -93,10 +93,14 @@ def create_db_and_tables() -> None:
         conn.execute(
             sqlalchemy.text("CREATE INDEX IF NOT EXISTS ix_friend_owner_id ON friend(owner_id)")
         )
-        if "moving_seconds" not in _columns(conn, "activitymetrics"):
-            conn.execute(
-                sqlalchemy.text("ALTER TABLE activitymetrics ADD COLUMN moving_seconds FLOAT")
-            )
+        metrics_columns = _columns(conn, "activitymetrics")
+        for column in (
+            "moving_seconds", "vo2max", "aerobic_training_effect", "anaerobic_training_effect"
+        ):
+            if column not in metrics_columns:
+                conn.execute(
+                    sqlalchemy.text(f"ALTER TABLE activitymetrics ADD COLUMN {column} FLOAT")
+                )
         if "intensity" not in existing:
             _add_intensity_column(conn)
         _add_garmin_id_index(conn)

@@ -46,14 +46,23 @@ FIELDS = (
 _SEMICIRCLES_TO_DEG = 180.0 / (2**31)
 # Decimals kept per field when averaging (positions need ~10 cm precision)
 _DECIMALS = {"lat": 6, "lon": 6}
+# Garmin writes its VO2max estimate in an undocumented message (140) that the FIT profile does
+# not name. Field 7 holds it as VO2max / 3.5 in 16.16 fixed point, as decoded by the community
+# (not by Garmin): a raw 1051147 is 56.1 ml/kg/min. It is the running VO2max.
+GARMIN_METRICS_MESSAGE = 140
+GARMIN_VO2MAX_FIELD = 7
+_VO2MAX_SCALE = 3.5 / 65536
 
 
 @dataclass(frozen=True)
 class FitData:
     records: tuple[dict, ...]
     lengths: tuple[dict, ...]
-    # Values the watch was set up with: max_hr, threshold_hr, ftp, weight, resting_hr
+    # Values the watch was set up with: max_hr, threshold_hr, ftp, weight, resting_hr; and
+    # vo2max, the watch's running VO2max estimate
     settings: dict
+    # Per session: start_time, sport and the training effects
+    sessions: tuple[dict, ...] = ()
 
 
 def _value(record: dict, *names: str) -> Optional[float]:
@@ -85,13 +94,30 @@ def _read_fit(path: str, mtime: float) -> FitData:
     """Records, pool lengths and watch settings of a FIT file (cached per file version)."""
     import fitparse
 
-    records, lengths = [], []
+    records, lengths, sessions = [], [], []
     settings: dict = {}
     for message in fitparse.FitFile(path).get_messages(
-        ["record", "length", "zones_target", "user_profile"]
+        ["record", "length", "zones_target", "user_profile", "session", GARMIN_METRICS_MESSAGE]
     ):
         values = {field.name: field.value for field in message.fields}
-        if message.name == "record":
+        if message.mesg_num == GARMIN_METRICS_MESSAGE:
+            raw = next(
+                (f.raw_value for f in message.fields if f.def_num == GARMIN_VO2MAX_FIELD), None
+            )
+            if isinstance(raw, int):
+                settings.setdefault("vo2max", _plausible(raw * _VO2MAX_SCALE, 20, 95))
+        elif message.name == "session":
+            sessions.append(
+                {
+                    "start_time": values.get("start_time"),
+                    "sport": values.get("sport"),
+                    "aerobic_te": _plausible(values.get("total_training_effect"), 0, 5),
+                    "anaerobic_te": _plausible(
+                        values.get("total_anaerobic_training_effect"), 0, 5
+                    ),
+                }
+            )
+        elif message.name == "record":
             records.append(values)
         elif message.name == "length":
             lengths.append(values)
@@ -106,7 +132,12 @@ def _read_fit(path: str, mtime: float) -> FitData:
         elif message.name == "user_profile":
             settings.setdefault("weight", _plausible(values.get("weight"), 30, 200))
             settings.setdefault("resting_hr", _plausible(values.get("resting_heart_rate"), 30, 100))
-    return FitData(tuple(records), tuple(lengths), {k: v for k, v in settings.items() if v})
+    return FitData(
+        tuple(records),
+        tuple(lengths),
+        {k: v for k, v in settings.items() if v},
+        tuple(sessions),
+    )
 
 
 def read_fit(path: Path) -> FitData:
@@ -187,6 +218,35 @@ def activity_rows(
             }
         )
     return rows
+
+
+def activity_session(data: FitData, start: Optional[datetime] = None) -> Optional[dict]:
+    """The session of one activity: the leg starting at ``start`` in a multisport file, or
+    the only session (None when a file without ``start`` holds several)."""
+    sessions = [s for s in data.sessions if s.get("sport") != "transition"]
+    if start is None:
+        return sessions[0] if len(sessions) == 1 else None
+    timed = [s for s in sessions if isinstance(s.get("start_time"), datetime)]
+    if not timed:
+        return None
+
+    def offset(session: dict) -> float:
+        return abs((_as_utc(session["start_time"]) - _as_utc(start)).total_seconds())
+
+    closest = min(timed, key=offset)
+    return closest if offset(closest) <= 60 else None
+
+
+def watch_values(data: FitData, sport: str, start: Optional[datetime] = None) -> dict:
+    """The watch's own estimates for one activity: VO2max (runs only, not multisport legs)
+    and the aerobic and anaerobic training effect (0–5)."""
+    session = activity_session(data, start) or {}
+    running = sport in RUNNING_SPORTS and start is None
+    return {
+        "vo2max": _round(data.settings.get("vo2max"), 1) if running else None,
+        "aerobic_training_effect": session.get("aerobic_te"),
+        "anaerobic_training_effect": session.get("anaerobic_te"),
+    }
 
 
 def activity_lengths(
@@ -293,6 +353,7 @@ def read_streams(
             ),
             "avg_vertical_ratio": _round(analysis.average_moving(rows, "vertical_ratio"), 1),
             "weight": settings.get("weight"),
+            **watch_values(data, sport, start),
         },
     }
 
@@ -309,7 +370,7 @@ def _round(value: Optional[float], digits: int = 0) -> Optional[float]:
 # streams on every visit. The result is kept on disk next to the FIT file, so it survives
 # restarts; the file name holds a digest of everything the result depends on, so a changed
 # file or argument (or a new STREAMS_CACHE_VERSION) is computed afresh.
-STREAMS_CACHE_VERSION = 1
+STREAMS_CACHE_VERSION = 2
 STREAMS_CACHE_SUFFIX = ".streams.json.gz"
 
 

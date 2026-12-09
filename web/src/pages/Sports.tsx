@@ -182,6 +182,11 @@ function RunningSection({ view }: { view: SportsView }) {
       <ChartCard caption={SPORTS_CAPTIONS.efficiency}>
         <ChartPlot chart={view.efficiency} />
       </ChartCard>
+      {view.hasVo2max && (
+        <ChartCard caption={SPORTS_CAPTIONS.vo2max}>
+          <ChartPlot chart={view.vo2max} />
+        </ChartCard>
+      )}
       <ChartCard controls={<Toggle<Dynamics> label="Running dynamics" value={dynamics} onChange={setDynamics} options={metricOptions(DYNAMICS)} />}>
         <ChartPlot chart={dynamicsTrend} />
       </ChartCard>

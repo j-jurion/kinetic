@@ -21,6 +21,7 @@ import {
   rangeStart,
   runField,
   speedOf,
+  vo2maxValues,
   weeklyDisciplines,
   weeklyLoad,
   weeklyStreak,
@@ -230,6 +231,13 @@ describe('running trends', () => {
     const run = ta({ avg_cadence: 86 })
     expect(runField([run, ta({ avg_cadence: null }), ta({ sport: 'cycling', avg_cadence: 90 })], 'avg_cadence')).toEqual([
       { activity: run, value: 172 },
+    ])
+  })
+
+  it('trends the watch VO2max of runs only', () => {
+    const trail = ta({ sport: 'trail_running', vo2max: 56.1 })
+    expect(vo2maxValues([trail, ta({ vo2max: null }), ta({ sport: 'cycling', vo2max: 60 })])).toEqual([
+      { activity: trail, value: 56.1 },
     ])
   })
 
