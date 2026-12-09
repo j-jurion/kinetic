@@ -267,6 +267,11 @@ export interface ActivityStreams {
     avg_vertical_oscillation: number | null
     avg_vertical_ratio: number | null
     weight: number | null
+    /** The watch's running VO2max estimate in ml/kg/min (Garmin; runs only). */
+    vo2max?: number | null
+    /** The watch's training effect, 0–5. */
+    aerobic_training_effect?: number | null
+    anaerobic_training_effect?: number | null
   }
 }
 
@@ -332,6 +337,11 @@ export interface TrainingActivity {
   avg_vertical_ratio: number | null
   avg_swolf: number | null
   avg_stroke_rate: number | null
+  /** The watch's running VO2max estimate in ml/kg/min (Garmin; runs only). */
+  vo2max: number | null
+  /** The watch's training effect, 0–5. */
+  aerobic_training_effect: number | null
+  anaerobic_training_effect: number | null
 }
 
 export interface TrainingOverview {

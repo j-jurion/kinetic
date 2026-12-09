@@ -68,6 +68,35 @@ class StreamTests(unittest.TestCase):
             if key in settings:
                 self.assertTrue(low <= settings[key] <= high, (key, settings[key]))
 
+    def test_watch_estimates_are_read_from_garmin_files(self):
+        # 1051147 is the raw value of a real Garmin file whose VO2max is 56
+        fit = write_sample_run(
+            self.uploads / "garmin.fit",
+            watch={"vo2max_raw": 1051147, "aerobic": 3.5, "anaerobic": 0.0},
+        )
+        data = streams.read_fit(fit)
+        self.assertEqual(
+            streams.watch_values(data, "running"),
+            {"vo2max": 56.1, "aerobic_training_effect": 3.5, "anaerobic_training_effect": 0.0},
+        )
+        # VO2max is the running estimate: not shown for rides or the legs of multisport files
+        self.assertIsNone(streams.watch_values(data, "cycling")["vo2max"])
+        leg = streams.watch_values(data, "running", data.sessions[0]["start_time"])
+        self.assertIsNone(leg["vo2max"])
+        self.assertEqual(leg["aerobic_training_effect"], 3.5)
+        summary = streams.read_streams(fit, "trail_running")["summary"]
+        self.assertEqual(summary["vo2max"], 56.1)
+        self.assertEqual(summary["aerobic_training_effect"], 3.5)
+
+    def test_watch_estimates_are_left_out_when_missing_or_implausible(self):
+        plain = streams.read_fit(self.fit)
+        self.assertEqual(
+            streams.watch_values(plain, "running"),
+            {"vo2max": None, "aerobic_training_effect": None, "anaerobic_training_effect": None},
+        )
+        junk = write_sample_run(self.uploads / "junk.fit", watch={"vo2max_raw": 1000})
+        self.assertIsNone(streams.watch_values(streams.read_fit(junk), "running")["vo2max"])
+
     def test_summary_and_extra_fields(self):
         data = streams.read_streams(self.fit, "running")
         self.assertIn("summary", data)
