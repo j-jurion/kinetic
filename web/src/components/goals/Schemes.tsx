@@ -2,7 +2,7 @@
 // week by week and projected to race day, to choose from; once chosen, the weekly suggestions
 // follow it. The same as mobile/src/components/goals/Schemes.tsx.
 import { useEffect, useMemo, useState } from 'react'
-import { Button } from '@mui/material'
+import { Button, ToggleButton, ToggleButtonGroup } from '@mui/material'
 import { api, qs } from '../../lib/api'
 import { formatDate } from '@kinetic/shared/format'
 import { formatTimeInput } from '@kinetic/shared/time'
@@ -11,10 +11,52 @@ import { chanceText, sameScheme, schemeText, suggestSchemes } from '@kinetic/sha
 import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import { mainGoal } from '@kinetic/shared/goals'
+import { METHOD_DESCRIPTIONS, METHOD_LABELS, methodAvailability } from '@kinetic/shared/predictionMethods'
+import type { MethodAvailability, PredictionMethod } from '@kinetic/shared/predictionMethods'
 import { canSuggest, kmText } from '@kinetic/shared/suggestedWeek'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/types'
 import { useNotify } from '../Notify'
+import { Icon } from '../icons'
 import { SectionHeading } from '../PageHeader'
+
+/** Which prediction method projects the schemes; methods without enough data are locked, with why. */
+function MethodPicker({ methods, value, onChange }: { methods: MethodAvailability[]; value: PredictionMethod; onChange: (m: PredictionMethod) => void }) {
+  const current = methods.find((m) => m.method === value)
+  const locked = methods.filter((m) => !m.available)
+  return (
+    <div className="column gap-1 w-full scheme-methods">
+      <div className="row items-center gap-2 flex-wrap">
+        <span className="text-body2 text-weight-bold">Predicted with</span>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          color="primary"
+          value={value}
+          aria-label="Prediction method"
+          onChange={(_, next: PredictionMethod | null) => next && onChange(next)}
+        >
+          {methods.map((m) => (
+            <ToggleButton key={m.method} value={m.method} disabled={!m.available} sx={{ px: 1.5, py: 0.25, gap: 0.5 }}>
+              {!m.available && <Icon name="lock" size={14} />}
+              {METHOD_LABELS[m.method]}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      </div>
+      <span className="text-caption text-grey-6">
+        {METHOD_DESCRIPTIONS[value]} {current?.available ? current.detail : ''}
+      </span>
+      {locked.map((m) => (
+        <span key={m.method} className="row items-start no-wrap gap-1 text-caption text-grey-6">
+          <Icon name="info" size={14} className="shrink-0" />
+          <span>
+            <b>{METHOD_LABELS[m.method]} unavailable:</b> {m.available ? '' : m.reason}
+          </span>
+        </span>
+      ))}
+    </div>
+  )
+}
 
 /** The weekly distance of a scheme as bars, coloured by phase. */
 function WeekBars({ weeks }: { weeks: SchemeWeek[] }) {
@@ -67,7 +109,7 @@ function SchemeCard({
           )}
         </div>
       ) : (
-        <span className="text-caption text-grey-6">No finish time projected: no efforts of 3 km or more lately.</span>
+        <span className="text-caption text-grey-6">No finish time projected with this method.</span>
       )}
       <WeekBars weeks={s.weeks} />
       <ul className="scheme-facts text-body2">
@@ -100,6 +142,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   const [efforts, setEfforts] = useState<BestEffortRow[] | null>(null)
   const [changing, setChanging] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [choice, setChoice] = useState<PredictionMethod>('riegel')
   const suggestible = canSuggest(main)
   const sport = suggestible ? effortSport(main!.sport) : null
   useEffect(() => {
@@ -113,13 +156,20 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
       .then(setEfforts)
       .catch(() => setEfforts([]))
   }, [sport])
+  const methods = useMemo(
+    () => (overview && efforts && suggestible ? methodAvailability(main!, overview.activities, efforts) : []),
+    [overview, efforts, suggestible, main],
+  )
+  // A method that cannot predict the goal falls back to the default
+  const method: PredictionMethod = methods.find((m) => m.method === choice)?.available ? choice : 'riegel'
   const suggestions = useMemo(
     () =>
       overview && efforts
-        ? suggestSchemes(campaign, main, overview.activities, { efforts, maxHr: overview.thresholds.max_hr, chosen: campaign.scheme })
+        ? suggestSchemes(campaign, main, overview.activities, { efforts, maxHr: overview.thresholds.max_hr, chosen: campaign.scheme, method })
         : null,
-    [overview, efforts, campaign, main],
+    [overview, efforts, campaign, main, method],
   )
+  const picker = <MethodPicker methods={methods} value={method} onChange={setChoice} />
 
   if (!suggestible || !overview || !efforts) return null
   if (!suggestions) {
@@ -147,6 +197,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
     return (
       <>
         <SectionHeading icon="alt_route">Scheme</SectionHeading>
+        {picker}
         <div className="w-full scheme-chosen">
           <SchemeCard s={chosen} target={target} chosen saving={saving} />
           <div className="column gap-2 scheme-chosen-side">
@@ -174,6 +225,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   return (
     <>
       <SectionHeading icon="alt_route">{campaign.scheme ? 'Change scheme' : 'Choose a scheme'}</SectionHeading>
+      {picker}
       <div className="column gap-1 w-full">
         <span className="text-body2">
           Ways to train towards {main!.name}, each played out week by week from your running lately ({kmText(suggestions.baselineMeters)}{' '}

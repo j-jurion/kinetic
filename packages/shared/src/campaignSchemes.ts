@@ -17,6 +17,7 @@ import { campaignPhases } from './campaignTools'
 import type { PhaseName } from './campaignTools'
 import { backtest, calibrate, performanceHistory, projectFinish, projectionVerdict, targetChance } from './fitnessProjection'
 import type { Backtest, Calibration, Projection, ProjectionVerdict } from './fitnessProjection'
+import type { PredictionMethod } from './predictionMethods'
 import { parseDate } from './format'
 import { formatTimeInput } from './time'
 import {
@@ -208,6 +209,8 @@ export interface SchemeOptions {
   model?: { calibration: Calibration | null; backtest: Backtest | null }
   /** Only Balanced and With margin, without searching for Just enough. */
   quick?: boolean
+  /** How the finish times are predicted; Riegel + fitness by default. */
+  method?: PredictionMethod
 }
 
 /** The campaign week (1-based) a day falls in, below 1 before the campaign. */
@@ -258,7 +261,14 @@ export function suggestSchemes(
     }
     const projection =
       calibration && test
-        ? projectFinish(goal, activities, efforts, raceDay, { today, plannedWeeklyMeters: planned, maxHr: options.maxHr, calibration, backtest: test })
+        ? projectFinish(goal, activities, efforts, raceDay, {
+            today,
+            plannedWeeklyMeters: planned,
+            maxHr: options.maxHr,
+            calibration,
+            backtest: test,
+            method: options.method,
+          })
         : null
     const verdict = projection && goal.target_seconds ? projectionVerdict(projection, goal.target_seconds) : null
     const chance = projection && goal.target_seconds ? targetChance(projection, goal.target_seconds) : null
