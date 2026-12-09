@@ -5,6 +5,7 @@ import {
   fitExponent,
   methodAvailability,
   PERSONAL_EXPONENT_RANGE,
+  pickMethod,
   PREDICTION_METHODS,
   recentTraining,
   tandaPace,
@@ -116,6 +117,15 @@ describe('Tanda', () => {
 })
 
 describe('method availability', () => {
+  it('offers the three methods, defaulting to the first one that can predict', () => {
+    expect(PREDICTION_METHODS).toEqual(['personal', 'vdot', 'volume'])
+    const only5k = [bestEffort({ date: iso(addDays(TODAY, -10)), distance_meters: 5000, duration_seconds: 1200 })]
+    const list = methodAvailability({ sport: 'running', distance_meters: 21097.5 }, [], only5k, TODAY)
+    expect(pickMethod(list, null)).toBe('vdot')
+    expect(pickMethod(list, 'personal')).toBe('vdot')
+    expect(pickMethod(methodAvailability({ sport: 'running', distance_meters: 21097.5 }, [], [], TODAY), null)).toBe('vdot')
+  })
+
   const marathon = { sport: 'running', distance_meters: 42195 }
   const half = { sport: 'running', distance_meters: 21097.5 }
 
@@ -131,7 +141,6 @@ describe('method availability', () => {
   it('needs two distances for the personal exponent', () => {
     const only5k = [bestEffort({ date: iso(addDays(TODAY, -10)), distance_meters: 5000, duration_seconds: 1200 })]
     const list = methodAvailability(half, [], only5k, TODAY)
-    expect(byMethod(list, 'riegel').available).toBe(true)
     expect(byMethod(list, 'vdot').available).toBe(true)
     expect(byMethod(list, 'personal').available).toBe(false)
     const { activities, efforts } = runner(12, 4, 10)
@@ -144,7 +153,7 @@ describe('method availability', () => {
     expect(byMethod(methodAvailability(half, [], trail, TODAY), 'vdot').available).toBe(false)
     expect(byMethod(methodAvailability({ ...half, sport: 'trail_running' }, [], trail, TODAY), 'vdot').available).toBe(true)
     const old = [bestEffort({ date: '2024-01-01T08:00:00', distance_meters: 5000, duration_seconds: 1200 })]
-    expect(byMethod(methodAvailability(half, [], old, TODAY), 'riegel').available).toBe(false)
+    expect(byMethod(methodAvailability(half, [], old, TODAY), 'vdot').available).toBe(false)
   })
 
   it('only predicts a marathon from training volume, with steady running', () => {

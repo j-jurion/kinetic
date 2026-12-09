@@ -2,14 +2,15 @@
 // race day (fitnessProjection.ts). Every method starts from what is known today and is played
 // forward the same way: the fitness (CTL) the scheme leads to and the running it plans.
 //
-// - Riegel + fitness: Riegel's formula (exponent 1.06, higher on too little weekly running) from
-//   the best effort near the race distance, corrected for fitness. The default.
+// The picker offers three (PREDICTION_METHODS); 'riegel' is the plain projection that the
+// campaign length suggestion and other callers keep using.
+//
 // - Personal Riegel: the same, with the fatigue exponent fitted on the runner's own best
 //   efforts of the last year instead of 1.06.
 // - VDOT (Daniels & Gilbert): an effective VO2max from an effort (corrected for fitness), which
 //   gives the time at the race distance. Computed from race times only, not from a watch or
 //   lab VO2max.
-// - Training volume (Tanda 2011): the marathon from the weekly distance and the average
+// - Marathon volume (Tanda 2011): the marathon from the weekly distance and the average
 //   training pace of the 8 weeks before, no race needed: the scheme's weeks set the distance.
 
 import { fastestPerDistance, MIN_PREDICTION_SOURCE, RIEGEL_EXPONENT } from './performance'
@@ -22,18 +23,18 @@ import type { BestEffortRow, Goal, TrainingActivity } from './types'
 
 export type PredictionMethod = 'riegel' | 'personal' | 'vdot' | 'volume'
 
-/** In the order the picker shows them; the first is the default. */
-export const PREDICTION_METHODS: PredictionMethod[] = ['riegel', 'personal', 'vdot', 'volume']
+/** The methods the picker offers, in its order; the first available one is the default. */
+export const PREDICTION_METHODS: PredictionMethod[] = ['personal', 'vdot', 'volume']
 
 export const METHOD_LABELS: Record<PredictionMethod, string> = {
   riegel: 'Riegel + fitness',
   personal: 'Personal Riegel',
   vdot: 'VDOT',
-  volume: 'Training volume',
+  volume: 'Marathon volume (Tanda)',
 }
 
 export const METHOD_DESCRIPTIONS: Record<PredictionMethod, string> = {
-  riegel: "Riegel's formula on your best effort near the distance, corrected for how your fitness grows.",
+  riegel: "Riegel's formula (exponent 1.06) on your best effort near the distance, corrected for how your fitness grows.",
   personal: "Riegel's formula with a fatigue exponent fitted on your own best efforts: how much you slow down as the distance grows.",
   vdot: "Daniels' VDOT: an effective VO₂max from your best effort, which gives the time at the race distance.",
   volume: "Tanda's marathon model: the weekly distance of the scheme and your average training pace, no race needed.",
@@ -225,7 +226,14 @@ export const personalExponent = (goal: Pick<Goal, 'sport'>, efforts: BestEffortR
 
 const km = (meters: number) => `${(meters / 1000).toFixed(1)} km`
 
-/** For each method, whether it can predict the goal and, when not, why. */
+/** The method to project with: the chosen one when it can predict the goal, else the first that can (VDOT when none can). */
+export function pickMethod(methods: MethodAvailability[], choice: PredictionMethod | null): PredictionMethod {
+  return (
+    methods.find((m) => m.method === choice && m.available)?.method ?? methods.find((m) => m.available)?.method ?? 'vdot'
+  )
+}
+
+/** For each method of the picker, whether it can predict the goal and, when not, why. */
 export function methodAvailability(
   goal: Pick<Goal, 'sport' | 'distance_meters'>,
   activities: Pick<TrainingActivity, 'date' | 'sport' | 'distance_meters' | 'moving_seconds'>[],
@@ -236,9 +244,8 @@ export function methodAvailability(
   const road = goal.sport === 'trail_running' ? '' : 'road '
   const noEfforts = `Needs a ${road}best effort of 3 km or more in the last year.`
   return PREDICTION_METHODS.map((method): MethodAvailability => {
-    if (method === 'riegel' || method === 'vdot') {
+    if (method === 'vdot') {
       if (!usable.length) return { method, available: false, reason: noEfforts }
-      if (method === 'riegel') return { method, available: true, detail: 'Exponent 1.06, higher when the weekly running is too little for the distance.' }
       const best = fastestPerDistance(usable).reduce((a, b) =>
         vdot(b.distance_meters, b.duration_seconds) > vdot(a.distance_meters, a.duration_seconds) ? b : a,
       )
