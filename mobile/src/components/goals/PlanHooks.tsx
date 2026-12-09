@@ -70,7 +70,7 @@ export function ActivityPlanChips({ activityId }: { activityId: number }) {
             text={goalChipText(goal)}
             color={colors.color}
             backgroundColor={colors.backgroundColor}
-            onPress={() => router.push(goal.campaign_id !== null ? `/campaigns/${goal.campaign_id}` : '/goals')}
+            onPress={() => router.push(`/goal/${goal.id}`)}
           />
         )
       })}

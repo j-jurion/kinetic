@@ -1,10 +1,10 @@
 // A campaign: its progress, this week's suggested sessions, goals, weekly volume, fitness and its activities by week, each of
 // which can be left out. The same sections as the web page (web/src/pages/Campaign.tsx).
 import { useMemo, useState } from 'react'
-import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router'
 import { Pressable, View } from 'react-native'
 import { formatDate, formatDistance, formatDuration, parseDate } from '@kinetic/shared/format'
-import { campaignPeriod, campaignStateText, campaignWeeks, countdownText, daysUntil, goalsLoadError, mainGoal } from '@kinetic/shared/goals'
+import { campaignPeriod, campaignStateText, campaignWeeks, countdownText, daysUntil, goalsLoadError, goalSummary, mainGoal } from '@kinetic/shared/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals'
 import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training'
 import { campaignVolumeChart, withPhaseBands } from '@kinetic/shared/charts/campaigns'
@@ -112,8 +112,17 @@ function CampaignFitness({ campaign, phases }: { campaign: Campaign; phases: Cam
   )
 }
 
+/** A campaign on its own: shown as its main goal's screen when it has one. */
 export default function CampaignScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
+  return <CampaignView id={Number(id)} />
+}
+
+/**
+ * A campaign's screen. With `goalId` it is that goal's screen: the goal in front, its campaign
+ * below. Without, a campaign with a main goal moves to that goal's screen.
+ */
+export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: number; onChanged?: () => void }) {
   const notify = useNotify()
   const c = useColors()
   const { data: campaign, error, reload } = useApi<CampaignDetail>(`/campaigns/${id}`)
@@ -132,6 +141,7 @@ export default function CampaignScreen() {
     reload()
     goals.reload()
     campaigns.reload()
+    onChanged?.()
   }
 
   if (error && !campaign) {
@@ -145,9 +155,12 @@ export default function CampaignScreen() {
     )
   }
   if (!campaign) return <Loading />
+  const main = mainGoal(campaign.goals)
+  if (goalId === undefined && main) return <Redirect href={`/goal/${main.id}`} />
+  const focus = goalId !== undefined ? (campaign.goals.find((g) => g.id === goalId) ?? null) : null
+  const others = focus ? campaign.goals.filter((g) => g.id !== focus.id) : campaign.goals
 
   const period = campaignPeriod(campaign)
-  const main = mainGoal(campaign.goals)
   const counted = campaign.activities.filter((a) => !a.excluded)
   const weeksSoFar = Math.max(1, Math.min(period.totalWeeks, Math.ceil(Math.max(1, period.elapsedDays) / 7)))
   const phase = period.state === 'active' ? phaseOn(phases) : null
@@ -178,19 +191,38 @@ export default function CampaignScreen() {
     confirmRemove(`Delete '${campaign.name}'?`, 'Its goals and activities stay; only the campaign goes.', async () => {
       try {
         await api.delete(`/campaigns/${campaign.id}`)
-        router.back()
+        if (focus && onChanged) onChanged()
+        else router.back()
       } catch (e) {
         notify(`Failed to delete: ${(e as Error).message}`, 'error')
       }
     })
   const removeGoal = (g: Goal) =>
-    confirmRemove(`Delete '${g.name}'?`, 'Its race stays marked as a race.', () => run(api.delete(`/goals/${g.id}`), 'Failed to delete'))
+    confirmRemove(`Delete '${g.name}'?`, 'Its race stays marked as a race.', () =>
+      g.id === focus?.id
+        ? api.delete(`/goals/${g.id}`).then(() => router.back(), (e: Error) => notify(`Failed to delete: ${e.message}`, 'error'))
+        : run(api.delete(`/goals/${g.id}`), 'Failed to delete'),
+    )
+  const goalCard = (g: Goal) => (
+    <GoalCard
+      key={g.id}
+      goal={g}
+      link={g.id !== focus?.id}
+      onEdit={() => setEditingGoal(g)}
+      onDelete={() => removeGoal(g)}
+      raceChoices={raceChoices(g)}
+      onLinkRace={(activityId) => run(api.put(`/goals/${g.id}/activity`, { activity_id: activityId }), 'Failed to link the race')}
+      onUnlinkRace={() => run(api.delete(`/goals/${g.id}/activity`), 'Failed to unlink the race')}
+      onPaceBand={() => setPaceBand(g)}
+      friends={friends.get(g.id)}
+    />
+  )
 
   return (
     <Screen onRefresh={reloadAll}>
       <Stack.Screen
         options={{
-          title: campaign.name,
+          title: focus ? 'Goal' : campaign.name,
           headerRight: () => (
             <View style={{ flexDirection: 'row' }}>
               <IconButton icon="edit" color={c.primaryText} onPress={() => setEditing(true)} label="Edit campaign" />
@@ -199,11 +231,23 @@ export default function CampaignScreen() {
           ),
         }}
       />
-      <PageHeader
-        kicker={`Campaign · ${campaignStateText(period)}${phase ? ` · ${phase.name}` : ''}`}
-        title={campaign.name}
-        subtitle={`${formatDate(campaign.start_date)} – ${formatDate(campaign.end_date)}${countdown ? ` · ${countdown}` : ''}`}
-      />
+      {focus ? (
+        <>
+          <PageHeader kicker={`Goal · ${focus.kind === 'pr' ? 'Personal record' : 'Race'}`} title={focus.name} subtitle={goalSummary(focus) || undefined} />
+          {goalCard(focus)}
+          <SectionHeading
+            icon="route"
+            title={`Campaign · ${campaignStateText(period)}${phase ? ` · ${phase.name}` : ''}`}
+            caption={`${campaign.name} · ${formatDate(campaign.start_date)} – ${formatDate(campaign.end_date)}${countdown ? ` · ${countdown}` : ''}`}
+          />
+        </>
+      ) : (
+        <PageHeader
+          kicker={`Campaign · ${campaignStateText(period)}${phase ? ` · ${phase.name}` : ''}`}
+          title={campaign.name}
+          subtitle={`${formatDate(campaign.start_date)} – ${formatDate(campaign.end_date)}${countdown ? ` · ${countdown}` : ''}`}
+        />
+      )}
 
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -238,24 +282,8 @@ export default function CampaignScreen() {
       <SchemesSection campaign={campaign} onChanged={reloadAll} />
       <SuggestedWeekSection campaign={campaign} />
 
-      <SectionHeading icon="flag" title="Goals" />
-      {campaign.goals.length ? (
-        campaign.goals.map((g) => (
-          <GoalCard
-            key={g.id}
-            goal={g}
-            onEdit={() => setEditingGoal(g)}
-            onDelete={() => removeGoal(g)}
-            raceChoices={raceChoices(g)}
-            onLinkRace={(activityId) => run(api.put(`/goals/${g.id}/activity`, { activity_id: activityId }), 'Failed to link the race')}
-            onUnlinkRace={() => run(api.delete(`/goals/${g.id}/activity`), 'Failed to unlink the race')}
-            onPaceBand={() => setPaceBand(g)}
-            friends={friends.get(g.id)}
-          />
-        ))
-      ) : (
-        <Empty icon="flag">This campaign has no goal yet.</Empty>
-      )}
+      <SectionHeading icon="flag" title={focus ? 'Other goals in this campaign' : 'Goals'} />
+      {others.length ? others.map(goalCard) : !focus && <Empty icon="flag">This campaign has no goal yet.</Empty>}
       <Button title="Add a goal" icon="add" variant="text" onPress={() => setEditingGoal(null)} />
       <TuneUpRaces races={tuneUps} campaignId={campaign.id} onAdded={reloadAll} />
       {main && canPredict(main) && period.state !== 'upcoming' && (

@@ -7,6 +7,9 @@
 .goal-card--awaiting { border-left-color: #f59e0b; }
 .goal-card--achieved { border-left-color: var(--positive); }
 .goal-card--missed { border-left-color: var(--negative); }
+.goal-card--link { cursor: pointer; }
+.goal-name-link { color: inherit; text-decoration: none; }
+.goal-name-link:hover { text-decoration: underline; }
 .goal-icon {
   display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px;
   background: color-mix(in srgb, currentColor 12%, transparent);

@@ -30,7 +30,7 @@ function CampaignRow({ campaign }: { campaign: Campaign }) {
   const period = campaignPeriod(campaign)
   const main = mainGoal(campaign.goals)
   return (
-    <Link to={`/campaigns/${campaign.id}`} className="card w-full campaign-row card-link hover-shadow">
+    <Link to={main ? `/goals/${main.id}` : `/campaigns/${campaign.id}`} className="card w-full campaign-row card-link hover-shadow">
       <div className="row items-center no-wrap gap-3 w-full">
         {main ? <GoalIcon goal={main} /> : <Icon name="route" className="text-grey-6" />}
         <div className="column gap-0 min-w-0 flex-1">
@@ -108,6 +108,7 @@ export function GoalsPage() {
       key={g.id}
       goal={g}
       showCampaign
+      link
       onEdit={() => setEditingGoal(g)}
       onDelete={() => setDeleting(g)}
       onStartCampaign={() => setCampaignFor(g)}
