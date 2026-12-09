@@ -197,11 +197,16 @@ describe('weekly distance in the prediction', () => {
     expect(low.seconds).toBeGreaterThan(high.seconds)
     expect(high.seconds).toBeCloseTo(5400 * 2 ** 1.06, -1)
     expect(predictFrom(half, 10000, 0)!.exponent).toBe(1.06)
-    expect(volumeText(low, MARATHON)).toBe('20 km a week, which adds 9 min')
-    expect(volumeText(high, MARATHON)).toBe('70 km a week, enough for the distance')
-    expect(volumeText({ ...high, weeklyMeters: null }, MARATHON)).toBeNull()
-    expect(predictionSummary(goal(), high)).toMatch(/^Predicted .*, from your best effort of the last year, adjusted to your fitness now, and 70 km a week\.$/)
-    expect(predictionSummary(goal(), { ...high, weeklyMeters: null })).toMatch(/^Predicted .*, from your best effort of the last 12 weeks\.$/)
+    expect(volumeText(low)).toBe('20 km a week, which adds 9 min')
+    expect(volumeText(high)).toBe('70 km a week, enough for the distance')
+    expect(volumeText({ ...high, weeklyMeters: null })).toBeNull()
+    expect(volumeText({ ...low, method: 'vdot', volumeSeconds: 0 })).toBeNull()
+    expect(volumeText({ ...low, method: 'personal', volumeSeconds: -200 })).toBe('20 km a week, which takes off 3 min')
+    const personal = { ...high, method: 'personal' as const }
+    expect(predictionSummary(goal(), personal)).toMatch(/^Predicted .*, from your best effort of the last year, adjusted to your fitness now, and 70 km a week\.$/)
+    expect(predictionSummary(goal(), { ...personal, weeklyMeters: null })).toMatch(/^Predicted .*, from your best effort of the last 12 weeks\.$/)
+    expect(predictionSummary(goal(), { ...personal, method: 'vdot' })).toMatch(/^Predicted .*, from your best effort of the last year by VDOT, adjusted to your fitness now\.$/)
+    expect(predictionSummary(goal(), { ...personal, method: 'volume', weeklyMeters: 52000 })).toMatch(/from your 52 km a week and training pace of the last 8 weeks \(Tanda\)\.$/)
   })
   it('follows the weekly distance week by week', () => {
     const efforts = [effort(21097.5, 5400, '2026-01-04')]

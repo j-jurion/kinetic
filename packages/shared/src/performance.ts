@@ -1,5 +1,5 @@
-// Pure performance calculations for the Best Efforts and Races pages: race predictions,
-// personal-record progressions, power curves, FTP estimates and race split breakdowns.
+// Pure performance calculations for the Best Efforts and Races pages (race predictions are in
+// predictionMethods.ts): personal-record progressions, power curves, FTP estimates and race split breakdowns.
 import { parseDate } from './format'
 import type { BestEffortRow, MultisportEvent, RaceRow, TrainingActivity } from './types'
 
@@ -9,15 +9,10 @@ const DAY_MS = 86_400_000
 
 /** Riegel's fatigue exponent: each doubling of distance costs ~4% pace. */
 export const RIEGEL_EXPONENT = 1.06
-/** Race distances the predictor estimates, in metres. */
+/** Race distances the Best Efforts race predictor estimates, in metres. */
 export const PREDICTION_TARGETS = [5000, 10000, 21097.5, 42195]
 /** Shorter efforts are too sprint-like to extrapolate from. */
 export const MIN_PREDICTION_SOURCE = 3000
-
-/** Riegel's formula: the time for `toMeters` given `seconds` over `fromMeters`. */
-export function riegel(seconds: number, fromMeters: number, toMeters: number): number {
-  return seconds * (toMeters / fromMeters) ** RIEGEL_EXPONENT
-}
 
 /** Stored distances come from a fixed set, so a small tolerance absorbs float rounding. */
 export const sameDistance = (a: number, b: number) => Math.abs(a - b) < 0.5
@@ -49,54 +44,6 @@ export function monthsBefore(date: Date, months: number): Date {
     date.getSeconds(),
     date.getMilliseconds(),
   )
-}
-
-export interface Prediction {
-  target: number
-  seconds: number
-  /** The effort the prediction is extrapolated from. */
-  source: BestEffortRow
-  /** The all-time record at the target distance, if any. */
-  record: BestEffortRow | null
-}
-
-export interface Predictions {
-  predictions: Prediction[]
-  /** True when there were no efforts in the last 12 months and all-time efforts were used. */
-  allTime: boolean
-}
-
-/**
- * Riegel predictions for 5 km, 10 km, half and full marathon.
- *
- * Uses the fastest effort per distance (≥ 3 km) of the last 12 months, falling back to all
- * time when there are none. Each target is predicted from the source distance closest to it
- * on a log scale (extrapolating over a smaller ratio is more reliable).
- */
-export function predictRaces(efforts: BestEffortRow[], today = new Date()): Predictions {
-  const eligible = efforts.filter((e) => e.distance_meters >= MIN_PREDICTION_SOURCE - 0.5)
-  const since = monthsBefore(today, 12)
-  const recent = eligible.filter((e) => {
-    const d = parseDate(e.date)
-    return d !== null && d >= since && d <= today
-  })
-  const allTime = recent.length === 0
-  const sources = fastestPerDistance(allTime ? eligible : recent)
-  const records = fastestPerDistance(efforts)
-  if (!sources.length) return { predictions: [], allTime }
-
-  const predictions = PREDICTION_TARGETS.map((target): Prediction => {
-    const source = sources.reduce((best, e) =>
-      Math.abs(Math.log(e.distance_meters / target)) < Math.abs(Math.log(best.distance_meters / target)) ? e : best,
-    )
-    return {
-      target,
-      seconds: riegel(source.duration_seconds, source.distance_meters, target),
-      source,
-      record: records.find((r) => sameDistance(r.distance_meters, target)) ?? null,
-    }
-  })
-  return { predictions, allTime }
 }
 
 // ── Personal-record timeline ─────────────────────────────────────────────────

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert, Pressable, View } from 'react-native'
 import { SPORTS, distanceLabel, formatDate, sportColor, sportLabel } from '@kinetic/shared/format'
 import { chanceText, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
+import { methodFor } from '@kinetic/shared/predictionMethods'
+import { usePredictionChoice, useTandaEffect } from '../MethodPicker'
 import type { CampaignLength, LengthChoice } from '@kinetic/shared/campaignSchemes'
 import { effortSport } from '@kinetic/shared/campaignTools'
 import { canSuggest } from '@kinetic/shared/suggestedWeek'
@@ -196,11 +198,14 @@ function useCampaignLength(active: boolean, main: Goal | null): { length: Campai
   const effortsPath = tailored ? `/best-efforts?sport=${encodeURIComponent(effortSport(main!.sport))}` : null
   const { data: efforts, error } = useApi<BestEffortRow[]>(effortsPath)
   const loading = tailored && ((!overview && !overviewError) || (!efforts && !error))
+  const choice = usePredictionChoice()
+  const tanda = useTandaEffect()
   const length = useMemo(() => {
     if (!active || loading) return null
     if (!tailored) return suggestCampaignLength(main, [])
-    return suggestCampaignLength(main, overview?.activities ?? [], { efforts: efforts ?? [], maxHr: overview?.thresholds.max_hr ?? null })
-  }, [active, loading, tailored, main, overview, efforts])
+    const method = methodFor(main!, overview?.activities ?? [], efforts ?? [], choice)
+    return suggestCampaignLength(main, overview?.activities ?? [], { efforts: efforts ?? [], maxHr: overview?.thresholds.max_hr ?? null, method, tanda })
+  }, [active, loading, tailored, main, overview, efforts, choice, tanda])
   return { length, loading }
 }
 

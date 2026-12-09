@@ -11,12 +11,12 @@ import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignScheme
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import type { ProjectionVerdict } from '@kinetic/shared/fitnessProjection'
 import { mainGoal } from '@kinetic/shared/goals'
-import { METHOD_DESCRIPTIONS, METHOD_LABELS, methodAvailability, pickMethod } from '@kinetic/shared/predictionMethods'
-import type { MethodAvailability, PredictionMethod } from '@kinetic/shared/predictionMethods'
+import { methodAvailability } from '@kinetic/shared/predictionMethods'
 import { canSuggest, kmText } from '@kinetic/shared/suggestedWeek'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/types'
 import { useNotify } from '../Notify'
-import { Button, Caption, Card, SectionHeading, T, Toggle, useColors } from '../ui'
+import { MethodPicker, usePredictionMethod, useTandaEffect } from '../MethodPicker'
+import { Button, Caption, Card, SectionHeading, T, useColors } from '../ui'
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
 
@@ -27,9 +27,13 @@ function useVerdictColor(): (v: ProjectionVerdict) => string {
   return (v) => (v === 'on_track' ? c.positive : v === 'stretch' ? AMBER : c.negative)
 }
 
-/** The weekly distance of a scheme as bars, coloured by phase. */
-function WeekBars({ weeks }: { weeks: SchemeWeek[] }) {
+/**
+ * The weekly distance of a scheme as bars, coloured by phase, against `scale` (the biggest week
+ * of the schemes shown side by side), so a heavier scheme has taller bars.
+ */
+function WeekBars({ weeks, scale }: { weeks: SchemeWeek[]; scale: number }) {
   const most = Math.max(1, ...weeks.map((w) => w.meters))
+  const top = Math.max(most, scale)
   return (
     <View
       style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 48 }}
@@ -41,7 +45,7 @@ function WeekBars({ weeks }: { weeks: SchemeWeek[] }) {
           key={w.week}
           style={{
             flex: 1,
-            height: `${Math.max(6, (w.meters / most) * 100)}%`,
+            height: `${Math.max(6, (w.meters / top) * 100)}%`,
             backgroundColor: PHASE_COLORS[w.phase],
             opacity: w.light ? 0.45 : 0.85,
             borderTopLeftRadius: 2,
@@ -54,12 +58,14 @@ function WeekBars({ weeks }: { weeks: SchemeWeek[] }) {
 }
 
 /** One scheme: its projection against the target, its weeks and what it asks. */
-function SchemeCard({ s, target, chosen, saving, onChoose }: {
+function SchemeCard({ s, target, chosen, saving, onChoose, scale }: {
   s: SuggestedScheme
   target: number | null
   chosen: boolean
   saving: boolean
   onChoose?: () => void
+  /** The biggest week of the schemes shown, for the bars. */
+  scale: number
 }) {
   const c = useColors()
   const verdictColor = useVerdictColor()
@@ -95,7 +101,7 @@ function SchemeCard({ s, target, chosen, saving, onChoose }: {
       ) : (
         <Caption>No finish time projected with this method.</Caption>
       )}
-      <WeekBars weeks={s.weeks} />
+      <WeekBars weeks={s.weeks} scale={scale} />
       <T style={{ fontSize: 13 }}>
         {s.scheme.runs_per_week} runs a week · up to {kmText(s.peakMeters)} a week · long runs up to {kmText(s.longestRun)} · {hardText(s.scheme)} ·
         up to {Math.round(s.scheme.ramp * 100)}% more a week
@@ -103,32 +109,6 @@ function SchemeCard({ s, target, chosen, saving, onChoose }: {
       {s.notes.length > 0 && <T style={{ fontSize: 12, color: AMBER }}>{s.notes.join(' ')}</T>}
       {onChoose && <Button title={chosen ? 'Your scheme' : 'Use this scheme'} variant={chosen ? 'outlined' : 'contained'} disabled={chosen || saving} onPress={onChoose} />}
     </Card>
-  )
-}
-
-/** Which prediction method projects the schemes; methods without enough data are locked, with why. */
-function MethodPicker({ methods, value, onChange }: { methods: MethodAvailability[]; value: PredictionMethod; onChange: (m: PredictionMethod) => void }) {
-  const current = methods.find((m) => m.method === value)
-  return (
-    <View style={{ gap: 4 }}>
-      <T style={{ fontSize: 13, fontWeight: '700' }}>Predicted with</T>
-      <Toggle<PredictionMethod>
-        value={value}
-        onChange={onChange}
-        options={methods.map((m): [PredictionMethod, string] => [m.method, METHOD_LABELS[m.method]])}
-        disabled={methods.filter((m) => !m.available).map((m) => m.method)}
-      />
-      <Caption>
-        {METHOD_DESCRIPTIONS[value]} {current?.available ? current.detail : ''}
-      </Caption>
-      {methods.map((m) =>
-        m.available ? null : (
-          <Caption key={m.method}>
-            {METHOD_LABELS[m.method]} unavailable: {m.reason}
-          </Caption>
-        ),
-      )}
-    </View>
   )
 }
 
@@ -147,21 +127,21 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   )
   const [changing, setChanging] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [choice, setChoice] = useState<PredictionMethod | null>(null)
   const loaded = !!overview && (!!efforts || !!effortsError)
   const methods = useMemo(
     () => (loaded && suggestible ? methodAvailability(main!, overview!.activities, efforts ?? []) : []),
     [loaded, suggestible, main, overview, efforts],
   )
-  const method = pickMethod(methods, choice)
+  const method = usePredictionMethod(methods)
+  const tanda = useTandaEffect()
   const suggestions = useMemo(
     () =>
       loaded
-        ? suggestSchemes(campaign, main, overview!.activities, { efforts: efforts ?? [], maxHr: overview!.thresholds.max_hr, chosen: campaign.scheme, method })
+        ? suggestSchemes(campaign, main, overview!.activities, { efforts: efforts ?? [], maxHr: overview!.thresholds.max_hr, chosen: campaign.scheme, method, tanda })
         : null,
-    [loaded, overview, efforts, campaign, main, method],
+    [loaded, overview, efforts, campaign, main, method, tanda],
   )
-  const picker = <MethodPicker methods={methods} value={method} onChange={setChoice} />
+  const picker = <MethodPicker methods={methods} value={method} />
 
   if (!suggestible || !loaded) return null
   if (!suggestions) {
@@ -187,13 +167,15 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   }
 
   const target = main!.target_seconds
+  // The bars of all schemes on one scale, so their weekly distances compare
+  const scale = Math.max(1, ...(suggestions?.schemes ?? []).flatMap((x) => x.weeks.map((w) => w.meters)))
   const { chosen } = suggestions
   if (chosen && !changing) {
     return (
       <>
         <SectionHeading icon="alt_route" title="Scheme" />
         {picker}
-        <SchemeCard s={chosen} target={target} chosen saving={saving} />
+        <SchemeCard s={chosen} target={target} chosen saving={saving} scale={scale} />
         <Caption>
           The weekly suggestions follow this scheme. It was played out from your running of the last weeks ({kmText(suggestions.baselineMeters)} a
           week) to {main!.name}
@@ -223,7 +205,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         </T>
       )}
       {suggestions.schemes.map((s) => (
-        <SchemeCard key={s.scheme.key} s={s} target={target} chosen={sameScheme(s.scheme, campaign.scheme)} saving={saving} onChoose={() => save(s.scheme)} />
+        <SchemeCard key={s.scheme.key} s={s} target={target} chosen={sameScheme(s.scheme, campaign.scheme)} saving={saving} onChoose={() => save(s.scheme)} scale={scale} />
       ))}
       <Caption>
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}

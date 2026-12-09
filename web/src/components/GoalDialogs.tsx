@@ -4,6 +4,8 @@ import { api, qs } from '../lib/api'
 import { DateField } from './DateField'
 import { SPORTS, distanceLabel, formatDate, sportLabel } from '@kinetic/shared/format'
 import { chanceText, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
+import { methodFor } from '@kinetic/shared/predictionMethods'
+import { usePredictionChoice, useTandaEffect } from './MethodPicker'
 import type { CampaignLength, LengthChoice } from '@kinetic/shared/campaignSchemes'
 import { effortSport } from '@kinetic/shared/campaignTools'
 import { canSuggest } from '@kinetic/shared/suggestedWeek'
@@ -284,11 +286,14 @@ function useCampaignLength(active: boolean, main: Goal | null): { length: Campai
       .catch(() => setEfforts({ sport, rows: [] }))
   }, [sport, efforts])
   const loading = tailored && (!overview || efforts?.sport !== sport)
+  const choice = usePredictionChoice()
+  const tanda = useTandaEffect()
   const length = useMemo(() => {
     if (!active || loading) return null
     if (!tailored) return suggestCampaignLength(main, [])
-    return suggestCampaignLength(main, overview!.activities, { efforts: efforts!.rows, maxHr: overview!.thresholds.max_hr })
-  }, [active, loading, tailored, main, overview, efforts])
+    const method = methodFor(main!, overview!.activities, efforts!.rows, choice)
+    return suggestCampaignLength(main, overview!.activities, { efforts: efforts!.rows, maxHr: overview!.thresholds.max_hr, method, tanda })
+  }, [active, loading, tailored, main, overview, efforts, choice, tanda])
   return { length, loading }
 }
 

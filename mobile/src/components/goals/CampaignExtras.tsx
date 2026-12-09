@@ -27,6 +27,8 @@ import { campaignCompareChart, predictionChart } from '@kinetic/shared/charts/ca
 import type { BestEffortRow, Campaign, CampaignActivity, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { ChartCard } from '../ChartCard'
 import { SportIcon } from '../Icon'
+import { MethodPicker, usePredictionMethod, useTandaEffect } from '../MethodPicker'
+import { methodAvailability } from '@kinetic/shared/predictionMethods'
 import { useNotify } from '../Notify'
 import { Button, Caption, Card, FormSheet, Select, Stat, StatGrid, T, Toggle, useColors } from '../ui'
 import { api } from '../../lib/api'
@@ -72,25 +74,34 @@ export function PhaseProgress({ phases, totalWeeks }: { phases: CampaignPhase[];
   )
 }
 
-/** The main goal's predicted finish time over the campaign, from the best efforts of the year before, adjusted to fitness. */
+/** The main goal's predicted finish time over the campaign, by the picked method. */
 export function PredictionCard({ goal, campaign }: { goal: Goal; campaign: Campaign }) {
   const { data: efforts, error } = useApi<BestEffortRow[]>(`/best-efforts?sport=${encodeURIComponent(effortSport(goal.sport))}`)
   const { data: training } = useApi<TrainingOverview>('/training')
+  const methods = useMemo(() => (efforts && training ? methodAvailability(goal, training.activities, efforts) : []), [efforts, training, goal])
+  const method = usePredictionMethod(methods)
+  const tanda = useTandaEffect()
   const points = useMemo(
-    () => (efforts && training ? predictionTrend(goal, campaign, efforts, new Date(), training.activities) : []),
-    [efforts, training, goal, campaign],
+    () => (efforts && training ? predictionTrend(goal, campaign, efforts, new Date(), training.activities, undefined, method, tanda) : []),
+    [efforts, training, goal, campaign, method, tanda],
   )
   const chart = useMemo(() => (points.length ? predictionChart(points, goal.target_seconds) : null), [points, goal.target_seconds])
   if (!efforts || !training || error) return null
   const latest = points[points.length - 1]
-  const volume = latest ? volumeText(latest, goal.distance_meters!) : null
+  const volume = latest ? volumeText(latest) : null
+  const from = !latest
+    ? ''
+    : latest.source
+      ? `, from ${latest.source.activity_name} on ${formatDate(latest.source.date)} (${formatDuration(latest.source.duration_seconds)})${volume ? `, running ${volume}` : ''}`
+      : `, from ${Math.round((latest.weeklyMeters ?? 0) / 1000)} km a week and your training pace of the last 8 weeks`
   return (
     <ChartCard
       chart={chart}
+      controls={<MethodPicker methods={methods} value={method} />}
       caption={
         latest
-          ? `${predictionText(goal, latest.seconds)}, from ${latest.source.activity_name} on ${formatDate(latest.source.date)} (${formatDuration(latest.source.duration_seconds)})${volume ? `, running ${volume}` : ''}. Riegel's formula on the effort of the last year near ${goal.name}'s distance that predicts the fastest time, adjusted for how your fitness changed since and slowed down when your weekly distance is short for the race; a guide, not a promise.`
-          : 'No efforts of 3 km or more in the last year to predict a finish time from yet.'
+          ? `${predictionText(goal, latest.seconds)}${from}. Each week as it was predicted then; a guide, not a promise.`
+          : 'Not enough to predict a finish time with this method yet.'
       }
     />
   )

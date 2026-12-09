@@ -7,6 +7,7 @@ import { api, qs } from '../../lib/api'
 import { formatDate } from '@kinetic/shared/format'
 import { canPredict, effortSport } from '@kinetic/shared/campaignTools'
 import { mainGoal } from '@kinetic/shared/goals'
+import { usePredictionChoice, useTandaEffect } from '../MethodPicker'
 import { HARD_SESSIONS, MATCHING_TEXT, campaignSuggestedWeek, dashboardCampaign, kmText, paceSourceText } from '@kinetic/shared/suggestedWeek'
 import type { SuggestedSession, SuggestedWeek } from '@kinetic/shared/suggestedWeek'
 import { addDays } from '@kinetic/shared/training'
@@ -108,10 +109,12 @@ export function SuggestedWeekSection({ campaign }: { campaign: CampaignDetail })
       .then(setEfforts)
       .catch(() => setEfforts([]))
   }, [effortsFor])
+  const choice = usePredictionChoice()
+  const tanda = useTandaEffect()
   const week = useMemo(() => {
     if (!overview || (effortsFor && !efforts)) return null
-    return campaignSuggestedWeek(campaign, overview.activities, efforts, excludedOf(campaign))
-  }, [overview, efforts, effortsFor, campaign])
+    return campaignSuggestedWeek(campaign, overview.activities, efforts, excludedOf(campaign), undefined, choice, tanda)
+  }, [overview, efforts, effortsFor, campaign, choice, tanda])
 
   if (!week) return null
   return (
@@ -150,10 +153,12 @@ export function DashboardWeek({ campaigns, next, training, efforts }: {
       current = false
     }
   }, [chosen])
+  const choice = usePredictionChoice()
+  const tanda = useTandaEffect()
   const week = useMemo(() => {
     if (!chosen || !training || !efforts || detail?.id !== chosen.id) return null
-    return campaignSuggestedWeek(detail, training.activities, efforts, excludedOf(detail))
-  }, [chosen, detail, training, efforts])
+    return campaignSuggestedWeek(detail, training.activities, efforts, excludedOf(detail), undefined, choice, tanda)
+  }, [chosen, detail, training, efforts, choice, tanda])
 
   if (!chosen || !week || week.kind !== 'week') return null
   return (
