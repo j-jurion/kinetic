@@ -8,7 +8,7 @@ import { api, qs } from '../../lib/api'
 import { formatDate } from '@kinetic/shared/format'
 import { formatTimeInput } from '@kinetic/shared/time'
 import { effortSport, PHASE_COLORS } from '@kinetic/shared/campaignTools'
-import { chanceText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
+import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
 import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import { mainGoal } from '@kinetic/shared/goals'
@@ -72,12 +72,15 @@ function SchemeCard({
       </div>
       {p ? (
         <div className="column gap-0">
-          <span className="goal-number">{formatTimeInput(Math.round(p.seconds))}</span>
-          <span className="text-caption text-grey-6">
-            Projected on race day, likely {formatTimeInput(Math.round(p.low))}–{formatTimeInput(Math.round(p.high))}
+          <span className="row items-baseline no-wrap gap-2">
+            <span className="goal-number">{formatTimeInput(Math.round(p.seconds))}</span>
+            <span className="text-caption text-grey-6" title={`Likely ${formatTimeInput(Math.round(p.low))}–${formatTimeInput(Math.round(p.high))}`}>
+              {rangeText(p)}
+            </span>
           </span>
+          <span className="text-caption text-grey-6">Projected on race day</span>
           {target && s.chance !== null && (
-            <span className="text-caption">
+            <span className="text-body2 q-mt-xs">
               <b>{chanceText(s.chance)}</b> chance of {formatTimeInput(target)}
             </span>
           )}
@@ -94,6 +97,7 @@ function SchemeCard({
           {s.scheme.hard_build} hard session{s.scheme.hard_build === 1 ? '' : 's'} a week in the build, {s.scheme.hard_peak} at the peak
         </li>
         <li>Up to {Math.round(s.scheme.ramp * 100)}% more a week</li>
+        <li>{kmText(s.totalMeters)} in total to race day</li>
       </ul>
       {s.notes.length > 0 && <div className="text-caption scheme-notes">{s.notes.join(' ')}</div>}
       {onChoose && (
@@ -228,6 +232,8 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
       </div>
       <div className="text-caption text-grey-6">
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}
+        {suggestions.searched && `${SEARCH_TEXT} `}
+        {`${RANGE_TEXT} `}
         On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase.
         {campaign.scheme && (
           <>

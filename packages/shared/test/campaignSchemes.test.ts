@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   BALANCED_HISTORY_CAP,
   balancedPeak,
+  CAUTION_LOAD_RATIO,
+  COMMITTED_SHARE,
+  MAX_LOAD_RATIO,
+  schemeRisk,
+  searchSchemes,
+  STEADY_CHANCE,
+  withinLimits,
   chanceText,
+  rangeText,
   hardText,
   mostWeeklyRunning,
   pickedLength,
@@ -16,6 +24,7 @@ import {
 import { ON_TRACK_CHANCE } from '../src/fitnessProjection'
 import { campaignSuggestedWeek, LIGHT_WEEK_FACTOR, MIN_WEEK_METERS, phaseRamp, rampedVolume, TAPER_FACTORS } from '../src/suggestedWeek'
 import { addDays, dayKey } from '../src/training'
+import type { SchemeWeek, SuggestedScheme } from '../src/campaignSchemes'
 import type { BestEffortRow, CampaignScheme, Goal, TrainingActivity } from '../src/types'
 import { trainingActivity } from './factories'
 
@@ -182,6 +191,7 @@ describe('suggestSchemes', () => {
     const result = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY })!
     expect(result.schemes.map((s) => s.label)).toEqual(['Steady', 'Committed', 'Ambitious'])
     expect(result.schemes.every((s) => s.projection === null && s.verdict === null && s.chance === null)).toBe(true)
+    expect(result.searched).toBe(false)
     const peaks = result.schemes.map((s) => s.scheme.peak_weekly_meters)
     expect(peaks[0]).toBeLessThan(peaks[1])
     expect(peaks[1]).toBeLessThan(peaks[2])
@@ -195,17 +205,21 @@ describe('suggestSchemes', () => {
     expect(result.schemes[1].scheme.peak_weekly_meters).toBeLessThanOrEqual(30000 * BALANCED_HISTORY_CAP + 500)
   })
 
-  it('finds the lightest scheme that is on track for a reachable target', () => {
-    const today = history().efforts
+  it('searches the build-ups: more running, faster, all within the safety limits', () => {
     // Half marathon equivalent of a 25:00 5 km is about 1:56; aim a bit slower
     const target = goal({ target_seconds: 2 * 3600 + 5 * 60 })
-    const result = suggestSchemes({ ...CAMPAIGN, goals: [target] }, target, runner.activities, { efforts: today, maxHr: 190, today: TODAY })!
-    const [just, balanced] = result.schemes
-    expect(just.label).toBe('Steady')
-    expect(just.verdict).toBe('on_track')
-    expect(just.chance!).toBeGreaterThanOrEqual(ON_TRACK_CHANCE)
-    expect(just.scheme.peak_weekly_meters).toBeLessThanOrEqual(balanced.scheme.peak_weekly_meters)
-    expect(just.projection!.seconds).toBeGreaterThanOrEqual(balanced.projection!.seconds)
+    const result = suggestSchemes({ ...CAMPAIGN, goals: [target] }, target, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
+    const [steady, committed, ambitious] = result.schemes
+    expect(result.schemes.map((s) => s.label)).toEqual(['Steady', 'Committed', 'Ambitious'])
+    expect(steady.totalMeters).toBeLessThan(committed.totalMeters)
+    expect(committed.totalMeters).toBeLessThan(ambitious.totalMeters)
+    expect(steady.projection!.seconds).toBeGreaterThan(committed.projection!.seconds)
+    expect(committed.projection!.seconds).toBeGreaterThan(ambitious.projection!.seconds)
+    expect(result.schemes.every((s) => withinLimits(s.risk))).toBe(true)
+    expect(result.searched).toBe(true)
+    // A reachable target: Steady has at least its chance of it, and Ambitious is on track
+    expect(steady.chance!).toBeGreaterThanOrEqual(STEADY_CHANCE)
+    expect(ambitious.chance!).toBeGreaterThanOrEqual(ON_TRACK_CHANCE)
     expect(result.realisticSeconds).toBeNull()
   })
 
@@ -367,5 +381,75 @@ describe('texts', () => {
     expect(chanceText(0.624)).toBe('62%')
     expect(chanceText(1)).toBe('99%')
     expect(chanceText(0)).toBe('1%')
+    expect(rangeText({ low: 12000, high: 13560 })).toBe('±13 min')
+    expect(rangeText({ low: 1200, high: 1280 })).toBe('±40 s')
+  })
+})
+
+describe('safety limits', () => {
+  const week = (n: number, km: number): SchemeWeek => ({ week: n, start: TODAY, phase: 'Base', meters: km * 1000, longMeters: 0, hard: 0, light: false })
+
+  it('weighs each week against the 4 before it, the running before today first', () => {
+    const steady = schemeRisk([week(1, 32), week(2, 34)], [30000, 30000, 30000, 30000], 40000, 0.07)
+    expect(steady.loadRatio).toBeCloseTo(34 / 30.5)
+    expect(steady.loadRatioWeek).toBe(2)
+    expect(steady.peakVsMost).toBeCloseTo(34 / 40)
+    expect(withinLimits(steady)).toBe(true)
+    // A jump after a quiet spell
+    const jump = schemeRisk([week(1, 40)], [20000, 20000, 20000, 20000], 50000, 0.07)
+    expect(jump.loadRatio).toBeCloseTo(2)
+    expect(jump.loadRatio).toBeGreaterThan(MAX_LOAD_RATIO)
+    expect(withinLimits(jump)).toBe(false)
+  })
+
+  it('counts the weeks before as at least the minimum, so a start from nothing is no endless jump', () => {
+    const risk = schemeRisk([week(1, 16)], [0, 0, 0, 0], 0, 0.05)
+    expect(risk.loadRatio).toBeCloseTo(16 / (MIN_WEEK_METERS / 1000))
+    expect(risk.peakVsMost).toBeNull()
+  })
+
+  it('keeps ramps and peaks within reach', () => {
+    const base = schemeRisk([week(1, 30)], [30000, 30000, 30000, 30000], 30000, 0.1)
+    expect(withinLimits(base)).toBe(true)
+    expect(withinLimits({ ...base, ramp: 0.12 })).toBe(false)
+    expect(withinLimits({ ...base, peakVsMost: 1.6 })).toBe(false)
+  })
+})
+
+describe('searchSchemes', () => {
+  const safe = { loadRatio: 1.1, loadRatioWeek: 1, peakVsMost: 1, ramp: 0.07 }
+  /** A candidate that costs `km` in total and projects `seconds`, with `chance` of the target. */
+  const candidate = (km: number, seconds: number, chance: number | null = null, risk = safe) =>
+    ({ totalMeters: km * 1000, projection: { seconds }, chance, risk }) as unknown as SuggestedScheme
+  // Diminishing returns: 400 km 2:00:00 … 800 km 1:52:00
+  const curve = [candidate(400, 7200, 0.3), candidate(500, 7000, 0.5), candidate(600, 6850, 0.7), candidate(700, 6760, 0.8), candidate(800, 6720, 0.85)]
+
+  it('takes the fastest as Ambitious, the knee as Committed and the least with a fair chance as Steady', () => {
+    const [steady, committed, ambitious] = searchSchemes(curve, 6900)!
+    expect(ambitious).toBe(curve[4])
+    // 75% of the 480 s gain is 360 s: 6840 or faster, first reached at 700 km
+    expect(COMMITTED_SHARE).toBe(0.75)
+    expect(committed).toBe(curve[3])
+    expect(steady).toBe(curve[1])
+  })
+
+  it('without a target: Steady by its share of the gain', () => {
+    // 40% of 480 s: 7008 or faster, first at 500 km
+    expect(searchSchemes(curve, null)![0]).toBe(curve[1])
+  })
+
+  it('leaves out what is past the limits', () => {
+    const risky = candidate(900, 6500, 0.95, { ...safe, loadRatio: MAX_LOAD_RATIO + 0.1 })
+    expect(searchSchemes([...curve, risky], 6900)![2]).toBe(curve[4])
+    expect(CAUTION_LOAD_RATIO).toBeLessThan(MAX_LOAD_RATIO)
+  })
+
+  it('spreads over the cost when training barely changes the projection', () => {
+    const flat = [candidate(400, 7200), candidate(600, 7195), candidate(800, 7190)]
+    expect(searchSchemes(flat, null)).toEqual([flat[0], flat[1], flat[2]])
+  })
+
+  it('needs a projection', () => {
+    expect(searchSchemes([{ ...candidate(400, 0), projection: null } as unknown as SuggestedScheme], null)).toBeNull()
   })
 })

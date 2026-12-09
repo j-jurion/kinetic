@@ -6,7 +6,7 @@ import { View } from 'react-native'
 import { formatDate } from '@kinetic/shared/format'
 import { formatTimeInput } from '@kinetic/shared/time'
 import { effortSport, PHASE_COLORS } from '@kinetic/shared/campaignTools'
-import { chanceText, hardText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
+import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, hardText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
 import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import type { ProjectionVerdict } from '@kinetic/shared/fitnessProjection'
@@ -88,13 +88,14 @@ function SchemeCard({ s, target, chosen, saving, onChoose, scale }: {
       </View>
       {p ? (
         <View>
-          <T style={{ fontSize: 22, fontWeight: '800' }}>{formatTimeInput(Math.round(p.seconds))}</T>
-          <Caption>
-            Projected on race day, likely {formatTimeInput(Math.round(p.low))}–{formatTimeInput(Math.round(p.high))}
-          </Caption>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+            <T style={{ fontSize: 22, fontWeight: '800' }}>{formatTimeInput(Math.round(p.seconds))}</T>
+            <Caption>{rangeText(p)}</Caption>
+          </View>
+          <Caption>Projected on race day</Caption>
           {target && s.chance !== null && (
-            <T style={{ fontSize: 12 }}>
-              <T style={{ fontSize: 12, fontWeight: '700' }}>{chanceText(s.chance)}</T> chance of {formatTimeInput(target)}
+            <T style={{ fontSize: 14, marginTop: 2 }}>
+              <T style={{ fontSize: 14, fontWeight: '700' }}>{chanceText(s.chance)}</T> chance of {formatTimeInput(target)}
             </T>
           )}
         </View>
@@ -104,7 +105,7 @@ function SchemeCard({ s, target, chosen, saving, onChoose, scale }: {
       <WeekBars weeks={s.weeks} scale={scale} />
       <T style={{ fontSize: 13 }}>
         {s.scheme.runs_per_week} runs a week · up to {kmText(s.peakMeters)} a week · long runs up to {kmText(s.longestRun)} · {hardText(s.scheme)} ·
-        up to {Math.round(s.scheme.ramp * 100)}% more a week
+        up to {Math.round(s.scheme.ramp * 100)}% more a week · {kmText(s.totalMeters)} in total to race day
       </T>
       {s.notes.length > 0 && <T style={{ fontSize: 12, color: AMBER }}>{s.notes.join(' ')}</T>}
       {onChoose && <Button title={chosen ? 'Your scheme' : 'Use this scheme'} variant={chosen ? 'outlined' : 'contained'} disabled={chosen || saving} onPress={onChoose} />}
@@ -209,6 +210,8 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
       ))}
       <Caption>
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}
+        {suggestions.searched && `${SEARCH_TEXT} `}
+        {`${RANGE_TEXT} `}
         On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase.
       </Caption>
       {campaign.scheme && <Button title="Keep the current scheme" variant="text" onPress={() => setChanging(false)} />}
