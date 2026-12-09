@@ -1,14 +1,23 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { api } from '../../lib/api'
 import { distanceLabel, formatDate, formatDuration, formatPace } from '@kinetic/shared/format'
-import { formatImprovement, predictRaces } from '@kinetic/shared/performance'
-import type { Prediction } from '@kinetic/shared/performance'
-import type { BestEffortRow } from '@kinetic/shared/types'
+import { formatImprovement, PREDICTION_TARGETS, sameDistance } from '@kinetic/shared/performance'
+import { HISTORY_WEEKS, methodAvailability, predictionHistory, predictRaceTimes } from '@kinetic/shared/predictionMethods'
+import type { PredictedRace } from '@kinetic/shared/predictionMethods'
+import { predictionChart } from '@kinetic/shared/charts/campaigns'
+import type { BestEffortRow, TrainingActivity, TrainingOverview } from '@kinetic/shared/types'
+import { ChartCard, Toggle } from '../ChartCard'
+import { MethodPicker, usePredictionMethod, useTandaEffect } from '../MethodPicker'
+import { Plot } from '../Plot'
 import { Icon } from '../icons'
 import { SectionHeading } from './SectionHeading'
 
-function PredictionTile({ prediction, sport }: { prediction: Prediction; sport: string }) {
-  const { target, seconds, source, record } = prediction
+const MARATHON = 42195
+
+function PredictionTile({ race, sport }: { race: PredictedRace; sport: string }) {
+  const { target, prediction, record } = race
+  const { seconds, source, weeklyMeters } = prediction
   // Positive when the prediction beats the record
   const margin = record ? record.duration_seconds - seconds : null
   return (
@@ -17,7 +26,7 @@ function PredictionTile({ prediction, sport }: { prediction: Prediction; sport: 
         <Icon name="timer" size={18} className="trophy-record-icon shrink-0" />
         <span className="trophy-record-label">{distanceLabel(target, sport)}</span>
       </div>
-      <div className="trophy-value q-mt-sm">{formatDuration(seconds)}</div>
+      <div className="trophy-value q-mt-sm">{formatDuration(Math.round(seconds))}</div>
       <div className="row items-center gap-2 q-mt-sm">
         <span className="trophy-detail">{formatPace(target, seconds, sport)}</span>
       </div>
@@ -39,39 +48,87 @@ function PredictionTile({ prediction, sport }: { prediction: Prediction; sport: 
           </div>
         )}
         <div className="text-caption trophy-date q-mt-xs">
-          from your{' '}
-          <Link to={`/activity/${source.activity_id}`} className="perf-link">
-            {distanceLabel(source.distance_meters, sport)} of {formatDate(source.date)}
-          </Link>{' '}
-          ({formatDuration(source.duration_seconds)})
+          {source ? (
+            <>
+              from your{' '}
+              <Link to={`/activity/${source.activity_id}`} className="perf-link">
+                {distanceLabel(source.distance_meters, sport)} of {formatDate(source.date)}
+              </Link>{' '}
+              ({formatDuration(source.duration_seconds)})
+            </>
+          ) : (
+            <>from your {Math.round((weeklyMeters ?? 0) / 1000)} km a week of the last 8 weeks</>
+          )}
         </div>
       </div>
     </div>
   )
 }
 
-/** Riegel race-time predictions from the best efforts of the last 12 months. */
+/** Race-time predictions by the picked method, today and over the last year. */
 export function RacePredictor({ efforts, sport }: { efforts: BestEffortRow[]; sport: string }) {
-  const { predictions, allTime } = useMemo(() => predictRaces(efforts), [efforts])
-  if (!predictions.length) return null
+  const [runs, setRuns] = useState<TrainingActivity[] | null>(null)
+  const [distance, setDistance] = useState(MARATHON)
+  useEffect(() => {
+    api
+      .get<TrainingOverview>('/training')
+      .then((t) => setRuns(t.activities))
+      .catch(() => setRuns([]))
+  }, [])
+  const goalSport = sport === 'trail_running' ? 'trail_running' : 'running'
+  // The marathon, so the training-volume method can be offered
+  const methods = useMemo(
+    () => (runs ? methodAvailability({ sport: goalSport, distance_meters: MARATHON }, runs, efforts) : []),
+    [runs, efforts, goalSport],
+  )
+  const method = usePredictionMethod(methods)
+  const tanda = useTandaEffect()
+  const races = useMemo(() => (runs ? predictRaceTimes(method, sport, efforts, runs, undefined, tanda) : []), [method, sport, efforts, runs, tanda])
+  // The training-volume method only predicts the marathon
+  const shown = races.some((r) => sameDistance(r.target, distance)) ? distance : (races[races.length - 1]?.target ?? distance)
+  const points = useMemo(() => (runs ? predictionHistory(method, sport, shown, efforts, runs, undefined, tanda) : []), [method, sport, shown, efforts, runs, tanda])
+  const race = races.find((r) => sameDistance(r.target, shown)) ?? null
+  const record = race?.record ?? null
+  const chart = useMemo(
+    () =>
+      predictionChart(points, record?.duration_seconds ?? null, {
+        title: `Predicted ${distanceLabel(shown, sport)}`,
+        targetLabel: 'PR',
+        dateFormat: '%b %Y',
+      }),
+    [points, record, shown, sport],
+  )
+  if (!runs || !methods.some((m) => m.available)) return null
+  const distances = PREDICTION_TARGETS.filter((t) => races.some((r) => sameDistance(r.target, t)))
   return (
     <div className="column w-full gap-3">
-      <SectionHeading
-        icon="speed"
-        title="Race predictor"
-        caption={
-          allTime
-            ? 'No efforts of 3 km or more in the last 12 months, so these use your all-time bests.'
-            : "Riegel's formula on your best efforts of 3 km or more from the last 12 months."
-        }
-      />
-      <div className="w-full trophy-grid">
-        {predictions.map((p) => (
-          <div key={p.target} className="trophy-grid-item">
-            <PredictionTile prediction={p} sport={sport} />
-          </div>
-        ))}
-      </div>
+      <SectionHeading icon="speed" title="Race predictor" caption="Your race times today, from your best efforts of 3 km or more of the last year and your training." />
+      <MethodPicker methods={methods} value={method} />
+      {distances.length > 1 && (
+        <div className="row items-center gap-2 flex-wrap">
+          <span className="text-body2 text-weight-bold">Distance</span>
+          <Toggle
+            label="Distance"
+            value={String(shown)}
+            options={distances.map((t): [string, string] => [String(t), distanceLabel(t, sport)])}
+            onChange={(v) => setDistance(Number(v))}
+          />
+        </div>
+      )}
+      {race ? (
+        <div className="perf-prediction-single">
+          <PredictionTile race={race} sport={sport} />
+        </div>
+      ) : (
+        <span className="text-caption text-grey-6">No efforts of 3 km or more in the last year to predict from yet.</span>
+      )}
+      {points.length > 0 && (
+        <ChartCard
+          caption={`The prediction at the end of each week of the last ${HISTORY_WEEKS} weeks, with what was known then; the dashed line is your PR.`}
+        >
+          <Plot data={chart[0]} layout={chart[1]} style={{ height: 320 }} />
+        </ChartCard>
+      )}
     </div>
   )
 }

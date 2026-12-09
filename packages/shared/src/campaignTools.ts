@@ -2,13 +2,13 @@
 // campaign, a pace band, comparing campaigns, tune-up races, a predicted finish time and a
 // calendar file of the goals.
 
-import { ALL_RUNNING, formatDuration, isSwimming, parseDate } from './format'
+import { formatDuration, isSwimming, parseDate } from './format'
 import { campaignPeriod, goalSummary, paceFromTime, paceUnit, targetPace } from './goals'
 import type { CampaignWeek } from './goals'
-import { fastestPerDistance, MIN_PREDICTION_SOURCE, RIEGEL_EXPONENT } from './performance'
 import { addDays, dayKey, startOfDay } from './training'
-import { DEFAULT_GAIN, fitnessFactor, morningFitness } from './fitnessGain'
-import type { BestEffortRow, Campaign, CampaignActivity, Goal, TrainingActivity } from './types'
+import { PREDICTION_WINDOW_WEEKS } from './predictionMethods'
+import type { MethodPrediction, PredictionMethod } from './predictionMethods'
+import type { Campaign, CampaignActivity, Goal } from './types'
 
 // ── Phases ───────────────────────────────────────────────────────────────────
 
@@ -220,214 +220,25 @@ export function tuneUpGoal(race: CampaignActivity, campaignId: number): Record<s
 
 // ── Predicted finish ─────────────────────────────────────────────────────────
 
-/** The best-efforts filter for a goal's sport: all running for a run or trail goal. */
-export function effortSport(sport: string): string {
-  return sport === 'running' || sport === 'trail_running' ? ALL_RUNNING : sport
-}
-
-/** Whether a predicted finish time makes sense for a goal: a running race over a distance. */
-export const canPredict = (goal: Pick<Goal, 'kind' | 'sport' | 'distance_meters'>) =>
-  goal.kind === 'race' && (goal.sport === 'running' || goal.sport === 'trail_running') && !!goal.distance_meters
-
-export interface PredictionPoint {
-  /** The day the prediction was made with what was known then. */
-  day: Date
-  seconds: number
-  source: BestEffortRow
-  /** Average running distance per week in the window before, when known. */
-  weeklyMeters: number | null
-  /** The fatigue exponent used: Riegel's 1.06, higher with too little weekly distance. */
-  exponent: number
-  /** Factor the fitness since the effort put on the time: below 1 faster, 1 without fitness known. */
-  factor: number
-}
-
-/** Weeks of training whose running sets the endurance of a prediction. */
-export const PREDICTION_WINDOW_WEEKS = 12
-/**
- * Weeks of efforts a prediction looks back on when the training is known: each effort is
- * corrected for how fitness moved since its day, so an older race still counts. Without the
- * training only the efforts of the PREDICTION_WINDOW_WEEKS count, as they are.
- */
-export const SOURCE_WEEKS = 52
-/** Weekly running distance, as a multiple of the race distance, that is enough for plain Riegel. */
-export const FULL_VOLUME_FACTOR = 1.5
-/** How much the exponent rises at no weekly distance at all (1.06 → 1.16). */
-export const MAX_VOLUME_PENALTY = 0.1
-
-const isRun = (sport: string) => sport === 'running' || sport === 'trail_running'
-
-/**
- * The fatigue exponent for a race: Riegel's 1.06 holds for runners whose training is enough
- * for the distance (about 1.5× the race distance a week); with less, they slow down more over
- * the distance, up to 1.16 for no running at all. Null weekly distance (unknown) keeps 1.06.
- */
-export function volumeExponent(raceMeters: number, weeklyMeters: number | null): number {
-  if (weeklyMeters === null) return RIEGEL_EXPONENT
-  const enough = Math.min(1, weeklyMeters / (FULL_VOLUME_FACTOR * raceMeters))
-  return RIEGEL_EXPONENT + MAX_VOLUME_PENALTY * (1 - enough)
-}
-
-/** Average running distance per week in the `weeks` weeks before `until`, in metres. */
-export function weeklyRunning(
-  activities: Pick<TrainingActivity, 'date' | 'sport' | 'distance_meters'>[],
-  until: Date,
-  weeks = PREDICTION_WINDOW_WEEKS,
-): number {
-  const from = addDays(until, -weeks * 7)
-  let total = 0
-  for (const a of activities) {
-    if (!isRun(a.sport) || !a.distance_meters) continue
-    const d = parseDate(a.date)
-    if (d && d >= from && d < until) total += a.distance_meters
-  }
-  return total / weeks
-}
-
-/**
- * Efforts from this share of the race distance up to this multiple of it predict the race;
- * further off, Riegel's formula strays too far (unless there is nothing nearer).
- */
-export const SOURCE_RANGE: [number, number] = [0.25, 2.5]
-
-/**
- * The sports whose efforts predict a race: road running for a road race (trail runs are
- * slowed by the climbing and the ground), all running for a trail race.
- */
-export function sourceSports(goalSport: string): Set<string> {
-  return new Set(goalSport === 'trail_running' ? ['running', 'trail_running'] : ['running'])
-}
-
-/** The efforts that may predict a race of `distance`: long enough, and near it if any are. */
-export function predictionSources<E extends Pick<BestEffortRow, 'distance_meters'>>(efforts: E[], distance: number): E[] {
-  const long = efforts.filter((e) => e.distance_meters >= MIN_PREDICTION_SOURCE - 0.5)
-  const near = long.filter((e) => e.distance_meters >= distance * SOURCE_RANGE[0] && e.distance_meters <= distance * SOURCE_RANGE[1])
-  if (near.length) return near
-  // Nothing near: only the closest distance, the least extrapolation
-  const closest = long.reduce<E | null>(
-    (best, e) => (!best || Math.abs(Math.log(e.distance_meters / distance)) < Math.abs(Math.log(best.distance_meters / distance)) ? e : best),
-    null,
-  )
-  return closest ? long.filter((e) => e.distance_meters === closest.distance_meters) : []
-}
-
-/** Riegel's fatigue exponent from an effort to a race: higher for a longer race run on too little weekly distance. */
-export const raceExponent = (sourceMeters: number, distance: number, weeklyMeters: number | null) =>
-  // Only a longer race asks more endurance than the effort showed
-  distance > sourceMeters ? volumeExponent(distance, weeklyMeters) : RIEGEL_EXPONENT
-
-export interface Prediction {
-  seconds: number
-  source: BestEffortRow
-  weeklyMeters: number | null
-  exponent: number
-  /** Factor the fitness since the effort put on the time: below 1 faster, 1 without fitness known. */
-  factor: number
-}
-
-/** Corrects an effort's time for the fitness since its day. */
-export interface FitnessCorrection {
-  /** Fitness on the morning of a day, or undefined when not known. */
-  ctlOn: (day: Date) => number | undefined
-  /** Fitness the prediction is for. */
-  ctl: number
-  gain: number
-}
-
-/**
- * The prediction from efforts: Riegel from the effort that predicts the fastest time among
- * those near the race distance (predictionSources), with an exponent that grows when the
- * weekly distance is too little for the race, and with `fitness` each effort faster or slower
- * by how fitness moved since its day. The fastest, as most efforts are not all-out.
- */
-export function predictFrom(
-  efforts: BestEffortRow[],
-  distance: number,
-  weeklyMeters: number | null = null,
-  fitness: FitnessCorrection | null = null,
-): Prediction | null {
-  // Without fitness the fastest per distance is enough; with it, each effort counts on its own
-  const pool = fitness ? efforts : fastestPerDistance(efforts)
-  let best: Prediction | null = null
-  for (const source of predictionSources(pool, distance)) {
-    const exponent = raceExponent(source.distance_meters, distance, weeklyMeters)
-    const day = parseDate(source.date)
-    const then = fitness && day ? fitness.ctlOn(day) : undefined
-    const factor = fitness && then !== undefined ? fitnessFactor(fitness.gain, then, fitness.ctl) : 1
-    const seconds = source.duration_seconds * factor * (distance / source.distance_meters) ** exponent
-    if (!best || seconds < best.seconds) best = { seconds, source, weeklyMeters, exponent, factor }
-  }
-  return best
-}
-
-type PredictionRun = Pick<TrainingActivity, 'date' | 'sport' | 'distance_meters'> & Partial<Pick<TrainingActivity, 'load' | 'parent_id'>>
-
-/** Fitness on the mornings of the days through `until`, as a correction lookup. */
-function fitnessLookup(runs: PredictionRun[], until: Date) {
-  const ctl = morningFitness(runs, until, parseDate)
-  return (day: Date) => ctl.get(dayKey(day))
-}
-
-/**
- * The predicted finish time of a goal at the end of each week of its campaign so far, as
- * predictToday would have made it then: does the training bring the target closer?
- */
-export function predictionTrend(
-  goal: Pick<Goal, 'distance_meters'> & { sport?: string },
-  campaign: Pick<Campaign, 'start_date' | 'end_date'>,
-  efforts: BestEffortRow[],
-  today = new Date(),
-  runs?: PredictionRun[],
-  gain = DEFAULT_GAIN,
-): PredictionPoint[] {
-  const start = parseDate(campaign.start_date)
-  const last = parseDate(campaign.end_date)
-  if (!goal.distance_meters || !start || !last) return []
-  const end = startOfDay(today) < addDays(startOfDay(last), 1) ? addDays(startOfDay(today), 1) : addDays(startOfDay(last), 1)
-  const ctlOn = runs ? fitnessLookup(runs, end) : null
-  const sports = sourceSports(goal.sport ?? 'running')
-  const dated = efforts
-    .filter((e) => sports.has(e.sport))
-    .map((e) => [e, parseDate(e.date)] as const)
-    .filter((p): p is [BestEffortRow, Date] => p[1] !== null)
-  const points: PredictionPoint[] = []
-  for (let day = addDays(startOfDay(start), 7); ; day = addDays(day, 7)) {
-    const until = day < end ? day : end
-    const from = addDays(until, -(ctlOn ? SOURCE_WEEKS : PREDICTION_WINDOW_WEEKS) * 7)
-    const weekly = runs ? weeklyRunning(runs, until) : null
-    const fitness = ctlOn ? { ctlOn, ctl: ctlOn(until) ?? 0, gain } : null
-    const prediction = predictFrom(dated.filter(([, d]) => d >= from && d < until).map(([e]) => e), goal.distance_meters, weekly, fitness)
-    if (prediction) points.push({ day: addDays(until, -1), ...prediction })
-    if (until >= end) break
-  }
-  return points
-}
-
-/**
- * A goal's predicted finish time today. With the training (`runs`): from the efforts of the
- * last SOURCE_WEEKS, each corrected for how fitness moved since its day (by `gain`), and the
- * running of the last PREDICTION_WINDOW_WEEKS for the endurance. Without it: from the efforts
- * of the last PREDICTION_WINDOW_WEEKS as they are.
- */
-export function predictToday(
-  goal: Pick<Goal, 'kind' | 'sport' | 'distance_meters'>,
-  efforts: BestEffortRow[],
-  today = new Date(),
-  runs?: PredictionRun[],
-  gain = DEFAULT_GAIN,
-): Prediction | null {
-  if (!canPredict(goal)) return null
-  const until = addDays(startOfDay(today), 1)
-  const from = addDays(until, -(runs ? SOURCE_WEEKS : PREDICTION_WINDOW_WEEKS) * 7)
-  const sports = sourceSports(goal.sport)
-  const recent = efforts.filter((e) => {
-    const d = parseDate(e.date)
-    return sports.has(e.sport) && d !== null && d >= from && d < until
-  })
-  const ctlOn = runs ? fitnessLookup(runs, until) : null
-  const fitness = ctlOn ? { ctlOn, ctl: ctlOn(until) ?? 0, gain } : null
-  return predictFrom(recent, goal.distance_meters!, runs ? weeklyRunning(runs, until) : null, fitness)
-}
+// The predictions themselves live in predictionMethods.ts; these names stay importable from here.
+export {
+  canPredict,
+  effortSport,
+  FULL_VOLUME_FACTOR,
+  MAX_VOLUME_PENALTY,
+  predictFrom,
+  PREDICTION_WINDOW_WEEKS,
+  predictionSources,
+  predictionTrend,
+  predictToday,
+  raceExponent,
+  SOURCE_RANGE,
+  SOURCE_WEEKS,
+  sourceSports,
+  volumeExponent,
+  weeklyRunning,
+} from './predictionMethods'
+export type { FitnessCorrection, MethodPrediction, Prediction, PredictionPoint, PredictionRun } from './predictionMethods'
 
 /** "Predicted 3:12:40, 2:20 under target": the latest prediction against the target. */
 export function predictionText(goal: Pick<Goal, 'target_seconds'>, seconds: number): string {
@@ -439,27 +250,32 @@ export function predictionText(goal: Pick<Goal, 'target_seconds'>, seconds: numb
 }
 
 /**
- * What the weekly distance did to a prediction: "32 km a week, which adds 6 min" or
- * "70 km a week, enough for the distance"; null when it was not known.
+ * What the weekly distance did to a prediction: "32 km a week, which adds 6 min", "70 km a
+ * week, which takes off 3 min" (Tanda's effect) or "70 km a week, enough for the distance";
+ * null when it was not known or played no part (VDOT without Tanda's effect; for the volume
+ * method it is the basis).
  */
-export function volumeText(
-  p: { seconds: number; source: BestEffortRow; weeklyMeters: number | null; factor?: number },
-  distance: number,
-): string | null {
-  if (p.weeklyMeters === null) return null
+export function volumeText(p: Pick<MethodPrediction, 'weeklyMeters' | 'volumeSeconds'> & { method?: PredictionMethod }): string | null {
+  if (p.weeklyMeters === null || p.method === 'volume' || (p.method === 'vdot' && p.volumeSeconds === 0)) return null
   const km = `${Math.round(p.weeklyMeters / 1000)} km a week`
-  const plain = p.source.duration_seconds * (p.factor ?? 1) * (distance / p.source.distance_meters) ** RIEGEL_EXPONENT
-  const minutes = Math.round((p.seconds - plain) / 60)
-  return minutes >= 1 ? `${km}, which adds ${minutes} min` : `${km}, enough for the distance`
+  const minutes = Math.round(p.volumeSeconds / 60)
+  if (minutes >= 1) return `${km}, which adds ${minutes} min`
+  if (minutes <= -1) return `${km}, which takes off ${-minutes} min`
+  return `${km}, enough for the distance`
+}
+
+/** Where a prediction comes from, in words: "your best effort of the last year, adjusted to your fitness now, and 32 km a week". */
+export function predictionBasis(p: Pick<MethodPrediction, 'method' | 'weeklyMeters'>): string {
+  if (p.method === 'volume') return `your ${Math.round((p.weeklyMeters ?? 0) / 1000)} km a week and training pace of the last 8 weeks (Tanda)`
+  const by = p.method === 'vdot' ? ' by VDOT' : ''
+  if (p.weeklyMeters === null) return `your best effort of the last ${PREDICTION_WINDOW_WEEKS} weeks${by}`
+  if (p.method === 'vdot') return `your best effort of the last year${by}, adjusted to your fitness now`
+  return `your best effort of the last year, adjusted to your fitness now, and ${Math.round(p.weeklyMeters / 1000)} km a week`
 }
 
 /** The prediction for a goal card: "Predicted 3h 12m 30s, 2:30 under target, from your best effort and 32 km a week …". */
-export function predictionSummary(
-  goal: Pick<Goal, 'target_seconds' | 'distance_meters'>,
-  p: { seconds: number; source: BestEffortRow; weeklyMeters: number | null; factor?: number },
-): string {
-  if (p.weeklyMeters === null) return `${predictionText(goal, p.seconds)}, from your best effort of the last ${PREDICTION_WINDOW_WEEKS} weeks.`
-  return `${predictionText(goal, p.seconds)}, from your best effort of the last year, adjusted to your fitness now, and ${Math.round(p.weeklyMeters / 1000)} km a week.`
+export function predictionSummary(goal: Pick<Goal, 'target_seconds' | 'distance_meters'>, p: Pick<MethodPrediction, 'method' | 'seconds' | 'weeklyMeters'>): string {
+  return `${predictionText(goal, p.seconds)}, from ${predictionBasis(p)}.`
 }
 
 // ── Calendar ─────────────────────────────────────────────────────────────────

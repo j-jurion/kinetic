@@ -7,6 +7,8 @@ import { formatTimeInput } from './time'
 import { formatDuration, parseDate } from './format'
 import { campaignPeriod, mainGoal } from './goals'
 import { campaignPhases, phaseOn, predictToday } from './campaignTools'
+import { methodFor } from './predictionMethods'
+import type { PredictionMethod } from './predictionMethods'
 import type { PhaseName } from './campaignTools'
 import { RIEGEL_EXPONENT } from './performance'
 import { addDays, dayKey, fitnessSeries, formBand, startOfDay } from './training'
@@ -517,8 +519,9 @@ export function paceSourceText(source: SuggestedWeek['paceSource'], main: Pick<G
 
 /**
  * This week's suggestions for a campaign, led by its main goal. Without a target time the
- * paces come from the predicted finish time, when `efforts` are given. Activities taken out of
- * the campaign (`excludedIds`) do not tick sessions off.
+ * paces come from the predicted finish time, when `efforts` are given, by the prediction
+ * method the runner picked (`choice`, see methodFor). Activities taken out of the campaign
+ * (`excludedIds`) do not tick sessions off.
  */
 export function campaignSuggestedWeek(
   campaign: Pick<Campaign, 'start_date' | 'end_date' | 'goals'> & { scheme?: CampaignScheme | null },
@@ -526,9 +529,13 @@ export function campaignSuggestedWeek(
   efforts: BestEffortRow[] | null,
   excludedIds: Set<number> = new Set(),
   today = new Date(),
+  choice: PredictionMethod | null = null,
+  tanda = false,
 ): SuggestedWeek | NoSuggestions | null {
   const main = mainGoal(campaign.goals)
-  const predictedSeconds = main && !main.target_seconds && efforts ? (predictToday(main, efforts, today, activities)?.seconds ?? null) : null
+  const method = main && !main.target_seconds && efforts ? methodFor(main, activities, efforts, choice, today) : 'personal'
+  const predictedSeconds =
+    main && !main.target_seconds && efforts ? (predictToday(main, efforts, today, activities, undefined, method, tanda)?.seconds ?? null) : null
   return suggestedWeek(campaign, main, activities, { predictedSeconds, excludedIds, today, scheme: campaign.scheme ?? null })
 }
 

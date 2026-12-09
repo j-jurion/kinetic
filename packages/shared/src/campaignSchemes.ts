@@ -221,7 +221,9 @@ export interface SchemeOptions {
   model?: { calibration: Calibration | null; backtest: Backtest | null }
   /** Only Balanced and With margin, without searching for Just enough. */
   quick?: boolean
-  /** How the finish times are predicted; Riegel + fitness by default. */
+  /** Tanda's effect on Personal Riegel and VDOT (fitnessProjection.ts). */
+  tanda?: boolean
+  /** How the finish times are predicted; Personal Riegel by default. */
   method?: PredictionMethod
 }
 
@@ -280,6 +282,7 @@ export function suggestSchemes(
             calibration,
             backtest: test,
             method: options.method,
+            tanda: options.tanda,
           })
         : null
     const verdict = projection && goal.target_seconds ? projectionVerdict(projection, goal.target_seconds) : null
