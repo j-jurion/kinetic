@@ -15,6 +15,8 @@
 import { parseDate } from './format'
 import { canPredict, predictFrom, PREDICTION_WINDOW_WEEKS, SOURCE_WEEKS, sourceSports, weeklyRunning } from './campaignTools'
 import { DEFAULT_GAIN, fitnessBenefit, fitnessFactor } from './fitnessGain'
+import { personalExponent, predictPersonal, predictVdot, recentTraining, tandaSeconds, VOLUME_WEEKS } from './predictionMethods'
+import type { PredictionMethod } from './predictionMethods'
 
 export { DEFAULT_GAIN, FITNESS_SATURATION, fitnessBenefit, fitnessFactor, MAX_CHANGE } from './fitnessGain'
 import { addDays, dayKey, FITNESS_DAYS, fitnessSeries, speedOf, startOfDay, topLevel } from './training'
@@ -238,9 +240,12 @@ export interface ProjectionOptions {
   /** Reuse a calibration or back-test worked out before (they depend only on the history). */
   calibration?: Calibration
   backtest?: Backtest
+  /** How the finish time is predicted (predictionMethods.ts); Riegel + fitness by default. */
+  method?: PredictionMethod
 }
 
 export interface Projection {
+  method: PredictionMethod
   /** Projected finish time on race day, and the 80% range around it. */
   seconds: number
   low: number
@@ -250,8 +255,11 @@ export interface Projection {
   /** The prediction today, from the same efforts with today's fitness and running. */
   todaySeconds: number
   ctlToday: number
-  /** The effort the projection starts from, and the fitness on its day: the speed it showed. */
-  source: BestEffortRow
+  /**
+   * The effort the projection starts from, and the fitness on its day: the speed it showed.
+   * Null for the training-volume method, which needs no effort (ctlSource is then today's).
+   */
+  source: BestEffortRow | null
   ctlSource: number
   /** Fitness on the morning of race day. */
   ctlRace: number
@@ -348,14 +356,41 @@ export function projectFinish(
   const test = options.backtest ?? backtest(points!)
 
   // The fastest prediction of the efforts, each brought to the fitness and running then
-  const race = predictFrom(candidates, distance, weeklyMeters, { ctlOn, ctl: ctlRace, gain: calibration.gain })
-  const now = predictFrom(candidates, distance, weeklyRunning(activities, until), { ctlOn, ctl: ctlToday, gain: calibration.gain })
+  const method = options.method ?? 'riegel'
+  const atRace = { ctlOn, ctl: ctlRace, gain: calibration.gain }
+  const atToday = { ctlOn, ctl: ctlToday, gain: calibration.gain }
+  const weeklyNow = weeklyRunning(activities, until)
+  let race: { seconds: number; source: BestEffortRow | null; factor: number } | null = null
+  let now: { seconds: number } | null = null
+  if (method === 'riegel') {
+    race = predictFrom(candidates, distance, weeklyMeters, atRace)
+    now = predictFrom(candidates, distance, weeklyNow, atToday)
+  } else if (method === 'personal') {
+    const exponent = personalExponent(goal, efforts, today)
+    if (exponent === null) return null
+    race = predictPersonal(candidates, distance, exponent, weeklyMeters, atRace)
+    now = predictPersonal(candidates, distance, exponent, weeklyNow, atToday)
+  } else if (method === 'vdot') {
+    race = predictVdot(candidates, distance, atRace)
+    now = predictVdot(candidates, distance, atToday)
+  } else {
+    // Tanda: the 8 weeks before race day, planned and done, at today's training pace
+    const pace = recentTraining(activities, today).pace
+    if (pace === null) return null
+    const fromPlan = plannedWeeks.slice(-VOLUME_WEEKS)
+    const fromHistory = VOLUME_WEEKS - fromPlan.length
+    const raceWeekly =
+      (fromPlan.reduce((s, m) => s + m, 0) + (fromHistory > 0 ? fromHistory * weeklyRunning(activities, until, fromHistory) : 0)) / VOLUME_WEEKS
+    race = { seconds: tandaSeconds(raceWeekly, pace, distance), source: null, factor: 1 }
+    now = { seconds: tandaSeconds(weeklyRunning(activities, until, VOLUME_WEEKS), pace, distance) }
+  }
   if (!race || !now) return null
-  const raceDayOfSource = parseDate(race.source.date)
+  const raceDayOfSource = race.source ? parseDate(race.source.date) : null
   const seconds = race.seconds
   const spread = projectionSpread(test, weeks)
 
   return {
+    method,
     seconds,
     low: seconds * Math.exp(-spread * RANGE_Z),
     high: seconds * Math.exp(spread * RANGE_Z),

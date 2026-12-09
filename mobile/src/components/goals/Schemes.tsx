@@ -11,10 +11,12 @@ import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignScheme
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import type { ProjectionVerdict } from '@kinetic/shared/fitnessProjection'
 import { mainGoal } from '@kinetic/shared/goals'
+import { METHOD_DESCRIPTIONS, METHOD_LABELS, methodAvailability } from '@kinetic/shared/predictionMethods'
+import type { MethodAvailability, PredictionMethod } from '@kinetic/shared/predictionMethods'
 import { canSuggest, kmText } from '@kinetic/shared/suggestedWeek'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/types'
 import { useNotify } from '../Notify'
-import { Button, Caption, Card, SectionHeading, T, useColors } from '../ui'
+import { Button, Caption, Card, SectionHeading, T, Toggle, useColors } from '../ui'
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
 
@@ -81,7 +83,7 @@ function SchemeCard({ s, target, chosen, saving, onChoose }: {
           )}
         </View>
       ) : (
-        <Caption>No finish time projected: no efforts of 3 km or more lately.</Caption>
+        <Caption>No finish time projected with this method.</Caption>
       )}
       <WeekBars weeks={s.weeks} />
       <T style={{ fontSize: 13 }}>
@@ -91,6 +93,32 @@ function SchemeCard({ s, target, chosen, saving, onChoose }: {
       {s.notes.length > 0 && <T style={{ fontSize: 12, color: AMBER }}>{s.notes.join(' ')}</T>}
       {onChoose && <Button title={chosen ? 'Your scheme' : 'Use this scheme'} variant={chosen ? 'outlined' : 'contained'} disabled={chosen || saving} onPress={onChoose} />}
     </Card>
+  )
+}
+
+/** Which prediction method projects the schemes; methods without enough data are locked, with why. */
+function MethodPicker({ methods, value, onChange }: { methods: MethodAvailability[]; value: PredictionMethod; onChange: (m: PredictionMethod) => void }) {
+  const current = methods.find((m) => m.method === value)
+  return (
+    <View style={{ gap: 4 }}>
+      <T style={{ fontSize: 13, fontWeight: '700' }}>Predicted with</T>
+      <Toggle<PredictionMethod>
+        value={value}
+        onChange={onChange}
+        options={methods.map((m): [PredictionMethod, string] => [m.method, METHOD_LABELS[m.method]])}
+        disabled={methods.filter((m) => !m.available).map((m) => m.method)}
+      />
+      <Caption>
+        {METHOD_DESCRIPTIONS[value]} {current?.available ? current.detail : ''}
+      </Caption>
+      {methods.map((m) =>
+        m.available ? null : (
+          <Caption key={m.method}>
+            {METHOD_LABELS[m.method]} unavailable: {m.reason}
+          </Caption>
+        ),
+      )}
+    </View>
   )
 }
 
@@ -109,14 +137,22 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   )
   const [changing, setChanging] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [choice, setChoice] = useState<PredictionMethod>('riegel')
   const loaded = !!overview && (!!efforts || !!effortsError)
+  const methods = useMemo(
+    () => (loaded && suggestible ? methodAvailability(main!, overview!.activities, efforts ?? []) : []),
+    [loaded, suggestible, main, overview, efforts],
+  )
+  // A method that cannot predict the goal falls back to the default
+  const method: PredictionMethod = methods.find((m) => m.method === choice)?.available ? choice : 'riegel'
   const suggestions = useMemo(
     () =>
       loaded
-        ? suggestSchemes(campaign, main, overview!.activities, { efforts: efforts ?? [], maxHr: overview!.thresholds.max_hr, chosen: campaign.scheme })
+        ? suggestSchemes(campaign, main, overview!.activities, { efforts: efforts ?? [], maxHr: overview!.thresholds.max_hr, chosen: campaign.scheme, method })
         : null,
-    [loaded, overview, efforts, campaign, main],
+    [loaded, overview, efforts, campaign, main, method],
   )
+  const picker = <MethodPicker methods={methods} value={method} onChange={setChoice} />
 
   if (!suggestible || !loaded) return null
   if (!suggestions) {
@@ -147,6 +183,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
     return (
       <>
         <SectionHeading icon="alt_route" title="Scheme" />
+        {picker}
         <SchemeCard s={chosen} target={target} chosen saving={saving} />
         <Caption>
           The weekly suggestions follow this scheme. It was played out from your running of the last weeks ({kmText(suggestions.baselineMeters)} a
@@ -169,6 +206,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         title={campaign.scheme ? 'Change scheme' : 'Choose a scheme'}
         caption={`Played out week by week from your running lately (${kmText(suggestions.baselineMeters)} a week) to race day: a guide, not a promise.`}
       />
+      {picker}
       {target && !reachable && (
         <T style={{ color: c.negative }}>
           No scheme is on track for {formatTimeInput(target)} by race day.
