@@ -3,7 +3,8 @@
 // (fitnessProjection.ts), so the runner sees which ones get to the target.
 //
 // - Just enough: the lightest build-up whose projection makes the target with at least a 75%
-//   chance (ON_TRACK_CHANCE). Without a target or a projection: a lighter version of Balanced.
+//   chance (ON_TRACK_CHANCE), when that is lighter than Balanced. Otherwise (no target, no
+//   projection, or only Balanced or more makes it): Lighter, a lighter version of Balanced.
 // - Balanced: the usual build-up for the distance, with the ramp the suggestions always used.
 // - With margin: more volume, a steeper ramp and an extra hard session in build weeks.
 //
@@ -326,7 +327,9 @@ export function suggestSchemes(
       }
     }
     if (margin.verdict === 'unlikely') realisticSeconds = margin.projection.seconds
-  } else {
+  }
+  // Always an option lighter than Balanced: Just enough when it is, else a lighter Balanced
+  if (!options.quick && (!justEnough || justEnough.scheme.peak_weekly_meters >= balanced.scheme.peak_weekly_meters)) {
     justEnough = build('just_enough', balanced.scheme.peak_weekly_meters * LIGHTER_FACTOR)
     justEnough.label = 'Lighter'
   }

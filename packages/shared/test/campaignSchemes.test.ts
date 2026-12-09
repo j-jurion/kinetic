@@ -212,9 +212,11 @@ describe('suggestSchemes', () => {
   it('says what is realistic when no scheme makes the target', () => {
     const fast = goal({ target_seconds: 3600 + 30 * 60 })
     const result = suggestSchemes({ ...CAMPAIGN, goals: [fast] }, fast, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
-    expect(result.schemes.map((s) => s.label)).toEqual(['Balanced', 'With margin'])
+    // Still a lighter option below Balanced
+    expect(result.schemes.map((s) => s.label)).toEqual(['Lighter', 'Balanced', 'With margin'])
+    expect(result.schemes[0].scheme.peak_weekly_meters).toBeLessThan(result.schemes[1].scheme.peak_weekly_meters)
     expect(result.schemes.every((s) => s.verdict === 'unlikely')).toBe(true)
-    expect(result.realisticSeconds).toBeCloseTo(result.schemes[1].projection!.seconds)
+    expect(result.realisticSeconds).toBeCloseTo(result.schemes[2].projection!.seconds)
   })
 
   it('plays out the chosen scheme with its own values', () => {
