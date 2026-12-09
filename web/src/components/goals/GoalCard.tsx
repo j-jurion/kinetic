@@ -1,5 +1,6 @@
 import { Button, IconButton, MenuItem, TextField, Tooltip } from '@mui/material'
-import { Link } from 'react-router-dom'
+import type { MouseEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { formatDate, formatDuration, sportColor } from '@kinetic/shared/format'
 import {
   GOAL_STATUS_LABELS,
@@ -43,6 +44,8 @@ interface Props {
   goal: Goal
   /** Show which campaign it is part of, with a link. */
   showCampaign?: boolean
+  /** The card opens the goal's page (its name links there, and so does a click on the card). */
+  link?: boolean
   onEdit?: () => void
   onDelete?: () => void
   /** Offered for a goal without a campaign. */
@@ -58,20 +61,32 @@ interface Props {
 }
 
 /** A goal with its target, countdown or result, and what can be done with it. */
-export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
+export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onStartCampaign, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
   const pace = targetPace(goal)
   const margin = targetMargin(goal)
   const days = goal.date ? daysUntil(goal.date) : null
   const open = goal.status === 'upcoming' || goal.status === 'awaiting'
   const summary = goalSummary(goal)
+  const navigate = useNavigate()
+  const page = `/goals/${goal.id}`
+  // A click on the card opens the goal, unless it was on one of its own controls or links
+  const openGoal = (e: MouseEvent) => {
+    if (!(e.target as HTMLElement).closest('a, button, input, select, textarea, [role="button"], [role="combobox"], .MuiPopover-root')) navigate(page)
+  }
 
   return (
-    <div className={`card w-full goal-card goal-card--${goal.status}`}>
+    <div className={`card w-full goal-card goal-card--${goal.status}${link ? ' goal-card--link hover-shadow' : ''}`} onClick={link ? openGoal : undefined}>
       <div className="row items-start no-wrap gap-3 w-full">
         <GoalIcon goal={goal} />
         <div className="column gap-0 min-w-0 flex-1">
           <div className="row items-center gap-2">
-            <span className="text-weight-bold text-body1">{goal.name}</span>
+            {link ? (
+              <Link to={page} className="text-weight-bold text-body1 goal-name-link">
+                {goal.name}
+              </Link>
+            ) : (
+              <span className="text-weight-bold text-body1">{goal.name}</span>
+            )}
             <span className={`goal-priority goal-priority--${goal.priority}`} title={`${goal.priority} goal`}>
               {goal.priority}
             </span>
@@ -79,7 +94,7 @@ export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign
           </div>
           {summary && <div className="text-caption text-grey-6">{summary}</div>}
           {showCampaign && goal.campaign_id !== null && (
-            <Link to={`/campaigns/${goal.campaign_id}`} className="text-caption goal-campaign-link">
+            <Link to={page} className="text-caption goal-campaign-link">
               <Icon name="route" size={14} /> {goal.campaign_name}
             </Link>
           )}

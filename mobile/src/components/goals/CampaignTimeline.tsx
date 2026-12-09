@@ -97,7 +97,7 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
             return (
               <Pressable
                 key={g.id}
-                onPress={() => g.campaign_id !== null && router.push(`/campaigns/${g.campaign_id}`)}
+                onPress={() => router.push(`/goal/${g.id}`)}
                 accessibilityRole="button"
                 accessibilityLabel={`${g.name}, ${g.priority} goal, ${GOAL_STATUS_LABELS[g.status]}`}
                 hitSlop={8}

@@ -95,6 +95,8 @@ interface Props {
   goal: Goal
   /** Show which campaign it is part of, with a link. */
   showCampaign?: boolean
+  /** A tap on the card opens the goal's screen. */
+  link?: boolean
   onEdit?: () => void
   onDelete?: () => void
   /** Offered for a goal without a campaign. */
@@ -109,7 +111,7 @@ interface Props {
   onPaceBand?: () => void
 }
 
-export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
+export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onStartCampaign, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
   const c = useColors()
   const pace = targetPace(goal)
   const margin = targetMargin(goal)
@@ -119,7 +121,10 @@ export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign
   const accent = statusColors(goal.status, c).color
 
   return (
-    <Card style={{ borderLeftWidth: 3, borderLeftColor: goal.status === 'done' ? c.border : accent }}>
+    <Card
+      onPress={link ? () => router.push(`/goal/${goal.id}`) : undefined}
+      label={link ? `${goal.name}, open the goal` : undefined}
+      style={{ borderLeftWidth: 3, borderLeftColor: goal.status === 'done' ? c.border : accent }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
         <GoalIcon goal={goal} />
         <View style={{ flex: 1, gap: 3 }}>
@@ -139,7 +144,7 @@ export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign
               title={goal.campaign_name ?? 'Campaign'}
               icon="route"
               variant="text"
-              onPress={() => router.push(`/campaigns/${goal.campaign_id}`)}
+              onPress={() => router.push(`/goal/${goal.id}`)}
             />
           )}
         </View>

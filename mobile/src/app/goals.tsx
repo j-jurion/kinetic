@@ -24,7 +24,7 @@ export function CampaignRow({ campaign }: { campaign: Campaign }) {
   const period = campaignPeriod(campaign)
   const main = mainGoal(campaign.goals)
   return (
-    <Card onPress={() => router.push(`/campaigns/${campaign.id}`)} label={`${campaign.name}, ${campaignStateText(period)}`}>
+    <Card onPress={() => router.push(main ? `/goal/${main.id}` : `/campaigns/${campaign.id}`)} label={`${campaign.name}, ${campaignStateText(period)}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {main ? <GoalIcon goal={main} /> : <Icon name="route" color={c.muted} />}
         <View style={{ flex: 1 }}>
@@ -93,6 +93,7 @@ export default function GoalsScreen() {
       key={g.id}
       goal={g}
       showCampaign
+      link
       onEdit={() => setEditingGoal(g)}
       onDelete={() => remove(g)}
       onStartCampaign={() => setCampaignFor(g)}
