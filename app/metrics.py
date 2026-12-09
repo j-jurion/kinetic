@@ -20,7 +20,7 @@ from app.models import Activity, ActivityMetrics
 from app.ownership import UserSession as Session
 
 # Bump when the stored metrics change, so the backfill recomputes them
-METRICS_VERSION = 3
+METRICS_VERSION = 4
 # A recorded duration longer than this is a broken file (a watch left running for weeks)
 MAX_PLAUSIBLE_SECONDS = 24 * 3600
 # Without a threshold heart rate, assume it is this share of the maximum heart rate
@@ -51,6 +51,10 @@ def compute(activity: Activity) -> ActivityMetrics:
     metrics.threshold_hr_setting = settings.get("threshold_hr")
     metrics.ftp_setting = settings.get("ftp")
     metrics.weight_kg = settings.get("weight")
+    watch = streams.watch_values(data, sport, activity.date if leg else None)
+    metrics.vo2max = watch["vo2max"]
+    metrics.aerobic_training_effect = watch["aerobic_training_effect"]
+    metrics.anaerobic_training_effect = watch["anaerobic_training_effect"]
     if not rows:
         return metrics
 
@@ -328,6 +332,11 @@ def overview() -> dict[str, Any]:
                 "avg_vertical_ratio": metrics.avg_vertical_ratio if metrics else None,
                 "avg_swolf": metrics.avg_swolf if metrics else None,
                 "avg_stroke_rate": metrics.avg_stroke_rate if metrics else None,
+                "vo2max": metrics.vo2max if metrics else None,
+                "aerobic_training_effect": metrics.aerobic_training_effect if metrics else None,
+                "anaerobic_training_effect": (
+                    metrics.anaerobic_training_effect if metrics else None
+                ),
             }
         )
     pending = sum(1 for a, m in rows if _needs_update(a, m))

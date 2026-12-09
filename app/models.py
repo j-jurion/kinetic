@@ -257,6 +257,11 @@ class ActivityMetrics(SQLModel, table=True):
     avg_swolf: Optional[float] = None
     avg_stroke_rate: Optional[float] = None
 
+    # The watch's own estimates: running VO2max (ml/kg/min) and training effect (0–5)
+    vo2max: Optional[float] = None
+    aerobic_training_effect: Optional[float] = None
+    anaerobic_training_effect: Optional[float] = None
+
 
 # ── Race Results ──────────────────────────────────────────────────────────────
 

@@ -121,6 +121,7 @@ function RunningTab({ view }: { view: SportsView }) {
       <ChartCard chart={view.runVolume} caption={SPORTS_CAPTIONS.runVolume} />
       <ChartCard chart={view.runPace} caption={SPORTS_CAPTIONS.runPace} />
       <ChartCard chart={view.efficiency} caption={SPORTS_CAPTIONS.efficiency} />
+      {view.hasVo2max && <ChartCard chart={view.vo2max} caption={SPORTS_CAPTIONS.vo2max} />}
       <ChartCard
         chart={dynamicsTrend}
         controls={<Toggle<Dynamics> value={dynamics} onChange={setDynamics} options={metricOptions(DYNAMICS)} />}
