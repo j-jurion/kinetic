@@ -11,7 +11,7 @@ import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignScheme
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import type { ProjectionVerdict } from '@kinetic/shared/fitnessProjection'
 import { mainGoal } from '@kinetic/shared/goals'
-import { METHOD_DESCRIPTIONS, METHOD_LABELS, methodAvailability } from '@kinetic/shared/predictionMethods'
+import { METHOD_DESCRIPTIONS, METHOD_LABELS, methodAvailability, pickMethod } from '@kinetic/shared/predictionMethods'
 import type { MethodAvailability, PredictionMethod } from '@kinetic/shared/predictionMethods'
 import { canSuggest, kmText } from '@kinetic/shared/suggestedWeek'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/types'
@@ -137,14 +137,13 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   )
   const [changing, setChanging] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [choice, setChoice] = useState<PredictionMethod>('riegel')
+  const [choice, setChoice] = useState<PredictionMethod | null>(null)
   const loaded = !!overview && (!!efforts || !!effortsError)
   const methods = useMemo(
     () => (loaded && suggestible ? methodAvailability(main!, overview!.activities, efforts ?? []) : []),
     [loaded, suggestible, main, overview, efforts],
   )
-  // A method that cannot predict the goal falls back to the default
-  const method: PredictionMethod = methods.find((m) => m.method === choice)?.available ? choice : 'riegel'
+  const method = pickMethod(methods, choice)
   const suggestions = useMemo(
     () =>
       loaded

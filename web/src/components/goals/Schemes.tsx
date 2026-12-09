@@ -11,7 +11,7 @@ import { chanceText, sameScheme, schemeText, suggestSchemes } from '@kinetic/sha
 import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import { mainGoal } from '@kinetic/shared/goals'
-import { METHOD_DESCRIPTIONS, METHOD_LABELS, methodAvailability } from '@kinetic/shared/predictionMethods'
+import { METHOD_DESCRIPTIONS, METHOD_LABELS, methodAvailability, pickMethod } from '@kinetic/shared/predictionMethods'
 import type { MethodAvailability, PredictionMethod } from '@kinetic/shared/predictionMethods'
 import { canSuggest, kmText } from '@kinetic/shared/suggestedWeek'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/types'
@@ -142,7 +142,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   const [efforts, setEfforts] = useState<BestEffortRow[] | null>(null)
   const [changing, setChanging] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [choice, setChoice] = useState<PredictionMethod>('riegel')
+  const [choice, setChoice] = useState<PredictionMethod | null>(null)
   const suggestible = canSuggest(main)
   const sport = suggestible ? effortSport(main!.sport) : null
   useEffect(() => {
@@ -160,8 +160,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
     () => (overview && efforts && suggestible ? methodAvailability(main!, overview.activities, efforts) : []),
     [overview, efforts, suggestible, main],
   )
-  // A method that cannot predict the goal falls back to the default
-  const method: PredictionMethod = methods.find((m) => m.method === choice)?.available ? choice : 'riegel'
+  const method = pickMethod(methods, choice)
   const suggestions = useMemo(
     () =>
       overview && efforts
