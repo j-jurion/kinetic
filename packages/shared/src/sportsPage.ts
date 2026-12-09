@@ -13,6 +13,7 @@ import {
   rangeStart,
   runField,
   speedOf,
+  vo2maxValues,
 } from './training'
 import type { Range } from './training'
 import {
@@ -122,6 +123,15 @@ export function sportsView(overview: TrainingOverview, range: Range, today = new
       format: '.2f',
       unit: 'm/min/bpm',
     }),
+    vo2max: trendChart(vo2maxValues(legs), from, {
+      title: 'VO2max (watch estimate)',
+      yTitle: 'VO2max (ml/kg/min)',
+      color: sportColor('running'),
+      format: '.1f',
+      unit: 'ml/kg/min',
+    }),
+    /** Whether any run has a VO2max from the watch; the chart is hidden otherwise. */
+    hasVo2max: vo2maxValues(legs).length > 0,
     heat: heatChart(heatVsPace(legs).filter((p) => shown(p.activity.date))),
     gap: gradeAdjustedChart(gradeAdjustedRuns(legs).filter((r) => shown(r.activity.date))),
 
@@ -239,6 +249,9 @@ export const SPORTS_CAPTIONS = {
   runPace: 'Average moving pace of every run of 5 minutes or more. Races, intervals and easy runs all count, so look at the average line.',
   efficiency:
     'Speed (metres per minute) per heartbeat on steady runs; races, intervals and tempo runs are left out. Higher = more speed per heartbeat.',
+  vo2max:
+    "Your Garmin watch's own VO2max estimate after each run, read from the activity file. " +
+    'It moves slowly; a rising trend means your aerobic fitness improves.',
   heat:
     'A Garmin watch measures temperature on the wrist, which reads warm (body heat, sun); Apple Health workouts use the weather at the time.',
   gap: 'Grade-adjusted pace (GAP) is the flat-ground equivalent effort. Shown for trail runs and runs with at least 15 m of climbing per km.',

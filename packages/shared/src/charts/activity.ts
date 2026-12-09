@@ -462,6 +462,8 @@ export function lengthsChart(lengths: SwimLength[]): Chart {
 
 const POWER_COLOR = '#3b82f6'
 const DYNAMICS_TILE_COLOR = '#8b5cf6'
+/** Values the watch estimated itself (training effect, VO2max). */
+const WATCH_TILE_COLOR = '#0ea5e9'
 const WARM = '#f59e0b'
 
 export interface SummaryTile {
@@ -512,5 +514,32 @@ export function summaryTiles(activity: Activity, s: Summary): SummaryTile[] {
     tiles.push({ label: 'Vertical oscillation', value: `${s.avg_vertical_oscillation.toFixed(1)} cm`, color: DYNAMICS_TILE_COLOR })
   }
   if (has(s.avg_vertical_ratio)) tiles.push({ label: 'Vertical ratio', value: `${s.avg_vertical_ratio.toFixed(1)}%`, color: DYNAMICS_TILE_COLOR })
+  if (has(s.aerobic_training_effect)) {
+    tiles.push({
+      label: 'Aerobic effect',
+      value: s.aerobic_training_effect.toFixed(1),
+      color: WATCH_TILE_COLOR,
+      hint: trainingEffectLabel(s.aerobic_training_effect),
+    })
+  }
+  if (has(s.anaerobic_training_effect)) {
+    tiles.push({
+      label: 'Anaerobic effect',
+      value: s.anaerobic_training_effect.toFixed(1),
+      color: WATCH_TILE_COLOR,
+      hint: trainingEffectLabel(s.anaerobic_training_effect),
+    })
+  }
+  if (has(s.vo2max)) tiles.push({ label: 'VO2max (watch)', value: s.vo2max.toFixed(1), color: WATCH_TILE_COLOR, hint: 'ml/kg/min' })
   return tiles
+}
+
+/** Garmin's wording for a training effect on its 0–5 scale. */
+export function trainingEffectLabel(value: number): string {
+  if (value < 1) return 'No benefit'
+  if (value < 2) return 'Minor benefit'
+  if (value < 3) return 'Maintaining'
+  if (value < 4) return 'Improving'
+  if (value < 5) return 'Highly improving'
+  return 'Overreaching'
 }

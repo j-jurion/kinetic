@@ -4,6 +4,7 @@ import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
+from unittest.mock import patch
 
 from app import fit_writer
 
@@ -13,18 +14,47 @@ DURATION_SECONDS = 1800
 ORIGIN_LAT, ORIGIN_LON = 50.123456, 3.654321
 
 
+# What a Garmin watch adds that Kinetic's own writer leaves out: the training effects in the
+# session, and the undocumented message 140 whose field 7 holds the VO2max (see app/streams.py)
+_SESSION_FIELDS = fit_writer._MESSAGES["session"]
+_GARMIN_MESSAGES = {
+    "session": (_SESSION_FIELDS[0], _SESSION_FIELDS[1] + [
+        ("total_training_effect", 24, fit_writer.UINT8, 10, 0),
+        ("total_anaerobic_training_effect", 137, fit_writer.UINT8, 10, 0),
+    ]),
+    "garmin_metrics": (140, [
+        fit_writer._TIMESTAMP,
+        ("vo2max_raw", 7, fit_writer.UINT32, 1, 0),
+    ]),
+}
+
+
 def sample_run_bytes(
     multisport_profile: bool = False,
     manufacturer: int = 255,
     jumps: Optional[dict[int, float]] = None,
+    watch: Optional[dict] = None,
 ) -> bytes:
     """A 30-minute run at ~3 m/s with heart rate, cadence and a 40 m climb in the middle.
 
     With ``multisport_profile`` the file is tagged ``auto_multi_sport``, as a watch does for a
     run started from a multisport activity profile, though it holds this one run only.
     ``manufacturer`` 255 is how Kinetic marks files it writes itself; 1 is a Garmin watch.
-    ``jumps`` adds metres to the distance at some seconds.
+    ``jumps`` adds metres to the distance at some seconds. ``watch`` adds Garmin's own
+    estimates: {"vo2max_raw": …, "aerobic": …, "anaerobic": …}.
     """
+    if watch is not None:
+        with patch.dict(fit_writer._MESSAGES, _GARMIN_MESSAGES):
+            return _sample_run(multisport_profile, manufacturer, jumps, watch)
+    return _sample_run(multisport_profile, manufacturer, jumps, None)
+
+
+def _sample_run(
+    multisport_profile: bool,
+    manufacturer: int,
+    jumps: Optional[dict[int, float]],
+    watch: Optional[dict],
+) -> bytes:
     writer = fit_writer.FitWriter()
     sport, sub_sport = fit_writer.sport_codes("running")
     writer.write("file_id", type=4, manufacturer=manufacturer, product=0, serial_number=1,
@@ -79,10 +109,15 @@ def sample_run_bytes(
         total_ascent=ascent, sport=sport,
     )
     writer.write("lap", avg_speed=distance / DURATION_SECONDS, **common)
+    effects = {}
+    if watch is not None:
+        effects = {"total_training_effect": watch.get("aerobic"),
+                   "total_anaerobic_training_effect": watch.get("anaerobic")}
+        writer.write("garmin_metrics", timestamp=end, vo2max_raw=watch.get("vo2max_raw"))
     writer.write(
         "session", sub_sport=sub_sport, avg_speed=distance / DURATION_SECONDS,
         max_speed=3.3, avg_cadence=85, total_descent=ascent, first_lap_index=0, num_laps=1,
-        **common,
+        **effects, **common,
     )
     writer.write("activity", timestamp=end, total_timer_time=DURATION_SECONDS, num_sessions=1,
                  type=1 if multisport_profile else 0, event=26, event_type=1)
@@ -94,8 +129,9 @@ def write_sample_run(
     multisport_profile: bool = False,
     manufacturer: int = 255,
     jumps: Optional[dict[int, float]] = None,
+    watch: Optional[dict] = None,
 ) -> Path:
-    path.write_bytes(sample_run_bytes(multisport_profile, manufacturer, jumps))
+    path.write_bytes(sample_run_bytes(multisport_profile, manufacturer, jumps, watch))
     return path
 
 

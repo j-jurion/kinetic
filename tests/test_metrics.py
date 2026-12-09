@@ -83,6 +83,22 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(overview["pending"], 0)
         self.assertIsNotNone(overview["thresholds"]["max_hr"])
 
+    def test_watch_estimates_reach_the_overview(self):
+        self.as_owner(ALICE)
+        write_sample_run(
+            streams.UPLOAD_DIR / "garmin.fit",
+            watch={"vo2max_raw": 1051147, "aerobic": 3.5, "anaerobic": 1.2},
+        )
+        self.add_activity("Garmin run", fit="uploads/garmin.fit")
+        self.add_activity("Plain run")
+        metrics.backfill(lambda *_: None)
+        rows = {row["name"]: row for row in metrics.overview()["activities"]}
+        self.assertEqual(rows["Garmin run"]["vo2max"], 56.1)
+        self.assertEqual(rows["Garmin run"]["aerobic_training_effect"], 3.5)
+        self.assertEqual(rows["Garmin run"]["anaerobic_training_effect"], 1.2)
+        self.assertIsNone(rows["Plain run"]["vo2max"])
+        self.assertIsNone(rows["Plain run"]["aerobic_training_effect"])
+
     def test_metrics_are_private_to_their_account(self):
         self.as_owner(ALICE)
         alice_activity = self.add_activity("Alice run")

@@ -366,6 +366,13 @@ export function aerobicEfficiency(activities: TrainingActivity[]): RunValue[] {
     })
 }
 
+/** Runs with the watch's VO2max estimate. */
+export function vo2maxValues(activities: TrainingActivity[]): RunValue[] {
+  return activities
+    .filter((a) => isRun(a) && (a.vo2max ?? 0) > 0)
+    .map((a) => ({ activity: a, value: a.vo2max! }))
+}
+
 /** Runs with a value for the field, e.g. avg_ground_contact. */
 export function runField(
   activities: TrainingActivity[],

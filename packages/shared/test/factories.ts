@@ -38,6 +38,9 @@ export function trainingActivity(fields: Partial<TrainingActivity> = {}): Traini
     avg_vertical_ratio: null,
     avg_swolf: null,
     avg_stroke_rate: null,
+    vo2max: null,
+    aerobic_training_effect: null,
+    anaerobic_training_effect: null,
     ...fields,
   }
 }
