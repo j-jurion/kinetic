@@ -6,7 +6,7 @@ import { View } from 'react-native'
 import { formatDate } from '@kinetic/shared/format'
 import { formatTimeInput } from '@kinetic/shared/time'
 import { effortSport, PHASE_COLORS } from '@kinetic/shared/campaignTools'
-import { chanceText, hardText, sameScheme, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
+import { chanceText, hardText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
 import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import type { ProjectionVerdict } from '@kinetic/shared/fitnessProjection'
@@ -65,9 +65,19 @@ function SchemeCard({ s, target, chosen, saving, onChoose }: {
   const verdictColor = useVerdictColor()
   const p = s.projection
   return (
-    <Card style={{ gap: 8, borderTopWidth: 3, borderTopColor: s.verdict ? verdictColor(s.verdict) : c.cardBorder, ...(chosen ? { borderColor: c.primary, borderWidth: 2 } : {}) }}>
+    <Card
+      style={{
+        gap: 8,
+        ...(chosen ? { borderColor: c.primary, borderWidth: 2 } : {}),
+        borderTopWidth: 5,
+        borderTopColor: SCHEME_COLORS[s.scheme.key],
+      }}
+    >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <T style={{ fontWeight: '700', fontSize: 16 }}>{s.label}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: SCHEME_COLORS[s.scheme.key] }} />
+          <T style={{ fontWeight: '700', fontSize: 16, color: SCHEME_COLORS[s.scheme.key] }}>{s.label}</T>
+        </View>
         {s.verdict && <T style={{ fontWeight: '700', fontSize: 12, color: verdictColor(s.verdict) }}>{VERDICT_LABELS[s.verdict]}</T>}
       </View>
       {p ? (

@@ -180,7 +180,7 @@ describe('suggestSchemes', () => {
 
   it('without efforts: lighter, balanced and with margin, without projections', () => {
     const result = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY })!
-    expect(result.schemes.map((s) => s.label)).toEqual(['Lighter', 'Balanced', 'With margin'])
+    expect(result.schemes.map((s) => s.label)).toEqual(['Steady', 'Committed', 'Ambitious'])
     expect(result.schemes.every((s) => s.projection === null && s.verdict === null && s.chance === null)).toBe(true)
     const peaks = result.schemes.map((s) => s.scheme.peak_weekly_meters)
     expect(peaks[0]).toBeLessThan(peaks[1])
@@ -201,7 +201,7 @@ describe('suggestSchemes', () => {
     const target = goal({ target_seconds: 2 * 3600 + 5 * 60 })
     const result = suggestSchemes({ ...CAMPAIGN, goals: [target] }, target, runner.activities, { efforts: today, maxHr: 190, today: TODAY })!
     const [just, balanced] = result.schemes
-    expect(just.label).toBe('Just enough')
+    expect(just.label).toBe('Steady')
     expect(just.verdict).toBe('on_track')
     expect(just.chance!).toBeGreaterThanOrEqual(ON_TRACK_CHANCE)
     expect(just.scheme.peak_weekly_meters).toBeLessThanOrEqual(balanced.scheme.peak_weekly_meters)
@@ -213,7 +213,7 @@ describe('suggestSchemes', () => {
     const fast = goal({ target_seconds: 3600 + 30 * 60 })
     const result = suggestSchemes({ ...CAMPAIGN, goals: [fast] }, fast, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
     // Still a lighter option below Balanced
-    expect(result.schemes.map((s) => s.label)).toEqual(['Lighter', 'Balanced', 'With margin'])
+    expect(result.schemes.map((s) => s.label)).toEqual(['Steady', 'Committed', 'Ambitious'])
     expect(result.schemes[0].scheme.peak_weekly_meters).toBeLessThan(result.schemes[1].scheme.peak_weekly_meters)
     expect(result.schemes.every((s) => s.verdict === 'unlikely')).toBe(true)
     expect(result.realisticSeconds).toBeCloseTo(result.schemes[2].projection!.seconds)
@@ -363,7 +363,7 @@ describe('texts', () => {
   it('describes schemes and chances', () => {
     expect(hardText(scheme())).toBe('1 hard session a week, 2 at the peak')
     expect(hardText(scheme({ hard_build: 2 }))).toBe('2 hard sessions a week from the build on')
-    expect(schemeText(scheme())).toBe('Balanced: 4 runs a week, up to 50 km, 1 hard session a week, 2 at the peak')
+    expect(schemeText(scheme())).toBe('Committed: 4 runs a week, up to 50 km, 1 hard session a week, 2 at the peak')
     expect(chanceText(0.624)).toBe('62%')
     expect(chanceText(1)).toBe('99%')
     expect(chanceText(0)).toBe('1%')

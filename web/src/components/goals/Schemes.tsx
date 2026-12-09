@@ -2,12 +2,13 @@
 // week by week and projected to race day, to choose from; once chosen, the weekly suggestions
 // follow it. The same as mobile/src/components/goals/Schemes.tsx.
 import { useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Button, ToggleButton, ToggleButtonGroup } from '@mui/material'
 import { api, qs } from '../../lib/api'
 import { formatDate } from '@kinetic/shared/format'
 import { formatTimeInput } from '@kinetic/shared/time'
 import { effortSport, PHASE_COLORS } from '@kinetic/shared/campaignTools'
-import { chanceText, sameScheme, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
+import { chanceText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
 import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import { mainGoal } from '@kinetic/shared/goals'
@@ -91,9 +92,15 @@ function SchemeCard({
 }) {
   const p = s.projection
   return (
-    <div className={`card scheme-card ${chosen ? 'scheme-card--chosen' : ''} ${s.verdict ? `scheme-card--${s.verdict}` : ''}`}>
+    <div
+      className={`card scheme-card ${chosen ? 'scheme-card--chosen' : ''}`}
+      style={{ '--scheme-color': SCHEME_COLORS[s.scheme.key] } as CSSProperties}
+    >
       <div className="row items-center justify-between w-full no-wrap gap-2">
-        <span className="text-weight-bold">{s.label}</span>
+        <span className="row items-center no-wrap gap-2 text-weight-bold scheme-name">
+          <span className="scheme-dot" aria-hidden />
+          {s.label}
+        </span>
         {s.verdict && <span className={`status-pill scheme-verdict scheme-verdict--${s.verdict}`}>{VERDICT_LABELS[s.verdict]}</span>}
       </div>
       {p ? (
