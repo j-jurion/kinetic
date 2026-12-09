@@ -139,10 +139,13 @@
 
 /* ── Schemes ───────────────────────────────────────────────────────────── */
 .schemes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
-.scheme-card { gap: 10px; border-top: 3px solid var(--border); }
-.scheme-card--on_track { border-top-color: var(--positive); }
-.scheme-card--stretch { border-top-color: #f59e0b; }
-.scheme-card--unlikely { border-top-color: var(--negative); }
+.scheme-card {
+    gap: 10px;
+    border-top: 5px solid var(--scheme-color, var(--border));
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--scheme-color, transparent) 9%, transparent) 0, transparent 90px);
+}
+.scheme-name { color: var(--scheme-color); font-size: 1.05rem; }
+.scheme-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--scheme-color); flex-shrink: 0; }
 .scheme-card--chosen { box-shadow: 0 0 0 2px var(--primary); }
 .scheme-verdict--on_track { color: #15803d; background: rgba(34, 197, 94, .13); }
 .scheme-verdict--stretch { color: #b45309; background: rgba(245, 158, 11, .14); }

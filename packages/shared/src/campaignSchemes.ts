@@ -2,11 +2,15 @@
 // from now to the main goal's race, each played out week by week and projected to race day
 // (fitnessProjection.ts), so the runner sees which ones get to the target.
 //
-// - Just enough: the lightest build-up whose projection makes the target with at least a 75%
-//   chance (ON_TRACK_CHANCE), when that is lighter than Balanced. Otherwise (no target, no
-//   projection, or only Balanced or more makes it): Lighter, a lighter version of Balanced.
-// - Balanced: the usual build-up for the distance, with the ramp the suggestions always used.
-// - With margin: more volume, a steeper ramp and an extra hard session in build weeks.
+// - Steady (key just_enough): the lightest build-up whose projection makes the target with at
+//   least a 75% chance (ON_TRACK_CHANCE), when that is lighter than Committed. Otherwise (no
+//   target, no projection, or only Committed or more makes it): a lighter version of Committed.
+// - Committed (key balanced): the usual build-up for the distance, with the ramp the
+//   suggestions always used.
+// - Ambitious (key with_margin): more volume, a steeper ramp and an extra hard session in build
+//   weeks.
+//
+// The keys are stored with a campaign's chosen scheme, so they keep their first names.
 //
 // Peaks follow the distance, but stay within reach of the most the runner ever ran.
 //
@@ -42,9 +46,16 @@ import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } 
 export type SchemeKey = CampaignScheme['key']
 
 export const SCHEME_LABELS: Record<SchemeKey, string> = {
-  just_enough: 'Just enough',
-  balanced: 'Balanced',
-  with_margin: 'With margin',
+  just_enough: 'Steady',
+  balanced: 'Committed',
+  with_margin: 'Ambitious',
+}
+
+/** A colour per scheme, light to demanding: green, orange, red. */
+export const SCHEME_COLORS: Record<SchemeKey, string> = {
+  just_enough: '#16a34a',
+  balanced: '#f97316',
+  with_margin: '#dc2626',
 }
 
 interface Preset {
@@ -331,7 +342,6 @@ export function suggestSchemes(
   // Always an option lighter than Balanced: Just enough when it is, else a lighter Balanced
   if (!options.quick && (!justEnough || justEnough.scheme.peak_weekly_meters >= balanced.scheme.peak_weekly_meters)) {
     justEnough = build('just_enough', balanced.scheme.peak_weekly_meters * LIGHTER_FACTOR)
-    justEnough.label = 'Lighter'
   }
 
   return {
