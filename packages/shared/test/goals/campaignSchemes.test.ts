@@ -158,6 +158,18 @@ describe('schemeWeeks', () => {
     expect(weeks[12].longMeters).toBeGreaterThan(weeks[0].longMeters)
   })
 
+  it('starts every week on a Monday, also when the campaign does not', () => {
+    // Thursday 8 January through Sunday 26 April: week 1 is the week of Monday 5 January
+    const odd = schemeWeeks(scheme(), { start_date: '2026-01-08', end_date: '2026-04-26' }, goal(), 30000)
+    expect(odd).toHaveLength(16)
+    expect(odd.every((w) => w.start.getDay() === 1)).toBe(true)
+    expect(odd[0].start).toEqual(day('2026-01-05'))
+    // Race on a Saturday: race week still starts on Monday
+    const saturday = schemeWeeks(scheme(), { start_date: '2026-01-05', end_date: '2026-04-25' }, goal({ date: '2026-04-25' }), 30000)
+    expect(saturday).toHaveLength(16)
+    expect(saturday[15].start).toEqual(day('2026-04-20'))
+  })
+
   it('starts from a later week, and from at least the minimum', () => {
     const later = schemeWeeks(scheme(), CAMPAIGN, goal(), 0, 10)
     expect(later[0].week).toBe(10)
@@ -292,6 +304,12 @@ describe('suggestCampaignLength', () => {
     expect(s.reason).toBe('The usual build-up for the distance.')
     expect(s.choices[0].text).toBe('Starts 2 weeks later: the least the distance takes.')
     expect(s.choices[2].text).toBe('4 weeks more to build up gradually: all the time there is.')
+  })
+
+  it('starts the lengths on a Monday when the race is on another day', () => {
+    const s = suggestCampaignLength(race({ date: '2026-04-25' }), runner.activities, { today: day('2026-01-07') })!
+    expect(s.choices.every((c) => c.start.getDay() === 1 && dayKey(c.end) === '2026-04-25')).toBe(true)
+    expect(dayKey(s.suggested.start)).toBe('2026-02-02')
   })
 
   it('takes longer to come back from a quiet spell', () => {

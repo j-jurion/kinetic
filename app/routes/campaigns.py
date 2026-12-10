@@ -292,6 +292,11 @@ def _remove_campaign(session, campaign_id: int) -> None:
     session.delete(_fetch_campaign(session, campaign_id))
 
 
+def _monday(day: Date) -> Date:
+    """The Monday of the week the day falls in."""
+    return day - timedelta(days=day.weekday())
+
+
 def _validate_period(start: Date, end: Date) -> None:
     if end < start:
         raise HTTPException(status_code=422, detail="A campaign cannot end before it starts")
@@ -659,8 +664,9 @@ def activity_plan(activity_id: int) -> dict:
                     "name": c.name,
                     "start_date": c.start_date.isoformat(),
                     "end_date": c.end_date.isoformat(),
-                    "week": (day - c.start_date).days // 7 + 1,
-                    "weeks": -(-((c.end_date - c.start_date).days + 1) // 7),
+                    # Weeks run Monday to Sunday, from the week of the first day (as in the apps)
+                    "week": (day - _monday(c.start_date)).days // 7 + 1,
+                    "weeks": (_monday(c.end_date) - _monday(c.start_date)).days // 7 + 1,
                     "excluded": event.id in excluded_ids(session, require_id(c.id)),
                 }
                 for c in sorted(member, key=lambda c: c.start_date)

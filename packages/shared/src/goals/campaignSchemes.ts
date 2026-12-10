@@ -26,7 +26,7 @@
 // The schemes keep the campaign's dates and phases; the one chosen is stored on the campaign
 // (CampaignScheme) and the weekly suggestions follow it.
 
-import { campaignPeriod, goalDayText } from './goals'
+import { campaignPeriod, campaignWeekOf, campaignWeekStart, goalDayText } from './goals'
 import { campaignPhases } from './campaignTools'
 import type { PhaseName } from './campaignTools'
 import { backtest, calibrate, performanceHistory, projectFinish, projectionVerdict, targetChance } from './fitnessProjection'
@@ -49,7 +49,7 @@ import {
   runningHistory,
   TAPER_FACTORS,
 } from './suggestedWeek'
-import { addDays, dayKey, startOfDay } from '../training/training'
+import { addDays, dayKey, mondayOf, startOfDay, weeksBetween } from '../training/training'
 import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } from '../core/types'
 
 export type SchemeKey = CampaignScheme['key']
@@ -239,7 +239,7 @@ export function schemeWeeks(
     const hard = phase === 'Build' ? scheme.hard_build : phase === 'Peak' ? scheme.hard_peak : phase === 'Taper' ? 1 : 0
     weeks.push({
       week,
-      start: addDays(startOfDay(start), (week - 1) * 7),
+      start: campaignWeekStart(campaign, week),
       phase,
       meters,
       longMeters: week === total ? raceMeters : longRunMeters(meters, phase, raceMeters),
@@ -330,8 +330,6 @@ export interface SchemeOptions {
   method?: PredictionMethod
 }
 
-/** The campaign week (1-based) a day falls in, below 1 before the campaign. */
-const weekOf = (start: Date, day: Date) => Math.floor((startOfDay(day).getTime() - startOfDay(start).getTime()) / (7 * 86400000)) + 1
 
 /**
  * Suggested schemes for a campaign towards its main goal (a running race over a distance),
@@ -354,7 +352,7 @@ export function suggestSchemes(
   const raceDay = goal.date ? (parseDate(goal.date) ?? startOfDay(end)) : startOfDay(end)
 
   // Where the schemes start: this week of the campaign, or its first week
-  const fromWeek = Math.max(1, weekOf(start, today))
+  const fromWeek = Math.max(1, campaignWeekOf(campaign, today))
   const history = runningHistory(activities, today)
   const baselineMeters = history.reduce((s, w) => s + w.meters, 0) / HISTORY_WEEKS
   const runDays = history.map((w) => w.days).filter((d) => d > 0).sort((a, b) => a - b)
@@ -374,7 +372,7 @@ export function suggestSchemes(
     // Planned running per week from today: the weeks before the campaign keep today's level
     const planned: number[] = []
     for (let day = today; day < raceDay; day = addDays(day, 7)) {
-      const week = weekOf(start, day)
+      const week = campaignWeekOf(campaign, day)
       planned.push(week < fromWeek ? Math.max(baselineMeters, MIN_WEEK_METERS) : (weeks[Math.min(week - fromWeek, weeks.length - 1)]?.meters ?? baselineMeters))
     }
     const projection =
@@ -655,7 +653,7 @@ function rampWeeks(from: number, to: number, ramp: number): number {
 
 /** Three plain lengths from this week's Monday, for a campaign without a dated running race. */
 function plainLengths(today: Date, main: Goal | null): CampaignLength {
-  const monday = addDays(today, -((today.getDay() + 6) % 7))
+  const monday = mondayOf(today)
   const choices = PLAIN_CAMPAIGN_WEEKS.map((weeks, i): LengthChoice => {
     const key: LengthKey = i === 0 ? 'shorter' : i === 1 ? 'suggested' : 'longer'
     return {
@@ -699,9 +697,10 @@ export function suggestCampaignLength(
   const goal = main!
   const end = startOfDay(raceDay)
   const raceMeters = goal.distance_meters!
-  const startFor = (weeks: number) => addDays(end, -weeks * 7 + 1)
+  // Campaigns start on a Monday, so race week (Monday to race day) is the last of `weeks`
+  const startFor = (weeks: number) => addDays(mondayOf(end), -(weeks - 1) * 7)
   // The weeks there are: the campaign may start in the current week, not before it
-  const available = Math.floor((end.getTime() - today.getTime()) / (7 * 86400000)) + 1
+  const available = weeksBetween(mondayOf(today), mondayOf(end)) + 1
   const last = Math.min(MAX_CAMPAIGN_WEEKS, available)
   const { usual, least } = usualCampaignWeeks(raceMeters)
 
@@ -813,7 +812,8 @@ export function formWeeks(start: string, end: string): number | null {
   const a = parseDate(parseDateInput(start))
   const b = parseDate(parseDateInput(end))
   if (!a || !b || b < a) return null
-  return Math.max(1, Math.round((Math.round((b.getTime() - a.getTime()) / 86400000) + 1) / 7))
+  // Monday-to-Sunday weeks, as the campaign counts them
+  return Math.max(1, weeksBetween(mondayOf(a), mondayOf(b)) + 1)
 }
 
 /**
