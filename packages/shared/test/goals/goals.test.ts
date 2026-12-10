@@ -6,6 +6,7 @@ import {
   goalDayText,
   allowedPriorities,
   joinableCampaigns,
+  goalSportsFor,
   campaignForm,
   campaignPayload,
   campaignPeriod,
@@ -197,6 +198,7 @@ describe('goal form', () => {
     expect(f).toMatchObject({ distance: '42.195', target: '3:15:00', date: '12-04-2026', campaignId: '4' })
     expect(goalForm(null, 7)).toMatchObject({ campaignId: '7', priority: 'B' })
     expect(goalForm(null).priority).toBe('A')
+    expect(goalForm(null, 7, 'cycling').sport).toBe('cycling')
     expect(goalForm(goal({ sport: 'swimming', distance_meters: 1500 })).distance).toBe('1500')
   })
 
@@ -250,8 +252,9 @@ describe('goal form', () => {
     expect(error(form({ target: '3:75' }))).toMatch(/M:SS/)
     expect(error(form({ targetMode: 'pace', target: '4:30' }))).toBe('A target pace needs a distance')
     expect(error(form({ kind: 'pr', distance: '7' }))).toBe('Pick the best effort to beat')
-    expect(error(form({ kind: 'pr', distance: '5', date: '' }))).toBe('A new best effort needs a target time')
-    expect(error(form({ kind: 'pr', distance: '5', date: '', target: '19:59' }))).toBeNull()
+    expect(error(form({ kind: 'pr', distance: '5' }))).toBe('A new best effort needs a target time')
+    expect(error(form({ kind: 'pr', distance: '5', target: '19:59' }))).toBeNull()
+    expect(error(form({ kind: 'pr', distance: '5', date: '', target: '19:59' }))).toBe('A new best effort needs a deadline')
   })
 })
 
@@ -274,7 +277,7 @@ describe('new best efforts', () => {
   })
 
   it('names a new best effort after itself when left unnamed', () => {
-    const result = goalPayload(form({ kind: 'pr', name: '', distance: '5', date: '', target: '19:45' }))
+    const result = goalPayload(form({ kind: 'pr', name: '', distance: '5', target: '19:45' }))
     expect('payload' in result && result.payload.name).toBe('5 km in 19:45')
   })
 })
@@ -289,7 +292,7 @@ describe('record goals', () => {
   })
 
   it('makes the API body of a record goal, named after itself', () => {
-    const result = goalPayload(form({ kind: 'pr', name: '', date: '', distance: '5', target: '19:45', record: 'elevation', amount: '900' }))
+    const result = goalPayload(form({ kind: 'pr', name: '', distance: '5', target: '19:45', record: 'elevation', amount: '900' }))
     expect('payload' in result && result.payload).toMatchObject({
       name: 'Climb 900 m in one go',
       record: 'elevation',
@@ -297,7 +300,7 @@ describe('record goals', () => {
       distance_meters: null,
       target_seconds: null,
     })
-    const long = goalPayload(form({ kind: 'pr', name: '', date: '', record: 'distance', amount: '25' }))
+    const long = goalPayload(form({ kind: 'pr', name: '', record: 'distance', amount: '25' }))
     expect('payload' in long && long.payload).toMatchObject({ name: '25 km in one go', target_amount: 25000 })
     expect(goalPayload(form({ kind: 'pr', record: 'distance', amount: '' }))).toEqual({ error: 'Set how far to go' })
     expect(goalPayload(form({ kind: 'pr', record: 'elevation', amount: 'x' }))).toEqual({ error: 'Set how much to climb' })
@@ -348,6 +351,16 @@ describe('joinableCampaigns', () => {
     // A PR goal without a deadline may join any; a goal keeps its own campaign
     expect(joinableCampaigns({ priority: 'C', date: null }, [spring, autumn])).toEqual([spring, autumn])
     expect(joinableCampaigns({ priority: 'B', date: '2025-12-01', campaignId: 1 }, [spring, autumn])).toEqual([spring])
+  })
+
+  it("offers only the campaigns of the goal's sport", () => {
+    const run = { ...spring, goals: [goal({ priority: 'A', sport: 'running' })] }
+    const ride = { ...spring, id: 3, goals: [goal({ priority: 'A', sport: 'cycling' })] }
+    expect(joinableCampaigns({ priority: 'B', date: '2026-03-01', sport: 'trail_running' }, [run, ride])).toEqual([run])
+    expect(joinableCampaigns({ priority: 'B', date: '2026-03-01', sport: 'cycling' }, [run, ride])).toEqual([ride])
+    // Not even its own campaign, once its sport has changed
+    expect(joinableCampaigns({ priority: 'B', date: '2026-03-01', sport: 'swimming', campaignId: 1 }, [run, ride])).toEqual([])
+    expect(goalSportsFor('trail_running', ['running', 'trail_running', 'cycling'])).toEqual(['running', 'trail_running'])
   })
 })
 

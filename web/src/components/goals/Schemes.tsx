@@ -110,16 +110,11 @@ function SchemeCard({
       </ul>
       {s.notes.length > 0 && <div className="text-caption scheme-notes">{s.notes.join(' ')}</div>}
       {chosen ? (
-        <div className="row items-center gap-2 scheme-choose">
-          <Button variant="outlined" disabled>
-            Your scheme
+        onStop && (
+          <Button variant="outlined" disabled={saving} onClick={onStop} className="scheme-choose">
+            Stop following
           </Button>
-          {onStop && (
-            <Button disabled={saving} onClick={onStop}>
-              Stop following
-            </Button>
-          )}
-        </div>
+        )
       ) : (
         onChoose && (
           <Button variant="contained" disabled={saving} onClick={onChoose} className="scheme-choose">

@@ -13,6 +13,8 @@ from app.main import fastapi_app
 
 origin = {"Origin": "http://localhost:5173"}
 MARATHON = 42195
+# A deadline for new best efforts, far enough ahead to be open
+DEADLINE = "2099-12-31"
 
 with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     with Session(engine) as session:
@@ -148,8 +150,12 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     # Validation
     post("/api/goals", {"name": "No date", "kind": "race"}, status=422)
     post("/api/goals", {"name": "Odd PR", "kind": "pr", "distance_meters": 7000,
-                        "target_seconds": 1800}, status=422)
-    post("/api/goals", {"name": "No target", "kind": "pr", "distance_meters": 5000}, status=422)
+                        "target_seconds": 1800, "date": DEADLINE}, status=422)
+    post("/api/goals", {"name": "No target", "kind": "pr", "distance_meters": 5000,
+                        "date": DEADLINE}, status=422)
+    # A new best effort has a deadline, like a race has its date
+    post("/api/goals", {"name": "No deadline", "kind": "pr", "distance_meters": 5000,
+                        "target_seconds": 1200}, status=422)
 
     # ── PR goals ──────────────────────────────────────────────────────────────
     # Dates are stored as naive UTC; a minute ago is after the goals below were set
@@ -161,10 +167,10 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
                                date=just_now, year=just_now.year))
         session.commit()
     sub20 = post("/api/goals", {"name": "Sub-20 5K", "kind": "pr", "distance_meters": 5000,
-                                "target_seconds": 1200})
+                                "target_seconds": 1200, "date": DEADLINE})
     assert sub20["status"] == "upcoming" and sub20["result_seconds"] == 1205, sub20
     sub21 = post("/api/goals", {"name": "Sub-21 5K", "kind": "pr", "distance_meters": 5000,
-                                "target_seconds": 1260})
+                                "target_seconds": 1260, "date": DEADLINE})
     assert sub21["status"] == "achieved" and sub21["result_activity_id"] == five_k, sub21
     # A deadline that has passed without the PR is missed
     missed = post("/api/goals", {"name": "Sub-19", "kind": "pr", "distance_meters": 5000,
@@ -181,25 +187,28 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
             session.add(activity)
         session.commit()
     climb = post("/api/goals", {"name": "Climb 800 m", "kind": "pr", "record": "elevation",
-                                "target_amount": 800})
+                                "target_amount": 800, "date": DEADLINE})
     assert climb["status"] == "achieved", climb
     assert climb["result_amount"] == 850 and climb["result_activity_id"] == hilly, climb
     assert climb["result_seconds"] is None and climb["distance_meters"] is None, climb
     # Only the goal's sport counts: the ride is longer, but not a run
     longest = post("/api/goals", {"name": "30 km", "kind": "pr", "record": "distance",
-                                  "target_amount": 30000})
+                                  "target_amount": 30000, "date": DEADLINE})
     assert longest["status"] == "upcoming" and longest["result_amount"] == 21000, longest
     long_ride = post("/api/goals", {"name": "100 km ride", "kind": "pr", "sport": "cycling",
-                                    "record": "distance", "target_amount": 100000})
+                                    "record": "distance", "target_amount": 100000,
+                                    "date": DEADLINE})
     assert long_ride["status"] == "achieved" and long_ride["result_activity_id"] == ride
     # Switching a record goal to a time at a distance clears the record
     switched = patch(f"/api/goals/{longest['id']}", {"record": None, "target_amount": None,
                                                      "distance_meters": 5000,
                                                      "target_seconds": 1200})
     assert switched["record"] is None and switched["result_seconds"] == 1205, switched
-    post("/api/goals", {"name": "No amount", "kind": "pr", "record": "elevation"}, status=422)
+    post("/api/goals", {"name": "No amount", "kind": "pr", "record": "elevation",
+                        "date": DEADLINE}, status=422)
     post("/api/goals", {"name": "Both", "kind": "pr", "record": "distance", "target_amount": 1,
-                        "distance_meters": 5000, "target_seconds": 1200}, status=422)
+                        "distance_meters": 5000, "target_seconds": 1200, "date": DEADLINE},
+         status=422)
     post("/api/goals", {"name": "Race record", "kind": "race", "date": "2027-01-01",
                         "record": "distance", "target_amount": 1}, status=422)
     post("/api/goals", {"name": "Odd record", "kind": "pr", "record": "speed",
@@ -278,7 +287,7 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     patch(f"/api/goals/{goal_id}", {"campaign_id": None}, status=422)
     # A PR goal in a campaign counts efforts in the campaign's period
     pr = post("/api/goals", {"name": "Spring 5K", "kind": "pr", "distance_meters": 5000,
-                             "target_seconds": 1260, "priority": "C",
+                             "target_seconds": 1260, "priority": "C", "date": "2026-04-01",
                              "campaign_id": campaign["id"]})
     assert pr["result_seconds"] is None and pr["status"] == "missed", pr
     patch(f"/api/goals/{pr['id']}", {"priority": "A"}, status=422)
@@ -288,6 +297,16 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     half = post("/api/goals", {"name": "Half", "distance_meters": 21097.5, "date": "2026-03-15"})
     patch(f"/api/goals/{half['id']}", {"campaign_id": campaign["id"]}, status=422)  # an A goal
     patch(f"/api/goals/{half['id']}", {"priority": "B", "campaign_id": campaign["id"]})
+    # A campaign is of one sport: its A goal's (a trail run counts as a run)
+    post("/api/goals", {"name": "Gran fondo", "sport": "cycling", "distance_meters": 120000,
+                        "date": "2026-03-20", "priority": "B", "campaign_id": campaign["id"]},
+         status=422)
+    patch(f"/api/goals/{half['id']}", {"sport": "cycling"}, status=422)
+    patch(f"/api/goals/{goal_id}", {"sport": "cycling"}, status=422)  # its B goal runs
+    trail = post("/api/goals", {"name": "Trail", "sport": "trail_running", "distance_meters": 25000,
+                                "date": "2026-03-22", "priority": "C",
+                                "campaign_id": campaign["id"]})
+    delete(f"/api/goals/{trail['id']}")
     patch(f"/api/goals/{pr['id']}", {"campaign_id": None})
     listed = client.get("/api/campaigns").json()
     assert [g["name"] for g in listed[0]["goals"]] == ["Half", "Rotterdam Marathon"]
@@ -297,12 +316,10 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     patch(f"/api/goals/{half['id']}", {"date": "2025-12-01"})
     assert client.get(f"/api/goals/{half['id']}").json()["campaign_id"] == campaign["id"]
 
-    # A campaign for a PR goal without a deadline needs its last day
+    # A campaign for a PR goal ends on its deadline
     spare = post("/api/goals", {"name": "Spare", "kind": "pr", "distance_meters": 10000,
-                                "target_seconds": 2400})
-    post("/api/campaigns", {"start_date": "2026-05-01", "goal_id": spare["id"]}, status=422)
-    spare_campaign = post("/api/campaigns", {"start_date": "2026-05-01", "end_date": "2026-06-01",
-                                             "goal_id": spare["id"]})
+                                "target_seconds": 2400, "date": "2026-06-01"})
+    spare_campaign = post("/api/campaigns", {"start_date": "2026-05-01", "goal_id": spare["id"]})
     assert spare_campaign["end_date"] == "2026-06-01", spare_campaign
 
     # ── An activity's goals and campaigns ─────────────────────────────────────

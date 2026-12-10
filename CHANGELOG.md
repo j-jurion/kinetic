@@ -26,6 +26,11 @@ Each entry links to its pull request.
 - "Stop following" sits on the chosen scheme's card instead of under the cards ([#122](https://github.com/j-jurion/kinetic/pull/122))
 - On the timeline, hovering a campaign or its A goal highlights both ([#123](https://github.com/j-jurion/kinetic/pull/123))
 - The race predictor shows the difference with your PR next to the predicted time, green when faster and red when slower ([#123](https://github.com/j-jurion/kinetic/pull/123))
+- A chosen scheme's card shows only "Stop following" ([#125](https://github.com/j-jurion/kinetic/pull/125))
+- A new best effort needs a deadline ([#125](https://github.com/j-jurion/kinetic/pull/125))
+- The campaign page shows the goal's sport ([#125](https://github.com/j-jurion/kinetic/pull/125))
+- The timeline colours campaigns and their A goals by sport ([#125](https://github.com/j-jurion/kinetic/pull/125))
+- A B or C goal can only join a campaign of its own sport ([#125](https://github.com/j-jurion/kinetic/pull/125))
 
 ### Removed
 - The activity recordings in `uploads/` are no longer tracked in the repository ([#118](https://github.com/j-jurion/kinetic/pull/118))

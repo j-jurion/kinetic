@@ -9,7 +9,8 @@ import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDia
 import { GoalCard } from '../components/goals/GoalCard'
 import { PaceBandDialog } from '../components/goals/CampaignExtras'
 import { useGoalFriends } from '../lib/goalTools'
-import { Icon } from '../components/icons'
+import { Icon, SportIcon } from '../components/icons'
+import { sportLabel } from '@kinetic/shared/format/format'
 import { useNotify } from '../components/Notify'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
 import { PageLoading } from '../components/PageLoading'
@@ -81,7 +82,14 @@ function GoalWithoutCampaign({
 
   return (
     <>
-      <PageHeader icon="sports_score" back={{ to: '/goals', label: 'Back to goals' }} kicker={`Campaign · ${goal.kind === 'pr' ? 'New best effort' : 'Race'}`} title={goal.name} subtitle={goalSummary(goal) || undefined}>
+      <PageHeader icon="sports_score" back={{ to: '/goals', label: 'Back to goals' }} kicker={`Campaign · ${goal.kind === 'pr' ? 'New best effort' : 'Race'}`} title={goal.name}
+        subtitle={
+          <span className="row items-center no-wrap gap-1">
+            <SportIcon sport={goal.sport} size={18} />
+            {[sportLabel(goal.sport), goalSummary(goal)].filter(Boolean).join(' · ')}
+          </span>
+        }
+      >
         <Button variant="outlined" startIcon={<Icon name="edit" size={18} />} onClick={() => setEditing(true)}>
           Edit goal
         </Button>

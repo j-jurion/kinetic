@@ -3,7 +3,7 @@
 // calendar file of the goals.
 
 import { formatDuration, isSwimming, parseDate } from '../format/format'
-import { campaignPeriod, goalSummary, paceFromTime, paceUnit, targetPace } from './goals'
+import { campaignPeriod, goalSummary, mainGoal, paceFromTime, paceUnit, sameGoalSport, targetPace } from './goals'
 import type { CampaignWeek } from './goals'
 import { addDays, dayKey, startOfDay } from '../training/training'
 import { PREDICTION_WINDOW_WEEKS } from './predictionMethods'
@@ -197,10 +197,12 @@ export function currentOffset(weeks: CampaignWeek[]): number | undefined {
 
 // ── Tune-up races ────────────────────────────────────────────────────────────
 
-/** Races in the campaign that are not a goal yet: candidates for a B goal. */
-export function tuneUpRaces(activities: CampaignActivity[], goals: Pick<Goal, 'activity_id'>[]): CampaignActivity[] {
+/** Races of its sport in the campaign that are not a goal yet: candidates for a B goal. */
+export function tuneUpRaces(activities: CampaignActivity[], goals: Pick<Goal, 'activity_id' | 'priority' | 'date' | 'sport'>[]): CampaignActivity[] {
   const linked = new Set(goals.map((g) => g.activity_id).filter((id) => id !== null))
-  return activities.filter((a) => a.kind === 'race' && !a.excluded && !linked.has(a.id))
+  // Only races of the campaign's sport can be its goals
+  const sport = mainGoal(goals)?.sport
+  return activities.filter((a) => a.kind === 'race' && !a.excluded && !linked.has(a.id) && (!sport || sameGoalSport(a.sport, sport)))
 }
 
 /** The body for a B goal made from a race that was run, so it is linked to that race. */

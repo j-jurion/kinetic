@@ -3,6 +3,7 @@
 
 import { useState } from 'react'
 import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router'
+import { sportLabel } from '@kinetic/shared/format/format'
 import { goalDayText, goalsLoadError, goalSummary } from '@kinetic/shared/goals/goals'
 import type { Campaign, Goal } from '@kinetic/shared/core/types'
 import { useNotify } from '../../components/Notify'
@@ -56,7 +57,7 @@ function GoalWithoutCampaign({ goal, onChanged }: { goal: Goal; onChanged: () =>
   return (
     <Screen onRefresh={onChanged}>
       <Stack.Screen options={{ title: 'Campaign' }} />
-      <PageHeader kicker={`Campaign · ${goal.kind === 'pr' ? 'New best effort' : 'Race'}`} title={goal.name} subtitle={goalSummary(goal) || undefined} />
+      <PageHeader kicker={`Campaign · ${goal.kind === 'pr' ? 'New best effort' : 'Race'}`} title={goal.name} subtitle={[sportLabel(goal.sport), goalSummary(goal)].filter(Boolean).join(' · ')} />
       <GoalCard
         goal={goal}
         onEdit={() => setEditing(true)}

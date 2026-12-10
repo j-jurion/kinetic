@@ -119,6 +119,9 @@ describe('tune-up races', () => {
     const races = tuneUpRaces([activity({ id: 1 }), half, activity({ id: 3, kind: 'race', excluded: true })], [goal({ activity_id: 9 })])
     expect(races.map((a) => a.id)).toEqual([2])
     expect(tuneUpRaces([half], [goal({ activity_id: 2 })])).toEqual([])
+    // Only races of the campaign's sport
+    const ride = activity({ id: 4, kind: 'race', sport: 'cycling' })
+    expect(tuneUpRaces([half, ride], [goal({ priority: 'A', sport: 'running' })]).map((a) => a.id)).toEqual([2])
     expect(tuneUpGoal(half, 7)).toMatchObject({ name: 'Egmond Half', date: '2026-01-11', priority: 'B', campaign_id: 7, distance_meters: 21150 })
   })
 })

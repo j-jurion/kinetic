@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Tooltip } from '@mui/material'
 import { Link } from 'react-router-dom'
-import { formatDate, formatDuration } from '@kinetic/shared/format/format'
-import { GOAL_STATUS_LABELS, goalResultText, goalSummary, timelineLayout } from '@kinetic/shared/goals/goals'
+import { formatDate, formatDuration, sportColor } from '@kinetic/shared/format/format'
+import { GOAL_STATUS_LABELS, goalResultText, goalSummary, mainGoal, timelineLayout } from '@kinetic/shared/goals/goals'
 import type { TimelineRange } from '@kinetic/shared/goals/goals'
 import type { Campaign, Goal } from '@kinetic/shared/core/types'
 import { Icon } from '../icons'
@@ -76,7 +77,14 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
                   to={`/campaigns/${c.id}`}
                   className={`timeline-bar timeline-bar--${bar.state} ${finished && bar.status ? `timeline-bar--${bar.status}` : ''} ${hovered === c.id ? 'timeline-bar--hover' : ''}`}
                   {...hoverProps(c.id)}
-                  style={{ left: `${bar.left}%`, width: `${bar.width}%`, top: bar.lane * LANE_HEIGHT + 8 }}
+                  style={
+                    {
+                      left: `${bar.left}%`,
+                      width: `${bar.width}%`,
+                      top: bar.lane * LANE_HEIGHT + 8,
+                      '--sport-color': sportColor(mainGoal(c.goals)?.sport),
+                    } as CSSProperties
+                  }
                 >
                   {bar.state === 'active' && <span className="timeline-bar-progress" style={{ width: `${bar.fraction * 100}%` }} />}
                   <span className="timeline-bar-label">{c.name}</span>
@@ -91,7 +99,8 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
             const props = {
               ...hoverProps(campaignId),
               className: `timeline-marker timeline-marker--${g.priority} timeline-marker--${g.status} ${campaignId !== null && hovered === campaignId ? 'timeline-marker--hover' : ''}`,
-              style: { left: `${m.left}%`, top: m.lane * LANE_HEIGHT + LANE_HEIGHT / 2 },
+              // A goals take their sport's colour; B and C stay silver and bronze
+              style: { left: `${m.left}%`, top: m.lane * LANE_HEIGHT + LANE_HEIGHT / 2, ...(g.priority === 'A' ? { color: sportColor(g.sport) } : {}) },
               'aria-label': g.name,
             }
             const icon = <Icon name={g.kind === 'pr' ? 'emoji_events' : 'flag'} size={g.priority === 'A' ? 20 : 15} />
