@@ -6,6 +6,7 @@ Each entry links to its pull request.
 ## 2026-12-10
 
 ### Added
+- Swims keep whether they were in a pool or open water, and the pool's length, from the watch's file; swims imported before are filled in, and the place can be corrected by hand ([#131](https://github.com/j-jurion/kinetic/pull/131))
 - A race goal at a proposed distance suggests target times from your best effort there ([#127](https://github.com/j-jurion/kinetic/pull/127))
 - Training schemes on the campaign page, each played out week by week and projected to race day ([#112](https://github.com/j-jurion/kinetic/pull/112))
 - Race predictions switch between Personal Riegel, VDOT and Marathon volume (Tanda), with an optional Tanda effect and a 52-week prediction chart on Best Efforts ([#117](https://github.com/j-jurion/kinetic/pull/117))
