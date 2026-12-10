@@ -45,6 +45,12 @@ export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d
 /** The date `days` days later (or earlier when negative), at midnight. */
 export const addDays = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days)
 
+/** Midnight of the Monday of the week the date falls in. */
+export const mondayOf = (d: Date) => addDays(d, -((d.getDay() + 6) % 7))
+
+/** Whole weeks from one Monday to another (a negative number when `to` is earlier). */
+export const weeksBetween = (from: Date, to: Date) => Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / (7 * 86400000))
+
 export const isRun = (a: TrainingActivity) => RUNNING.has(a.sport)
 export const isMultisportParent = (a: TrainingActivity) => a.parent_id === null && MULTISPORT.has(a.sport)
 

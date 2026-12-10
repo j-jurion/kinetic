@@ -183,12 +183,19 @@ describe('campaign period', () => {
     expect(weeks[2]).toMatchObject({ count: 0, future: true })
   })
 
-  it('counts weeks from the first day, whatever weekday that is', () => {
-    const weeks = campaignWeeks(campaign({ start_date: '2026-01-07', end_date: '2026-01-20' }), [
-      { date: '2026-01-13T23:00:00', sport: 'running', duration_seconds: 60, distance_meters: 0 },
-      { date: '2026-01-14T06:00:00', sport: 'running', duration_seconds: 60, distance_meters: 0 },
+  it('counts Monday-to-Sunday weeks, whatever weekday the first day is', () => {
+    // Wednesday 7 to Tuesday 20 January: the weeks of Monday 5, 12 and 19
+    const c = campaign({ start_date: '2026-01-07', end_date: '2026-01-20' })
+    const weeks = campaignWeeks(c, [
+      { date: '2026-01-11T23:00:00', sport: 'running', duration_seconds: 60, distance_meters: 0 },
+      { date: '2026-01-12T06:00:00', sport: 'running', duration_seconds: 60, distance_meters: 0 },
+      { date: '2026-01-18T06:00:00', sport: 'running', duration_seconds: 60, distance_meters: 0 },
     ], at(2026, 1, 7))
-    expect(weeks.map((w) => w.count)).toEqual([1, 1])
+    expect(weeks.map((w) => w.start.getDay())).toEqual([1, 1, 1])
+    expect(weeks.map((w) => w.start.getDate())).toEqual([5, 12, 19])
+    expect(weeks.map((w) => w.count)).toEqual([1, 2, 0])
+    expect(campaignPeriod(c, at(2026, 1, 12)).week).toBe(2)
+    expect(campaignPeriod(c, at(2026, 1, 11)).week).toBe(1)
   })
 })
 
@@ -368,7 +375,8 @@ describe('campaign form', () => {
   it('runs a new campaign the 16 weeks up to its goal', () => {
     const g = goal()
     expect(campaignForm(null, g)).toEqual({ name: '', start: '22-12-2025', end: '12-04-2026', notes: '', goalId: g.id })
-    expect(campaignForm(null, null, at(2026, 1, 1))).toMatchObject({ start: '01-01-2026', end: '22-04-2026', goalId: null })
+    // Thursday 1 January: from the Monday of that week, 16 full weeks
+    expect(campaignForm(null, null, at(2026, 1, 1))).toMatchObject({ start: '29-12-2025', end: '19-04-2026', goalId: null })
   })
 
   it('makes the API body', () => {

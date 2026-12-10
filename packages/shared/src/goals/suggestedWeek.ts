@@ -5,7 +5,7 @@
 
 import { formatTimeInput } from '../format/time'
 import { formatDuration, parseDate } from '../format/format'
-import { campaignPeriod, mainGoal } from './goals'
+import { campaignPeriod, campaignWeekStart, mainGoal } from './goals'
 import { campaignPhases, phaseOn, predictToday } from './campaignTools'
 import { methodFor } from './predictionMethods'
 import type { PredictionMethod } from './predictionMethods'
@@ -259,9 +259,8 @@ export function suggestedWeek(
   const phase = phaseOn(phases, today)
   if (!phase) return null
 
-  const campaignStart = startOfDay(parseDate(campaign.start_date)!)
   const week = period.week
-  const start = addDays(campaignStart, (week - 1) * 7)
+  const start = campaignWeekStart(campaign, week)
   const end = addDays(start, 7)
   const raceDay = goal.date ? parseDate(goal.date) : null
   const raceWeek = raceDay ? raceDay >= start && raceDay < end : week === period.totalWeeks
@@ -280,7 +279,7 @@ export function suggestedWeek(
   const baseline = average(history.map((w) => w.meters))
   let target: number
   if (phase.name === 'Taper') {
-    const taperStart = addDays(campaignStart, (phase.firstWeek - 1) * 7)
+    const taperStart = campaignWeekStart(campaign, phase.firstWeek)
     const before = average(runningHistory(activities, taperStart).map((w) => w.meters))
     const weeksToRace = period.totalWeeks - week
     const factor = TAPER_FACTORS[Math.min(weeksToRace, TAPER_FACTORS.length - 1)]

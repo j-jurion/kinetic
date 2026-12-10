@@ -3,7 +3,7 @@
 
 import { distanceLabel, formatDate, formatDuration, formatPace, isSwimming, parseDate, parseDateInput } from '../format/format'
 import { formatTimeInput, isValidTime, parseTimeInput, TIME_RULE } from '../format/time'
-import { DISCIPLINES, addDays, discipline, startOfDay } from '../training/training'
+import { DISCIPLINES, addDays, discipline, mondayOf, startOfDay, weeksBetween } from '../training/training'
 import type { Discipline } from '../training/training'
 import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalRecord, GoalStatus } from '../core/types'
 
@@ -205,21 +205,37 @@ export interface CampaignPeriod {
   daysToStart: number
 }
 
+/**
+ * The Monday campaign week `week` (1-based) starts on. Campaign weeks run Monday to Sunday:
+ * week 1 is the week of the first day, so it may start before the campaign does (and the last
+ * week may end after it).
+ */
+export function campaignWeekStart(campaign: Pick<Campaign, 'start_date'>, week = 1, today = new Date()): Date {
+  return addDays(mondayOf(startOfDay(parseDate(campaign.start_date) ?? today)), (week - 1) * 7)
+}
+
+/** The campaign week (1-based, Monday to Sunday) a day falls in: below 1 before the first week. */
+export function campaignWeekOf(campaign: Pick<Campaign, 'start_date'>, day: Date): number {
+  return weeksBetween(campaignWeekStart(campaign, 1, day), mondayOf(startOfDay(day))) + 1
+}
+
 export function campaignPeriod(campaign: Pick<Campaign, 'start_date' | 'end_date'>, today = new Date()): CampaignPeriod {
   const start = startOfDay(parseDate(campaign.start_date) ?? today)
   const end = startOfDay(parseDate(campaign.end_date) ?? today)
   const now = startOfDay(today)
   const totalDays = Math.round((end.getTime() - start.getTime()) / DAY_MS) + 1
-  const totalWeeks = Math.max(1, Math.ceil(totalDays / 7))
+  // Weeks run Monday to Sunday, from the week of the first day to the week of the last
+  const totalWeeks = Math.max(1, weeksBetween(mondayOf(start), mondayOf(end)) + 1)
   const sinceStart = Math.round((now.getTime() - start.getTime()) / DAY_MS)
   const elapsedDays = Math.min(totalDays, Math.max(0, sinceStart))
   const state: CampaignState = sinceStart < 0 ? 'upcoming' : sinceStart >= totalDays ? 'finished' : 'active'
+  const within = now < start ? start : now > end ? end : now
   return {
     state,
     totalDays,
     totalWeeks,
     elapsedDays,
-    week: Math.min(totalWeeks, Math.floor(Math.max(0, Math.min(sinceStart, totalDays - 1)) / 7) + 1),
+    week: Math.min(totalWeeks, Math.max(1, weeksBetween(mondayOf(start), mondayOf(within)) + 1)),
     fraction: totalDays > 0 ? elapsedDays / totalDays : 0,
     daysLeft: Math.round((end.getTime() - now.getTime()) / DAY_MS),
     daysToStart: -sinceStart,
@@ -249,16 +265,16 @@ export interface CampaignWeek {
 }
 
 /**
- * Weekly totals of a campaign's activities, a week being 7 days from the campaign's first
- * day (so week 1 is a full week, whatever weekday it starts on). Excluded activities are left
- * out; weeks after today are included, empty.
+ * Weekly totals of a campaign's activities, a week running Monday to Sunday from the week of
+ * the campaign's first day (campaignWeekStart). Excluded activities are left out; weeks after
+ * today are included, empty.
  */
 export function campaignWeeks(
   campaign: Pick<Campaign, 'start_date' | 'end_date'>,
   activities: (Pick<Activity, 'date' | 'sport' | 'duration_seconds' | 'distance_meters'> & { excluded?: boolean })[],
   today = new Date(),
 ): CampaignWeek[] {
-  const start = startOfDay(parseDate(campaign.start_date) ?? today)
+  const start = campaignWeekStart(campaign, 1, today)
   const { totalWeeks } = campaignPeriod(campaign, today)
   const now = startOfDay(today)
   const weeks: CampaignWeek[] = []
@@ -581,8 +597,9 @@ export function campaignForm(campaign: Campaign | null, goal: Goal | null = null
     }
   }
   const goalDay = goal?.date ? parseDate(goal.date) : null
-  const end = goalDay ?? addDays(today, DEFAULT_CAMPAIGN_WEEKS * 7 - 1)
-  const start = goalDay ? addDays(goalDay, -DEFAULT_CAMPAIGN_WEEKS * 7 + 1) : startOfDay(today)
+  // Starts on a Monday, so the campaign's weeks run Monday to Sunday
+  const start = goalDay ? addDays(mondayOf(goalDay), -(DEFAULT_CAMPAIGN_WEEKS - 1) * 7) : mondayOf(startOfDay(today))
+  const end = goalDay ?? addDays(start, DEFAULT_CAMPAIGN_WEEKS * 7 - 1)
   return { name: '', start: formatDate(start), end: formatDate(end), notes: '', goalId: goal?.id ?? null }
 }
 

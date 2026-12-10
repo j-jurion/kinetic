@@ -3,7 +3,7 @@
 // calendar file of the goals.
 
 import { formatDuration, isSwimming, parseDate } from '../format/format'
-import { campaignPeriod, goalSummary, mainGoal, paceFromTime, paceUnit, sameGoalSport, targetPace } from './goals'
+import { campaignPeriod, campaignWeekStart, goalSummary, mainGoal, paceFromTime, paceUnit, sameGoalSport, targetPace } from './goals'
 import type { CampaignWeek } from './goals'
 import { addDays, dayKey, startOfDay } from '../training/training'
 import { PREDICTION_WINDOW_WEEKS } from './predictionMethods'
@@ -72,8 +72,9 @@ export function campaignPhases(campaign: Pick<Campaign, 'start_date' | 'end_date
   let week = 1
   for (const [name, weeks] of sizes) {
     if (weeks <= 0) continue
-    const from = addDays(startOfDay(start), (week - 1) * 7)
-    const to = addDays(startOfDay(start), (week - 1 + weeks) * 7)
+    // Phases follow the Monday-to-Sunday weeks, within the campaign's first and last day
+    const from = week === 1 ? startOfDay(start) : campaignWeekStart(campaign, week)
+    const to = campaignWeekStart(campaign, week + weeks)
     phases.push({ name, start: from, end: to < end ? to : end, firstWeek: week, lastWeek: week + weeks - 1 })
     week += weeks
   }
