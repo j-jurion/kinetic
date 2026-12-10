@@ -11,7 +11,7 @@ import { Icon } from '../components/Icon'
 import { useNotify } from '../components/Notify'
 import { CampaignTimeline } from '../components/goals/CampaignTimeline'
 import { GoalCard, GoalIcon } from '../components/goals/GoalCard'
-import { CampaignSheet, GoalSheet, confirmRemove } from '../components/goals/GoalSheets'
+import { GoalSheet, confirmRemove } from '../components/goals/GoalSheets'
 import { PaceBandSheet } from '../components/goals/CampaignExtras'
 import { Button, Caption, Card, CardTitle, Empty, Loading, PageHeader, Screen, SectionHeading, T, Toggle, useColors } from '../components/ui'
 import { api } from '../lib/api'
@@ -24,7 +24,7 @@ export function CampaignRow({ campaign }: { campaign: Campaign }) {
   const period = campaignPeriod(campaign)
   const main = mainGoal(campaign.goals)
   return (
-    <Card onPress={() => router.push(main ? `/goal/${main.id}` : `/campaigns/${campaign.id}`)} label={`${campaign.name}, ${campaignStateText(period)}`}>
+    <Card onPress={() => router.push(`/campaigns/${campaign.id}`)} label={`${campaign.name}, ${campaignStateText(period)}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {main ? <GoalIcon goal={main} /> : <Icon name="route" color={c.muted} />}
         <View style={{ flex: 1 }}>
@@ -53,7 +53,6 @@ export default function GoalsScreen() {
   const campaigns = useApi<Campaign[]>('/campaigns')
   const [range, setRange] = useState<TimelineRange>('all')
   const [editingGoal, setEditingGoal] = useState<Goal | null | undefined>(undefined)
-  const [campaignFor, setCampaignFor] = useState<Goal | null | undefined>(undefined)
   const [paceBand, setPaceBand] = useState<Goal | null>(null)
   const friends = useGoalFriends()
 
@@ -96,7 +95,6 @@ export default function GoalsScreen() {
       link
       onEdit={() => setEditingGoal(g)}
       onDelete={() => remove(g)}
-      onStartCampaign={() => setCampaignFor(g)}
       onPaceBand={() => setPaceBand(g)}
       friends={friends.get(g.id)}
     />
@@ -107,7 +105,6 @@ export default function GoalsScreen() {
       <PageHeader kicker="Plan" title="Goals" subtitle="The races and records you are training for, and the campaigns that get you there.">
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button title="New goal" icon="add" onPress={() => setEditingGoal(null)} />
-          <Button title="New campaign" icon="route" variant="outlined" onPress={() => setCampaignFor(null)} />
         </View>
       </PageHeader>
 
@@ -164,21 +161,9 @@ export default function GoalsScreen() {
       <GoalSheet
         visible={editingGoal !== undefined}
         goal={editingGoal ?? null}
-        campaigns={allCampaigns}
         onClose={() => setEditingGoal(undefined)}
         onSaved={(saved) => {
           notify(editingGoal ? 'Goal saved' : `Goal set: ${saved.name}`, 'success')
-          reload()
-        }}
-      />
-      <CampaignSheet
-        visible={campaignFor !== undefined}
-        campaign={null}
-        goals={allGoals}
-        goal={campaignFor ?? null}
-        onClose={() => setCampaignFor(undefined)}
-        onSaved={(saved) => {
-          notify(`Campaign started: ${saved.name}`, 'success')
           reload()
         }}
       />

@@ -173,13 +173,13 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
 
     # ── Campaigns ─────────────────────────────────────────────────────────────
     goal_id = goal["id"]
-    # Without a name, it is the road to its main goal
+    # A campaign is made for a goal; without a name, it is the road to it
     post("/api/campaigns", {"start_date": "2026-01-05", "end_date": "2026-04-12"}, status=422)
     post("/api/campaigns", {"start_date": "2026-04-12", "end_date": "2026-01-05",
-                            "goal_ids": [goal_id]}, status=422)
+                            "goal_id": goal_id}, status=422)
     campaign = post(
         "/api/campaigns",
-        {"start_date": "2026-01-05", "end_date": "2026-04-12", "goal_ids": [goal_id]},
+        {"start_date": "2026-01-05", "end_date": "2026-04-12", "goal_id": goal_id},
     )
     assert campaign["name"] == "Road to Rotterdam Marathon", campaign
     assert [g["id"] for g in campaign["goals"]] == [goal_id]
@@ -229,17 +229,33 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     assert patch(f"/api/campaigns/{campaign['id']}", {"scheme": None})["scheme"] is None
     patch(f"/api/campaigns/{campaign['id']}", {"name": "Road to Rotterdam Marathon"})
 
+    # Every campaign has exactly one A goal: another is refused, B and C goals join it
+    post("/api/campaigns", {"start_date": "2026-01-05", "end_date": "2026-04-12",
+                            "goal_id": goal_id}, status=422)  # it has a campaign already
+    post("/api/goals", {"name": "Second A", "date": "2026-03-01",
+                        "campaign_id": campaign["id"]}, status=422)
+    patch(f"/api/goals/{goal_id}", {"priority": "B"}, status=422)
+    patch(f"/api/goals/{goal_id}", {"campaign_id": None}, status=422)
     # A PR goal in a campaign counts efforts in the campaign's period
     pr = post("/api/goals", {"name": "Spring 5K", "kind": "pr", "distance_meters": 5000,
-                             "target_seconds": 1260, "campaign_id": campaign["id"]})
+                             "target_seconds": 1260, "priority": "C",
+                             "campaign_id": campaign["id"]})
     assert pr["result_seconds"] is None and pr["status"] == "missed", pr
+    patch(f"/api/goals/{pr['id']}", {"priority": "A"}, status=422)
 
-    # Goals of the campaign are set as a whole; the list is ordered by date
-    patch(f"/api/campaigns/{campaign['id']}", {"goal_ids": [goal_id, later["id"]]})
+    # An existing B goal is linked to the campaign; the list is ordered by date
+    patch(f"/api/goals/{later['id']}", {"campaign_id": campaign["id"]})
+    patch(f"/api/goals/{pr['id']}", {"campaign_id": None})
     listed = client.get("/api/campaigns").json()
     assert [g["name"] for g in listed[0]["goals"]] == ["Rotterdam Marathon", "Berlin"]
     with Session(engine) as session:
         assert session.get(Goal, pr["id"]).campaign_id is None
+
+    # A campaign for a B goal makes it the A goal
+    spare = post("/api/goals", {"name": "Spare", "date": "2026-06-01", "priority": "C"})
+    spare_campaign = post("/api/campaigns", {"start_date": "2026-05-01", "end_date": "2026-06-01",
+                                             "goal_id": spare["id"]})
+    assert spare_campaign["goals"][0]["priority"] == "A", spare_campaign
 
     # ── An activity's goals and campaigns ─────────────────────────────────────
     plan = client.get(f"/api/activities/{race}/plan").json()
@@ -280,7 +296,7 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     bobs = post("/api/goals", {"name": "Bob's race", "date": "2026-04-12"})
     put(f"/api/goals/{bobs['id']}/activity", {"activity_id": race}, status=404)
     post("/api/campaigns", {"start_date": "2026-01-01", "end_date": "2026-02-01",
-                            "goal_ids": [goal_id]}, status=400)
+                            "goal_id": goal_id}, status=400)
     login("alice")
 
     # ── Friends with the same race ────────────────────────────────────────────
@@ -308,6 +324,10 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     # A deleted campaign leaves its goals; a deleted goal leaves its race marked
     delete(f"/api/campaigns/{campaign['id']}")
     assert client.get(f"/api/goals/{goal_id}").json()["campaign_id"] is None
+    assert client.get(f"/api/goals/{later['id']}").json()["campaign_id"] is None
+    # Deleting a campaign's A goal deletes the campaign: none is without its goal
+    delete(f"/api/goals/{spare['id']}")
+    assert client.get(f"/api/campaigns/{spare_campaign['id']}").status_code == 404
     delete(f"/api/goals/{goal_id}")
     assert kind_of(race) == ActivityKind.race
     with Session(engine) as session:

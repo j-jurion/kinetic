@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  allowedPriorities,
   campaignForm,
   campaignPayload,
   campaignPeriod,
@@ -181,7 +182,8 @@ describe('goal form', () => {
   it('reads a goal back the way it was typed', () => {
     const f = goalForm(goal({ campaign_id: 4, location: 'Rotterdam' }))
     expect(f).toMatchObject({ distance: '42.195', target: '3:15:00', date: '12-04-2026', campaignId: '4' })
-    expect(goalForm(null, 7).campaignId).toBe('7')
+    expect(goalForm(null, 7)).toMatchObject({ campaignId: '7', priority: 'B' })
+    expect(goalForm(null).priority).toBe('A')
     expect(goalForm(goal({ sport: 'swimming', distance_meters: 1500 })).distance).toBe('1500')
   })
 
@@ -238,24 +240,35 @@ describe('goal form', () => {
   })
 })
 
+describe('allowedPriorities', () => {
+  it("keeps a campaign's A goal A and its other goals B or C", () => {
+    expect(allowedPriorities(null, null)).toEqual(['A', 'B', 'C'])
+    expect(allowedPriorities(null, 4)).toEqual(['B', 'C'])
+    expect(allowedPriorities(goal({ campaign_id: 4, priority: 'A' }), null)).toEqual(['A'])
+    expect(allowedPriorities(goal({ campaign_id: 4, priority: 'C' }), null)).toEqual(['B', 'C'])
+    expect(allowedPriorities(goal({ campaign_id: null, priority: 'B' }), null)).toEqual(['A', 'B', 'C'])
+  })
+})
+
 describe('campaign form', () => {
   it('runs a new campaign the 16 weeks up to its goal', () => {
     const g = goal()
-    expect(campaignForm(null, g)).toEqual({ name: '', start: '22-12-2025', end: '12-04-2026', notes: '', goalIds: [g.id] })
-    expect(campaignForm(null, null, at(2026, 1, 1))).toMatchObject({ start: '01-01-2026', end: '22-04-2026', goalIds: [] })
+    expect(campaignForm(null, g)).toEqual({ name: '', start: '22-12-2025', end: '12-04-2026', notes: '', goalId: g.id })
+    expect(campaignForm(null, null, at(2026, 1, 1))).toMatchObject({ start: '01-01-2026', end: '22-04-2026', goalId: null })
   })
 
   it('makes the API body', () => {
-    expect(campaignPayload({ name: '', start: '05-01-2026', end: '12-04-2026', notes: '', goalIds: [3] })).toEqual({
-      payload: { name: null, start_date: '2026-01-05', end_date: '2026-04-12', notes: null, goal_ids: [3] },
+    expect(campaignPayload({ name: '', start: '05-01-2026', end: '12-04-2026', notes: '', goalId: 3 })).toEqual({
+      payload: { name: null, start_date: '2026-01-05', end_date: '2026-04-12', notes: null, goal_id: 3 },
     })
-    expect(campaignPayload({ name: 'Base', start: '05-01-2026', end: '01-01-2026', notes: '', goalIds: [] })).toEqual({
+    // Editing sends no goal
+    expect(campaignPayload({ name: 'Base', start: '05-01-2026', end: '12-04-2026', notes: '', goalId: null })).toEqual({
+      payload: { name: 'Base', start_date: '2026-01-05', end_date: '2026-04-12', notes: null },
+    })
+    expect(campaignPayload({ name: 'Base', start: '05-01-2026', end: '01-01-2026', notes: '', goalId: null })).toEqual({
       error: 'The campaign cannot end before it starts',
     })
-    expect(campaignPayload({ name: '', start: '05-01-2026', end: '12-04-2026', notes: '', goalIds: [] })).toEqual({
-      error: 'Name the campaign or pick a goal for it',
-    })
-    expect(campaignPayload({ name: 'x', start: 'soon', end: '12-04-2026', notes: '', goalIds: [] })).toEqual({
+    expect(campaignPayload({ name: 'x', start: 'soon', end: '12-04-2026', notes: '', goalId: null })).toEqual({
       error: 'Use dd-mm-yyyy for the dates',
     })
   })

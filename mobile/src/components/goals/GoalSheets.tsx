@@ -10,6 +10,7 @@ import type { CampaignLength, LengthChoice } from '@kinetic/shared/campaignSchem
 import { effortSport } from '@kinetic/shared/campaignTools'
 import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
+  allowedPriorities,
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
   PR_DISTANCES,
@@ -37,15 +38,12 @@ import { useNotify } from '../Notify'
 import { Caption, Field, FilterChip, FormSheet, Select, T, Toggle, useColors } from '../ui'
 import { DateField } from '../DateField'
 
-const NO_CAMPAIGN = 'none'
-
 /** Set or edit a goal: a race in a target time, or a PR. */
-export function GoalSheet({ visible, goal, campaigns, campaignId = null, onClose, onSaved }: {
+export function GoalSheet({ visible, goal, campaignId = null, onClose, onSaved }: {
   visible: boolean
   /** The goal to edit, or null for a new one. */
   goal: Goal | null
-  campaigns: Campaign[]
-  /** The campaign a new goal goes in. */
+  /** The campaign a new goal goes in, as a B or C goal. */
   campaignId?: number | null
   onClose: () => void
   onSaved: (goal: Goal) => void
@@ -58,6 +56,7 @@ export function GoalSheet({ visible, goal, campaigns, campaignId = null, onClose
   useEffect(() => {
     if (visible) setForm(goalForm(goal, campaignId))
   }, [visible, goal, campaignId])
+  const priorities = allowedPriorities(goal, campaignId)
 
   // A new distance or sport makes a pace mean another time: the exact time behind it goes
   const set = <K extends keyof GoalForm>(key: K, value: GoalForm[K]) =>
@@ -168,20 +167,21 @@ export function GoalSheet({ visible, goal, campaigns, campaignId = null, onClose
           onChange={(v) => set('date', v)}
           style={{ flex: 1 }}
         />
-        <Select
-          label="Priority"
-          value={form.priority}
-          options={(Object.keys(PRIORITY_LABELS) as GoalPriority[]).map((p): [GoalPriority, string] => [p, PRIORITY_LABELS[p]])}
-          onChange={(p) => set('priority', p)}
-        />
+        {priorities.length === 1 ? (
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <T style={{ fontWeight: '600' }}>{PRIORITY_LABELS[form.priority]}</T>
+            <Caption>The goal its campaign trains for</Caption>
+          </View>
+        ) : (
+          <Select
+            label="Priority"
+            value={form.priority}
+            options={priorities.map((p): [GoalPriority, string] => [p, PRIORITY_LABELS[p]])}
+            onChange={(p) => set('priority', p)}
+          />
+        )}
       </View>
       {!isPr && <Field label="Location (optional)" value={form.location} onChangeText={(v) => set('location', v)} />}
-      <Select
-        label="Campaign"
-        value={form.campaignId || NO_CAMPAIGN}
-        options={[[NO_CAMPAIGN, 'No campaign'], ...campaigns.map((cp): [string, string] => [String(cp.id), cp.name])]}
-        onChange={(id) => set('campaignId', id === NO_CAMPAIGN ? '' : id)}
-      />
       <Field label="Notes" value={form.notes} onChangeText={(v) => set('notes', v)} multiline />
     </FormSheet>
   )
@@ -209,14 +209,12 @@ function useCampaignLength(active: boolean, main: Goal | null): { length: Campai
   return { length, loading }
 }
 
-/** Start or edit a campaign: its goals, its period and its name ("Road to …" by default). */
-export function CampaignSheet({ visible, campaign, goals, goal = null, onClose, onSaved }: {
+/** Start a campaign towards a goal, or edit one: its period and its name ("Road to …" by default). */
+export function CampaignSheet({ visible, campaign, goal = null, onClose, onSaved }: {
   visible: boolean
   /** The campaign to edit, or null for a new one. */
   campaign: Campaign | null
-  /** Every goal, to pick the campaign's goals from. */
-  goals: Goal[]
-  /** The goal a new campaign is made for. */
+  /** The goal a new campaign is made for: it becomes the campaign's A goal. */
   goal?: Goal | null
   onClose: () => void
   onSaved: (campaign: Campaign) => void
@@ -237,9 +235,7 @@ export function CampaignSheet({ visible, campaign, goals, goal = null, onClose, 
     setPick(null)
   }, [visible, campaign, goal])
 
-  // Goals of other campaigns stay there
-  const choices = useMemo(() => goals.filter((g) => g.campaign_id === null || g.campaign_id === campaign?.id), [goals, campaign])
-  const main = mainGoal(goals.filter((g) => form.goalIds.includes(g.id)))
+  const main = campaign ? mainGoal(campaign.goals) : goal
   const { length, loading: lengthLoading } = useCampaignLength(visible && !campaign, main)
   // Until the dates are changed by hand, they follow the length picked
   const pickedChoice = length ? pickedLength(length, pick) : null
@@ -254,14 +250,6 @@ export function CampaignSheet({ visible, campaign, goals, goal = null, onClose, 
   }
   const shown = length?.choices.find((x) => formatDate(x.start) === form.start && formatDate(x.end) === form.end) ?? null
   const verdictColor = (v: LengthChoice['verdict']) => (v === 'on_track' ? c.positive : v === 'stretch' ? '#d97706' : c.negative)
-
-  const toggleGoal = (id: number) =>
-    setForm((f) => {
-      const goalIds = f.goalIds.includes(id) ? f.goalIds.filter((g) => g !== id) : [...f.goalIds, id]
-      if (datesTouched) return { ...f, goalIds }
-      const dates = campaignForm(null, mainGoal(goals.filter((g) => goalIds.includes(g.id))))
-      return { ...f, goalIds, start: dates.start, end: dates.end }
-    })
 
   const setDate = (key: 'start' | 'end') => (value: string) => {
     setDatesTouched(true)
@@ -297,20 +285,11 @@ export function CampaignSheet({ visible, campaign, goals, goal = null, onClose, 
       saveLabel={campaign ? 'Save' : 'Start'}
       busy={saving}
     >
-      <T muted style={{ fontWeight: '600' }}>Goals</T>
-      {choices.length === 0 ? (
-        <Caption>No goals without a campaign. Set a goal first, or name the campaign below.</Caption>
-      ) : (
-        <View style={{ gap: 6 }}>
-          {choices.map((g) => (
-            <View key={g.id} style={{ gap: 2 }}>
-              <View style={{ flexDirection: 'row' }}>
-                <FilterChip label={g.name} on={form.goalIds.includes(g.id)} color={c.primary} onPress={() => toggleGoal(g.id)} />
-              </View>
-              <Caption>{goalSummary(g) || sportLabel(g.sport)}</Caption>
-            </View>
-          ))}
-        </View>
+      {main && (
+        <Caption>
+          Towards {main.name}
+          {goalSummary(main) ? ` · ${goalSummary(main)}` : ''}
+        </Caption>
       )}
       <Field
         label="Name"
@@ -365,6 +344,56 @@ export function CampaignSheet({ visible, campaign, goals, goal = null, onClose, 
 }
 
 /** Ask before deleting a goal or campaign, then do it. */
+/**
+ * Link a goal without a campaign to a campaign, as one of its B or C goals (an A goal becomes
+ * B: the campaign keeps the goal it trains for).
+ */
+export function LinkGoalSheet({ visible, campaign, goals, onClose, onLinked }: {
+  visible: boolean
+  campaign: Campaign
+  /** Every goal; those without a campaign are offered. */
+  goals: Goal[]
+  onClose: () => void
+  onLinked: () => void
+}) {
+  const notify = useNotify()
+  const c = useColors()
+  const free = goals.filter((g) => g.campaign_id === null && (g.status === 'upcoming' || g.status === 'awaiting'))
+  const link = async (g: Goal) => {
+    try {
+      await api.patch(`/goals/${g.id}`, { campaign_id: campaign.id, ...(g.priority === 'A' ? { priority: 'B' } : {}) })
+      onClose()
+      onLinked()
+    } catch (error) {
+      notify(`Failed to link: ${(error as Error).message}`, 'error')
+    }
+  }
+  return (
+    <FormSheet visible={visible} title="Link a goal" onClose={onClose}>
+      <Caption>A goal without a campaign joins {campaign.name} as a B or C goal: a race on the way, or a record to chase.</Caption>
+      {free.length ? (
+        free.map((g) => (
+          <Pressable
+            key={g.id}
+            onPress={() => link(g)}
+            accessibilityRole="button"
+            accessibilityLabel={`Link ${g.name}`}
+            style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: c.cardBorder }}
+          >
+            <T style={{ fontWeight: '600' }}>
+              {g.name}
+              {g.priority === 'A' ? ' (becomes B)' : ` (${g.priority})`}
+            </T>
+            <Caption>{goalSummary(g) || sportLabel(g.sport)}</Caption>
+          </Pressable>
+        ))
+      ) : (
+        <Caption>Every goal ahead is in a campaign already. Add a new goal instead.</Caption>
+      )}
+    </FormSheet>
+  )
+}
+
 export function confirmRemove(title: string, text: string, remove: () => Promise<void>) {
   Alert.alert(title, text, [
     { text: 'Cancel', style: 'cancel' },

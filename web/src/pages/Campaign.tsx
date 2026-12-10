@@ -1,7 +1,7 @@
 import { ActivityBadges } from '../components/ActivityBadges'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, IconButton, LinearProgress, Tooltip } from '@mui/material'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format'
 import { campaignPeriod, campaignStateText, campaignWeeks, countdownText, daysUntil, goalsLoadError, goalSummary, mainGoal } from '@kinetic/shared/goals'
@@ -15,7 +15,7 @@ import { parseDate } from '@kinetic/shared/format'
 import type { Campaign, CampaignActivity, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { ChartCard } from '../components/ChartCard'
 import { EmptyCard, LoadFailed, Stat } from '../components/fields'
-import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
+import { CampaignDialog, ConfirmDialog, GoalDialog, LinkGoalDialog } from '../components/GoalDialogs'
 import { GoalCard } from '../components/goals/GoalCard'
 import { SuggestedWeekSection } from '../components/goals/SuggestedWeek'
 import { SchemesSection } from '../components/goals/Schemes'
@@ -128,17 +128,12 @@ function CampaignFitness({ campaign, phases }: { campaign: Campaign; phases: Cam
   )
 }
 
-/** A campaign on its own: shown as its main goal's page when it has one. */
+/**
+ * A campaign's page: the A goal it trains for in front, the campaign below it, and its B and C
+ * goals further down.
+ */
 export function CampaignPage() {
   const { id } = useParams()
-  return <CampaignView id={Number(id)} />
-}
-
-/**
- * A campaign's page. With `goalId` it is that goal's page: the goal in front, its campaign
- * below. Without, a campaign with a main goal moves to that goal's page.
- */
-export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: number; onChanged?: () => void }) {
   const navigate = useNavigate()
   const notify = useNotify()
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null)
@@ -151,6 +146,7 @@ export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: n
   const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [paceBand, setPaceBand] = useState<Goal | null>(null)
+  const [linking, setLinking] = useState(false)
   const friends = useGoalFriends()
   const latest = useLatestRequest()
 
@@ -171,11 +167,7 @@ export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: n
     api.get<Goal[]>('/goals').then(setGoals).catch(() => {})
     api.get<Campaign[]>('/campaigns').then(setCampaigns).catch(() => {})
   }, [id, latest])
-  /** After a change: this page and, on a goal's page, the goal around it. */
-  const reload = useCallback(() => {
-    load()
-    onChanged?.()
-  }, [load, onChanged])
+  const reload = load
   useEffect(load, [load])
 
   const weeks = useMemo(() => (campaign ? campaignWeeks(campaign, campaign.activities) : []), [campaign])
@@ -186,9 +178,21 @@ export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: n
   if (error && !campaign) return <LoadFailed message={error} onRetry={load} />
   if (!campaign) return <PageLoading />
   const main = mainGoal(campaign.goals)
-  if (goalId === undefined && main) return <Navigate to={`/goals/${main.id}`} replace />
-  const focus = goalId !== undefined ? (campaign.goals.find((g) => g.id === goalId) ?? null) : null
-  const others = focus ? campaign.goals.filter((g) => g.id !== focus.id) : campaign.goals
+  // Every campaign has its A goal; one without any goal (made before that) can only go
+  if (!main) {
+    return (
+      <EmptyCard icon="route">
+        <div className="column items-center gap-2">
+          <span>{campaign.name} has no goal: every campaign trains for one.</span>
+          <Button color="error" variant="outlined" size="small" onClick={() => api.delete(`/campaigns/${campaign.id}`).then(() => navigate('/goals'))}>
+            Delete it
+          </Button>
+        </div>
+      </EmptyCard>
+    )
+  }
+  const focus = main
+  const others = campaign.goals.filter((g) => g.id !== focus.id)
 
   const period = campaignPeriod(campaign)
   const counted = campaign.activities.filter((a) => !a.excluded)
@@ -219,8 +223,8 @@ export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: n
   const removeCampaign = async () => {
     try {
       await api.delete(`/campaigns/${campaign.id}`)
-      if (focus && onChanged) onChanged()
-      else navigate('/goals')
+      // The goal stays, without a campaign
+      navigate(`/goals/${focus.id}`, { replace: true })
     } catch (error) {
       notify(`Failed to delete: ${(error as Error).message}`, 'error')
     }
@@ -234,7 +238,7 @@ export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: n
     <GoalCard
       key={g.id}
       goal={g}
-      link={g.id !== focus?.id}
+      onUnlink={g.id !== focus.id ? () => run(api.patch(`/goals/${g.id}`, { campaign_id: null }), 'Failed to take the goal out') : undefined}
       onEdit={() => setEditingGoal(g)}
       onDelete={() => setDeletingGoal(g)}
       raceChoices={raceChoices(g)}
@@ -247,7 +251,7 @@ export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: n
   const campaignActions = (
     <>
       <Button variant="outlined" startIcon={<Icon name="edit" size={18} />} onClick={() => setEditing(true)} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-        {focus ? 'Edit campaign' : 'Edit'}
+        Edit campaign
       </Button>
       <Tooltip title="Delete campaign">
         <IconButton onClick={() => setDeleting(true)} aria-label="Delete campaign">
@@ -259,46 +263,28 @@ export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: n
 
   return (
     <>
-      {focus ? (
-        <>
-          <PageHeader
-            icon="sports_score"
-            kicker={`Goal · ${focus.kind === 'pr' ? 'Personal record' : 'Race'}`}
-            title={focus.name}
-            subtitle={goalSummary(focus) || undefined}
-          >
-            <Button variant="outlined" startIcon={<Icon name="edit" size={18} />} onClick={() => setEditingGoal(focus)}>
-              Edit goal
-            </Button>
-          </PageHeader>
-          {goalCard(focus)}
-          <SectionHeading icon="route">
-            Campaign · {campaignStateText(period)}
-            {phase ? ` · ${phase.name}` : ''}
-          </SectionHeading>
-          <div className="row items-center justify-between no-wrap gap-2 w-full">
-            <span className="text-body2 text-grey-6 min-w-0">
-              <b>{campaign.name}</b> · {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}
-              {countdown && <> · {countdown}</>}
-            </span>
-            <span className="row items-center no-wrap gap-1">{campaignActions}</span>
-          </div>
-        </>
-      ) : (
         <PageHeader
-          icon="route"
-          kicker={`Campaign · ${campaignStateText(period)}${phase ? ` · ${phase.name}` : ''}`}
-          title={campaign.name}
-          subtitle={
-            <>
-              {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}
-              {countdown && <> · {countdown}</>}
-            </>
-          }
+          icon="sports_score"
+          kicker={`Campaign · ${focus.kind === 'pr' ? 'Personal record' : 'Race'} · A goal`}
+          title={focus.name}
+          subtitle={goalSummary(focus) || undefined}
         >
-          {campaignActions}
+          <Button variant="outlined" startIcon={<Icon name="edit" size={18} />} onClick={() => setEditingGoal(focus)}>
+            Edit goal
+          </Button>
         </PageHeader>
-      )}
+        {goalCard(focus)}
+        <SectionHeading icon="route">
+          Campaign · {campaignStateText(period)}
+          {phase ? ` · ${phase.name}` : ''}
+        </SectionHeading>
+        <div className="row items-center justify-between no-wrap gap-2 w-full">
+          <span className="text-body2 text-grey-6 min-w-0">
+            <b>{campaign.name}</b> · {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}
+            {countdown && <> · {countdown}</>}
+          </span>
+          <span className="row items-center no-wrap gap-1">{campaignActions}</span>
+        </div>
 
       <div className="card w-full campaign-progress-card">
         <div className="row items-center justify-between w-full">
@@ -333,9 +319,14 @@ export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: n
       ) : (
         !focus && <EmptyCard icon="flag">This campaign has no goal yet.</EmptyCard>
       )}
-      <Button startIcon={<Icon name="add" size={18} />} onClick={() => setEditingGoal(null)}>
-        Add a goal
-      </Button>
+      <div className="row gap-2">
+        <Button startIcon={<Icon name="add" size={18} />} onClick={() => setEditingGoal(null)}>
+          Add a B or C goal
+        </Button>
+        <Button startIcon={<Icon name="link" size={18} />} onClick={() => setLinking(true)}>
+          Link a goal
+        </Button>
+      </div>
       <TuneUpRaces races={tuneUps} campaignId={campaign.id} onAdded={reload} />
       {main && canPredict(main) && period.state !== 'upcoming' && (
         <>
@@ -360,29 +351,33 @@ export function CampaignView({ id, goalId, onChanged }: { id: number; goalId?: n
       <ActivityWeeks weeks={weeks} activities={campaign.activities} onToggle={toggle} />
 
       <PaceBandDialog goal={paceBand} onClose={() => setPaceBand(null)} />
-      <CampaignDialog open={editing} campaign={campaign} goals={goals} onClose={() => setEditing(false)} onSaved={reload} />
+      <CampaignDialog open={editing} campaign={campaign} onClose={() => setEditing(false)} onSaved={reload} />
+      <LinkGoalDialog open={linking} campaign={campaign} goals={goals} onClose={() => setLinking(false)} onLinked={reload} />
       <GoalDialog
         open={editingGoal !== undefined}
         goal={editingGoal ?? null}
-        campaigns={campaigns}
         campaignId={campaign.id}
         onClose={() => setEditingGoal(undefined)}
         onSaved={reload}
       />
       <ConfirmDialog
         title={deletingGoal ? `Delete '${deletingGoal.name}'?` : null}
-        text="Its race stays marked as a race."
+        text={
+          deletingGoal?.id === focus.id
+            ? `${campaign.name} goes with it: every campaign trains for its A goal. Its other goals stay, and its race stays marked as a race.`
+            : 'Its race stays marked as a race.'
+        }
         onClose={() => setDeletingGoal(null)}
         onConfirm={() => {
           const g = deletingGoal!
           setDeletingGoal(null)
-          if (g.id === focus?.id) api.delete(`/goals/${g.id}`).then(() => navigate('/goals'), (e: Error) => notify(`Failed to delete: ${e.message}`, 'error'))
+          if (g.id === focus.id) api.delete(`/goals/${g.id}`).then(() => navigate('/goals'), (e: Error) => notify(`Failed to delete: ${e.message}`, 'error'))
           else run(api.delete(`/goals/${g.id}`), 'Failed to delete')
         }}
       />
       <ConfirmDialog
         title={deleting ? `Delete '${campaign.name}'?` : null}
-        text="Its goals and activities stay; only the campaign goes."
+        text={`${focus.name} and the activities stay; only the campaign goes.`}
         onClose={() => setDeleting(false)}
         onConfirm={removeCampaign}
       />
