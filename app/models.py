@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
 
-from sqlalchemy import BigInteger, Column, Index
+from sqlalchemy import JSON, BigInteger, Column, Index
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -325,6 +325,9 @@ class Campaign(SQLModel, table=True):
     start_date: Date
     end_date: Date
     notes: Optional[str] = None
+    # The chosen scheme (runs a week, peak volume, ramp, hard sessions) the weekly suggestions
+    # follow; see packages/shared/src/campaignSchemes.ts. None: they follow the recent training.
+    scheme: Optional[dict] = Field(default=None, sa_column=Column(JSON))
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

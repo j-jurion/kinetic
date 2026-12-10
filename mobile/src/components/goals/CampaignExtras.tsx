@@ -72,7 +72,7 @@ export function PhaseProgress({ phases, totalWeeks }: { phases: CampaignPhase[];
   )
 }
 
-/** The main goal's predicted finish time over the campaign, from the best efforts of the 12 weeks before. */
+/** The main goal's predicted finish time over the campaign, from the best efforts of the year before, adjusted to fitness. */
 export function PredictionCard({ goal, campaign }: { goal: Goal; campaign: Campaign }) {
   const { data: efforts, error } = useApi<BestEffortRow[]>(`/best-efforts?sport=${encodeURIComponent(effortSport(goal.sport))}`)
   const { data: training } = useApi<TrainingOverview>('/training')
@@ -89,8 +89,8 @@ export function PredictionCard({ goal, campaign }: { goal: Goal; campaign: Campa
       chart={chart}
       caption={
         latest
-          ? `${predictionText(goal, latest.seconds)}, from ${latest.source.activity_name} on ${formatDate(latest.source.date)} (${formatDuration(latest.source.duration_seconds)})${volume ? `, running ${volume}` : ''}. Riegel's formula on your best effort of the last 12 weeks at the distance closest to ${goal.name}, slowed down when your weekly distance is short for the race; a guide, not a promise.`
-          : 'No efforts of 3 km or more in the last 12 weeks to predict a finish time from yet.'
+          ? `${predictionText(goal, latest.seconds)}, from ${latest.source.activity_name} on ${formatDate(latest.source.date)} (${formatDuration(latest.source.duration_seconds)})${volume ? `, running ${volume}` : ''}. Riegel's formula on the effort of the last year near ${goal.name}'s distance that predicts the fastest time, adjusted for how your fitness changed since and slowed down when your weekly distance is short for the race; a guide, not a promise.`
+          : 'No efforts of 3 km or more in the last year to predict a finish time from yet.'
       }
     />
   )

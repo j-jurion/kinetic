@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Checkbox, Chip, Dialog, DialogContent, FormControlLabel, InputAdornment, MenuItem, TextField } from '@mui/material'
-import { api } from '../lib/api'
+import { api, qs } from '../lib/api'
 import { DateField } from './DateField'
-import { SPORTS, distanceLabel, sportLabel } from '@kinetic/shared/format'
+import { SPORTS, distanceLabel, formatDate, sportLabel } from '@kinetic/shared/format'
+import { chanceText, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
+import type { CampaignLength, LengthChoice } from '@kinetic/shared/campaignSchemes'
+import { effortSport } from '@kinetic/shared/campaignTools'
+import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
@@ -23,8 +27,8 @@ import {
 } from '@kinetic/shared/goals'
 import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
 import { invalidTime } from '@kinetic/shared/forms'
-import { TIME_RULE } from '@kinetic/shared/time'
-import type { Campaign, Goal, GoalKind, GoalPriority } from '@kinetic/shared/types'
+import { formatTimeInput, TIME_RULE } from '@kinetic/shared/time'
+import type { BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, TrainingOverview } from '@kinetic/shared/types'
 import { Toggle } from './ChartCard'
 import { useNotify } from './Notify'
 
@@ -256,17 +260,52 @@ interface CampaignDialogProps {
 }
 
 /** Start or edit a campaign: its goals, its period and its name ("Road to …" by default). */
+/**
+ * Lengths to choose from for a new campaign (when `active`) towards `main`, from the training so
+ * far; loading while the training of a dated running race is fetched.
+ */
+function useCampaignLength(active: boolean, main: Goal | null): { length: CampaignLength | null; loading: boolean } {
+  const tailored = active && !!main?.date && canSuggest(main)
+  const sport = tailored ? effortSport(main!.sport) : null
+  const [overview, setOverview] = useState<TrainingOverview | null>(null)
+  const [efforts, setEfforts] = useState<{ sport: string; rows: BestEffortRow[] } | null>(null)
+  useEffect(() => {
+    if (!tailored || overview) return
+    api
+      .get<TrainingOverview>('/training')
+      .then(setOverview)
+      .catch(() => setOverview({ activities: [], thresholds: { max_hr: null } } as unknown as TrainingOverview))
+  }, [tailored, overview])
+  useEffect(() => {
+    if (!sport || efforts?.sport === sport) return
+    api
+      .get<BestEffortRow[]>(`/best-efforts${qs({ sport })}`)
+      .then((rows) => setEfforts({ sport, rows }))
+      .catch(() => setEfforts({ sport, rows: [] }))
+  }, [sport, efforts])
+  const loading = tailored && (!overview || efforts?.sport !== sport)
+  const length = useMemo(() => {
+    if (!active || loading) return null
+    if (!tailored) return suggestCampaignLength(main, [])
+    return suggestCampaignLength(main, overview!.activities, { efforts: efforts!.rows, maxHr: overview!.thresholds.max_hr })
+  }, [active, loading, tailored, main, overview, efforts])
+  return { length, loading }
+}
+
 export function CampaignDialog({ open, campaign, goals, goal = null, onClose, onSaved }: CampaignDialogProps) {
   const notify = useNotify()
   const [form, setForm] = useState<CampaignForm>(campaignForm(null))
   // A new campaign's dates follow its main goal until they are changed by hand
   const [datesTouched, setDatesTouched] = useState(false)
   const [saving, setSaving] = useState(false)
+  // The length picked from the suggestions
+  const [pick, setPick] = useState<Pick<LengthChoice, 'key' | 'weeks'> | null>(null)
 
   useEffect(() => {
     if (!open) return
     setForm(campaignForm(campaign, goal))
     setDatesTouched(!!campaign)
+    setPick(null)
   }, [open, campaign, goal])
 
   // Goals of other campaigns stay there; past goals are only offered when already picked
@@ -276,6 +315,19 @@ export function CampaignDialog({ open, campaign, goals, goal = null, onClose, on
   )
   const picked = goals.filter((g) => form.goalIds.includes(g.id))
   const main = mainGoal(picked)
+  const { length, loading: lengthLoading } = useCampaignLength(open && !campaign, main)
+  // The length picked; until the dates are changed by hand, they follow it
+  const pickedChoice = length ? pickedLength(length, pick) : null
+  const pickedStart = pickedChoice ? formatDate(pickedChoice.start) : null
+  const pickedEnd = pickedChoice ? formatDate(pickedChoice.end) : null
+  useEffect(() => {
+    if (pickedStart && pickedEnd && !datesTouched) setForm((f) => ({ ...f, start: pickedStart, end: pickedEnd }))
+  }, [pickedStart, pickedEnd, datesTouched])
+  const chooseLength = (choice: LengthChoice) => {
+    setPick({ key: choice.key, weeks: choice.weeks })
+    setDatesTouched(false)
+  }
+  const shown = length?.choices.find((c) => formatDate(c.start) === form.start && formatDate(c.end) === form.end) ?? null
 
   const toggleGoal = (id: number) =>
     setForm((f) => {
@@ -343,6 +395,44 @@ export function CampaignDialog({ open, campaign, goals, goal = null, onClose, on
           className="w-full"
           slotProps={{ inputLabel: { shrink: true } }}
         />
+        {!campaign && (
+          <div className="column gap-1 w-full">
+            <div className="text-caption text-grey-6">How long?</div>
+            {lengthLoading || !length ? (
+              <div className="text-body2 text-grey-6">{lengthLoading ? 'Working out how long to train…' : `Race day of ${main?.name ?? 'this goal'} has passed.`}</div>
+            ) : (
+              <>
+                <div className="campaign-lengths">
+                  {length.choices.map((c) => {
+                    const on = shown?.weeks === c.weeks
+                    return (
+                      <button
+                        key={c.weeks}
+                        type="button"
+                        className={`campaign-length ${on ? 'campaign-length--on' : ''}`}
+                        aria-pressed={on}
+                        onClick={() => chooseLength(c)}
+                      >
+                        <span className="text-caption text-weight-bold">{c.label}</span>
+                        <span className="text-weight-bold">{c.weeks} weeks</span>
+                        <span className="text-caption text-grey-6">
+                          {formatDate(c.start)} – {formatDate(c.end)}
+                        </span>
+                        {c.seconds !== null && (
+                          <span className={`text-caption campaign-length-verdict--${c.verdict}`}>
+                            {formatTimeInput(Math.round(c.seconds))}
+                            {c.chance !== null && main?.target_seconds ? ` · ${chanceText(c.chance)} chance` : ''}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="text-caption text-grey-6">{shown ? (shown.key === 'suggested' ? length.reason : shown.text) : length.reason}</div>
+              </>
+            )}
+          </div>
+        )}
         <div className="row no-wrap w-full gap-3">
           <DateField label="First day" value={form.start} onChange={setDate('start')} className="flex-1" />
           <DateField label="Last day" value={form.end} onChange={setDate('end')} className="flex-1" />

@@ -2,7 +2,7 @@
 
 from datetime import date as Date
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -75,12 +75,24 @@ class GoalActivityIn(BaseModel):
     activity_id: int
 
 
+class SchemeIn(BaseModel):
+    """A campaign's chosen scheme (packages/shared/src/campaignSchemes.ts)."""
+
+    key: Literal["just_enough", "balanced", "with_margin"]
+    runs_per_week: int = Field(ge=1, le=14)
+    peak_weekly_meters: float = Field(gt=0, le=300_000)
+    ramp: float = Field(ge=0, le=0.25)
+    hard_build: int = Field(ge=0, le=4)
+    hard_peak: int = Field(ge=0, le=4)
+
+
 class CampaignIn(BaseModel):
     # Empty: "Road to" the campaign's main goal
     name: Optional[str] = Field(default=None, max_length=200)
     start_date: Date
     end_date: Date
     notes: Optional[str] = None
+    scheme: Optional[SchemeIn] = None
     goal_ids: list[int] = []
 
 
@@ -89,6 +101,8 @@ class CampaignUpdate(BaseModel):
     start_date: Optional[Date] = None
     end_date: Optional[Date] = None
     notes: Optional[str] = None
+    # None takes the scheme away
+    scheme: Optional[SchemeIn] = None
     # When given, these are the campaign's goals (others are detached)
     goal_ids: Optional[list[int]] = None
 
@@ -387,7 +401,11 @@ def create_campaign(data: CampaignIn) -> dict:
                 raise HTTPException(status_code=422, detail="Name the campaign or give it a goal")
             name = road_to_name(main)
         campaign = Campaign(
-            name=name, start_date=data.start_date, end_date=data.end_date, notes=data.notes
+            name=name,
+            start_date=data.start_date,
+            end_date=data.end_date,
+            notes=data.notes,
+            scheme=data.scheme.model_dump() if data.scheme else None,
         )
         session.add(campaign)
         session.flush()
@@ -419,7 +437,7 @@ def update_campaign(campaign_id: int, data: CampaignUpdate) -> dict:
     with Session(engine) as session:
         campaign = _fetch_campaign(session, campaign_id)
         for key, value in data.model_dump(exclude_unset=True, exclude={"goal_ids"}).items():
-            if value is None and key != "notes":
+            if value is None and key not in ("notes", "scheme"):
                 raise HTTPException(status_code=422, detail=f"{key} cannot be empty")
             setattr(campaign, key, value)
         _validate_period(campaign.start_date, campaign.end_date)

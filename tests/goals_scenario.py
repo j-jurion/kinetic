@@ -215,6 +215,20 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     patch(f"/api/campaigns/{campaign['id']}", {"end_date": "2026-01-01"}, status=422)
     patch(f"/api/campaigns/{campaign['id']}", {"name": None}, status=422)
 
+    # A chosen scheme is kept as given, can be replaced and taken away; nonsense is refused
+    assert campaign["scheme"] is None
+    scheme = {"key": "balanced", "runs_per_week": 4, "peak_weekly_meters": 49500, "ramp": 0.07,
+              "hard_build": 1, "hard_peak": 2}
+    assert patch(f"/api/campaigns/{campaign['id']}", {"scheme": scheme})["scheme"] == scheme
+    detail = client.get(f"/api/campaigns/{campaign['id']}").json()
+    assert detail["scheme"] == scheme and detail["name"] == "Road to Rotterdam Marathon", detail
+    patch(f"/api/campaigns/{campaign['id']}", {"scheme": {**scheme, "key": "easy"}}, status=422)
+    patch(f"/api/campaigns/{campaign['id']}", {"scheme": {**scheme, "ramp": 0.5}}, status=422)
+    patch(f"/api/campaigns/{campaign['id']}", {"name": "Spring"})
+    assert client.get(f"/api/campaigns/{campaign['id']}").json()["scheme"] == scheme
+    assert patch(f"/api/campaigns/{campaign['id']}", {"scheme": None})["scheme"] is None
+    patch(f"/api/campaigns/{campaign['id']}", {"name": "Road to Rotterdam Marathon"})
+
     # A PR goal in a campaign counts efforts in the campaign's period
     pr = post("/api/goals", {"name": "Spring 5K", "kind": "pr", "distance_meters": 5000,
                              "target_seconds": 1260, "campaign_id": campaign["id"]})
