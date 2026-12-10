@@ -139,9 +139,11 @@ def write_sessions_fit(
     path: Path,
     sessions: list[tuple[str, float, float, float]],
     multisport_profile: bool = False,
+    session_fields: Optional[list[dict]] = None,
 ) -> Path:
     """A file with a GPS point every 10 s and one session per (sport, start offset, elapsed
-    seconds, timer seconds); sport "transition" is a transition session."""
+    seconds, timer seconds); sport "transition" is a transition session. ``session_fields``
+    adds fields to each session, e.g. ``{"sub_sport": 17, "pool_length": 25}``."""
     start = datetime(2026, 5, 10, 11, 0, tzinfo=timezone.utc)
     end = max(offset + elapsed for _, offset, elapsed, _ in sessions)
     writer = fit_writer.FitWriter()
@@ -154,10 +156,12 @@ def write_sessions_fit(
                      distance=t * 5.0)
     for index, (sport, offset, elapsed, timer) in enumerate(sessions):
         code = 3 if sport == "transition" else fit_writer.sport_codes(sport)[0]  # 3: transition
+        fields = {"sub_sport": 0, **(session_fields[index] if session_fields else {})}
         writer.write("session", timestamp=start + timedelta(seconds=offset + elapsed),
                      message_index=index, event=9, event_type=1,
-                     start_time=start + timedelta(seconds=offset), sport=code, sub_sport=0,
-                     total_elapsed_time=elapsed, total_timer_time=timer, total_distance=elapsed * 3)
+                     start_time=start + timedelta(seconds=offset), sport=code,
+                     total_elapsed_time=elapsed, total_timer_time=timer, total_distance=elapsed * 3,
+                     **fields)
     writer.write("activity", timestamp=start + timedelta(seconds=end), total_timer_time=end,
                  num_sessions=len(sessions), type=1 if multisport_profile else 0, event=26,
                  event_type=1)
