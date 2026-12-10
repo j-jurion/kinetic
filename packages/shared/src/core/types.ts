@@ -74,6 +74,8 @@ export interface BestEffortRow extends BestEffort {
   is_race: boolean
   elevation_gain_meters: number | null
   parent_sport: string | null
+  /** Swims: where the activity was (see Activity.swim_location); absent from older servers. */
+  swim_location?: 'pool' | 'open_water' | 'unknown' | null
 }
 
 export type GearKind = 'shoes' | 'bike' | 'other'
