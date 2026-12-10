@@ -202,7 +202,10 @@
 .perf-prediction-tile:hover { transform: none; }
 .perf-link { color: #a8681f; text-decoration: none; }
 .perf-link:hover, .perf-link:focus-visible { text-decoration: underline; }
-.perf-faster { color: #15803d; font-weight: 600; }
+/* The prediction against the PR: green when faster, red when slower */
+.perf-diff { font-size: 1.05rem; font-weight: 700; }
+.perf-diff--faster { color: #15803d; }
+.perf-diff--slower { color: #b91c1c; }
 .perf-pr-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
@@ -242,7 +245,8 @@
 }
 .perf-more:hover { text-decoration: underline; }
 .body--dark .perf-link, .body--dark .perf-more { color: #efd18e; }
-.body--dark .perf-faster { color: #4ade80; }
+.body--dark .perf-diff--faster { color: #4ade80; }
+.body--dark .perf-diff--slower { color: #f87171; }
 .body--dark .perf-pr-row { border-top-color: rgba(255, 255, 255, .08); }
 .body--dark .perf-pr-time { color: #f4cf7a; }
 .body--dark .perf-improvement { color: #4ade80; background: rgba(74, 222, 128, .12); }

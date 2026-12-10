@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Tooltip } from '@mui/material'
 import { Link } from 'react-router-dom'
 import { formatDate, formatDuration } from '@kinetic/shared/format'
@@ -16,6 +16,17 @@ const LANE_HEIGHT = 44
 export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campaign[]; goals: Goal[]; range: TimelineRange }) {
   const layout = useMemo(() => timelineLayout(campaigns, goals, new Date(), range), [campaigns, goals, range])
   const scroller = useRef<HTMLDivElement>(null)
+  // A campaign and its A goal are one thing: hovering either lights up both
+  const [hovered, setHovered] = useState<number | null>(null)
+  const hoverProps = (campaignId: number | null) =>
+    campaignId === null
+      ? {}
+      : {
+          onMouseEnter: () => setHovered(campaignId),
+          onMouseLeave: () => setHovered(null),
+          onFocus: () => setHovered(campaignId),
+          onBlur: () => setHovered(null),
+        }
   // On a narrow screen the timeline scrolls sideways: start with today in the middle
   const today = layout?.today ?? null
   useEffect(() => {
@@ -63,7 +74,8 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
               >
                 <Link
                   to={`/campaigns/${c.id}`}
-                  className={`timeline-bar timeline-bar--${bar.state} ${finished && bar.status ? `timeline-bar--${bar.status}` : ''}`}
+                  className={`timeline-bar timeline-bar--${bar.state} ${finished && bar.status ? `timeline-bar--${bar.status}` : ''} ${hovered === c.id ? 'timeline-bar--hover' : ''}`}
+                  {...hoverProps(c.id)}
                   style={{ left: `${bar.left}%`, width: `${bar.width}%`, top: bar.lane * LANE_HEIGHT + 8 }}
                 >
                   {bar.state === 'active' && <span className="timeline-bar-progress" style={{ width: `${bar.fraction * 100}%` }} />}
@@ -75,8 +87,10 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
           {layout.markers.map((m) => {
             const g = m.goal
             const target = `/goals/${g.id}`
+            const campaignId = g.priority === 'A' ? g.campaign_id : null
             const props = {
-              className: `timeline-marker timeline-marker--${g.priority} timeline-marker--${g.status}`,
+              ...hoverProps(campaignId),
+              className: `timeline-marker timeline-marker--${g.priority} timeline-marker--${g.status} ${campaignId !== null && hovered === campaignId ? 'timeline-marker--hover' : ''}`,
               style: { left: `${m.left}%`, top: m.lane * LANE_HEIGHT + LANE_HEIGHT / 2 },
               'aria-label': g.name,
             }

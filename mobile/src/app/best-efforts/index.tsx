@@ -18,6 +18,7 @@ import {
   sportLabel,
 } from '@kinetic/shared/format'
 import { formatImprovement, PREDICTION_TARGETS, recordTimeline, sameDistance } from '@kinetic/shared/performance'
+import { signedDuration } from '@kinetic/shared/goals'
 import { HISTORY_WEEKS, methodAvailability, predictionHistory, predictRaceTimes } from '@kinetic/shared/predictionMethods'
 import { predictionChart } from '@kinetic/shared/charts/campaigns'
 import type { PowerSport } from '@kinetic/shared/performance'
@@ -104,18 +105,23 @@ function RacePredictor({ efforts, sport }: { efforts: BestEffortRow[]; sport: st
         <View>
           {[race].map(({ target, prediction, record }) => {
             const { seconds, source, weeklyMeters } = prediction
-            const margin = record ? record.duration_seconds - seconds : null
+            // Against the PR: negative is faster
+            const diff = record ? Math.round(seconds - record.duration_seconds) : null
             return (
               <Card key={target} style={{ gap: 4 }}>
                 <T style={{ fontSize: 12, fontWeight: '700', color: GOLD_TEXT }}>{distanceLabel(target, sport)}</T>
-                <T style={{ fontSize: 22, fontWeight: '800' }}>{formatDuration(Math.round(seconds))}</T>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+                  <T style={{ fontSize: 22, fontWeight: '800' }}>{formatDuration(Math.round(seconds))}</T>
+                  {diff !== null && (
+                    <T style={{ fontSize: 15, fontWeight: '700', color: diff < 0 ? c.positiveText : diff > 0 ? c.negative : c.muted }}>
+                      {signedDuration(diff)}
+                    </T>
+                  )}
+                </View>
                 <Caption>{formatPace(target, seconds, sport)}</Caption>
                 <Pressable onPress={() => record && router.push(`/activity/${record.activity_id}`)} disabled={!record} accessibilityRole="link">
                   <Caption>Current PR: {record ? formatDuration(record.duration_seconds) : 'none yet'}</Caption>
                 </Pressable>
-                {margin !== null && Math.round(margin) > 0 && (
-                  <T style={{ fontSize: 12, color: c.positiveText }}>Prediction is {formatImprovement(margin).slice(1)} faster than your PR</T>
-                )}
                 {source ? (
                   <Pressable onPress={() => router.push(`/activity/${source.activity_id}`)} accessibilityRole="link">
                     <Caption>

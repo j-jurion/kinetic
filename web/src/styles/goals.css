@@ -67,7 +67,7 @@
   border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
   transition: box-shadow .15s ease, transform .15s ease;
 }
-.timeline-bar:hover, .timeline-bar:focus-visible { box-shadow: var(--card-shadow-hover); transform: translateY(-1px); z-index: 2; }
+.timeline-bar:hover, .timeline-bar:focus-visible, .timeline-bar--hover { box-shadow: var(--card-shadow-hover); transform: translateY(-1px); z-index: 2; }
 .timeline-bar--upcoming { background: transparent; border-style: dashed; }
 .timeline-bar--finished { background: color-mix(in srgb, var(--grey-5) 18%, var(--surface)); border-color: var(--border); }
 .timeline-bar--finished.timeline-bar--achieved { background: color-mix(in srgb, #22c55e 20%, var(--surface)); border-color: rgba(34, 197, 94, .45); }
@@ -88,7 +88,7 @@
 /* The outcome fills the marker, so its priority colour stays */
 .timeline-marker--achieved { background: color-mix(in srgb, var(--positive) 30%, var(--surface)); }
 .timeline-marker--missed { background: color-mix(in srgb, var(--negative) 25%, var(--surface)); }
-.timeline-marker:hover, .timeline-marker:focus-visible { transform: translate(-50%, -50%) scale(1.12); }
+.timeline-marker:hover, .timeline-marker:focus-visible, .timeline-marker--hover { transform: translate(-50%, -50%) scale(1.12); }
 .timeline-today { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--negative); z-index: 4; pointer-events: none; }
 .timeline-today-label {
   position: absolute; bottom: 2px; transform: translateX(-50%); z-index: 1; padding: 0 4px; border-radius: 4px;
@@ -108,7 +108,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .timeline-bar, .timeline-marker { transition: none; }
-  .timeline-bar:hover, .timeline-marker:hover { transform: none; }
+  .timeline-bar:hover, .timeline-marker:hover, .timeline-bar--hover, .timeline-marker--hover { transform: none; }
 }
 
 /* ── Hooks into other pages ────────────────────────────────────────────── */

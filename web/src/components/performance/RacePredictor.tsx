@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { distanceLabel, formatDate, formatDuration, formatPace } from '@kinetic/shared/format'
-import { formatImprovement, PREDICTION_TARGETS, sameDistance } from '@kinetic/shared/performance'
+import { PREDICTION_TARGETS, sameDistance } from '@kinetic/shared/performance'
+import { signedDuration } from '@kinetic/shared/goals'
 import { HISTORY_WEEKS, methodAvailability, predictionHistory, predictRaceTimes } from '@kinetic/shared/predictionMethods'
 import type { PredictedRace } from '@kinetic/shared/predictionMethods'
 import { predictionChart } from '@kinetic/shared/charts/campaigns'
@@ -18,15 +19,25 @@ const MARATHON = 42195
 function PredictionTile({ race, sport }: { race: PredictedRace; sport: string }) {
   const { target, prediction, record } = race
   const { seconds, source, weeklyMeters } = prediction
-  // Positive when the prediction beats the record
-  const margin = record ? record.duration_seconds - seconds : null
+  // Against the PR: negative is faster
+  const diff = record ? Math.round(seconds - record.duration_seconds) : null
   return (
     <div className="card w-full q-pa-md trophy-tile perf-prediction-tile">
       <div className="row items-center no-wrap gap-2 trophy-tile-heading">
         <Icon name="timer" size={18} className="trophy-record-icon shrink-0" />
         <span className="trophy-record-label">{distanceLabel(target, sport)}</span>
       </div>
-      <div className="trophy-value q-mt-sm">{formatDuration(Math.round(seconds))}</div>
+      <div className="row items-baseline gap-3 q-mt-sm">
+        <div className="trophy-value">{formatDuration(Math.round(seconds))}</div>
+        {diff !== null && (
+          <span
+            className={`perf-diff ${diff < 0 ? 'perf-diff--faster' : diff > 0 ? 'perf-diff--slower' : 'text-grey-6'}`}
+            title={diff < 0 ? 'Faster than your PR' : diff > 0 ? 'Slower than your PR' : 'Same as your PR'}
+          >
+            {signedDuration(diff)}
+          </span>
+        )}
+      </div>
       <div className="row items-center gap-2 q-mt-sm">
         <span className="trophy-detail">{formatPace(target, seconds, sport)}</span>
       </div>
@@ -42,11 +53,6 @@ function PredictionTile({ race, sport }: { race: PredictedRace; sport: string })
             <span className="text-caption trophy-date">none yet</span>
           )}
         </div>
-        {margin !== null && Math.round(margin) > 0 && (
-          <div className="text-caption perf-faster q-mt-xs">
-            Prediction is {formatImprovement(margin).slice(1)} faster than your PR
-          </div>
-        )}
         <div className="text-caption trophy-date q-mt-xs">
           {source ? (
             <>
