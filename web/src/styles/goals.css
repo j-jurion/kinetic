@@ -136,3 +136,41 @@
 .suggested-session { padding: 8px 0; border-top: 1px solid var(--card-border); }
 .suggested-session--done .text-weight-medium { text-decoration: line-through; text-decoration-color: var(--text-muted); }
 .suggested-week-campaign { color: inherit; }
+
+/* ── Schemes ───────────────────────────────────────────────────────────── */
+.schemes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.scheme-card { gap: 10px; border-top: 3px solid var(--border); }
+.scheme-card--on_track { border-top-color: var(--positive); }
+.scheme-card--stretch { border-top-color: #f59e0b; }
+.scheme-card--unlikely { border-top-color: var(--negative); }
+.scheme-card--chosen { box-shadow: 0 0 0 2px var(--primary); }
+.scheme-verdict--on_track { color: #15803d; background: rgba(34, 197, 94, .13); }
+.scheme-verdict--stretch { color: #b45309; background: rgba(245, 158, 11, .14); }
+.scheme-verdict--unlikely { color: #b91c1c; background: rgba(239, 68, 68, .12); }
+.body--dark .scheme-verdict--on_track { color: #86efac; }
+.body--dark .scheme-verdict--stretch { color: #fcd34d; }
+.body--dark .scheme-verdict--unlikely { color: #fca5a5; }
+.scheme-bars { display: flex; align-items: flex-end; gap: 2px; height: 56px; width: 100%; }
+.scheme-bar { flex: 1 1 0; min-width: 2px; border-radius: 2px 2px 0 0; opacity: .85; }
+.scheme-bar--light { opacity: .45; }
+.scheme-facts { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.scheme-notes { color: #b45309; }
+.body--dark .scheme-notes { color: #fcd34d; }
+.scheme-warning { color: #b91c1c; }
+.body--dark .scheme-warning { color: #fca5a5; }
+.scheme-choose { margin-top: auto !important; }
+.scheme-chosen { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 700px) { .scheme-chosen { grid-template-columns: minmax(0, 1fr); } }
+
+/* The lengths to choose from in the new-campaign dialog */
+.campaign-lengths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.campaign-length {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; text-align: left;
+  border: 1px solid var(--card-border); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; cursor: pointer;
+}
+.campaign-length:hover { border-color: var(--primary); }
+.campaign-length--on { border: 2px solid var(--primary); padding: 7px 9px; }
+.campaign-length-verdict--on_track { color: var(--positive); }
+.campaign-length-verdict--stretch { color: #b45309; }
+.body--dark .campaign-length-verdict--stretch { color: #fcd34d; }
+.campaign-length-verdict--unlikely { color: var(--negative); }

@@ -442,6 +442,22 @@ export interface Goal {
   result_date: string | null
 }
 
+/**
+ * How a campaign trains towards its main goal, chosen from the suggested schemes (see
+ * campaignSchemes.ts): the weekly suggestions follow it.
+ */
+export interface CampaignScheme {
+  key: 'just_enough' | 'balanced' | 'with_margin'
+  runs_per_week: number
+  /** Weekly running distance the build-up stops at. */
+  peak_weekly_meters: number
+  /** Weekly rise in base weeks; build weeks rise 2 points less. */
+  ramp: number
+  /** Hard sessions a week in build and in peak weeks. */
+  hard_build: number
+  hard_peak: number
+}
+
 /** A period of training towards goals (GET /api/campaigns). */
 export interface Campaign {
   id: number
@@ -449,6 +465,8 @@ export interface Campaign {
   start_date: string
   end_date: string
   notes: string | null
+  /** The chosen scheme, or null: then the suggestions follow the recent training. */
+  scheme: CampaignScheme | null
   created_at: string
   updated_at: string
   goals: Goal[]

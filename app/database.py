@@ -103,6 +103,8 @@ def create_db_and_tables() -> None:
                 )
         if "intensity" not in existing:
             _add_intensity_column(conn)
+        if "scheme" not in _columns(conn, "campaign"):
+            conn.execute(sqlalchemy.text("ALTER TABLE campaign ADD COLUMN scheme JSON"))
         _add_garmin_id_index(conn)
         conn.commit()
         _split_activity_kinds(conn)
