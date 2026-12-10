@@ -23,6 +23,7 @@ Each entry links to its pull request.
 - On the timeline, B goals are silver and C goals bronze ([#117](https://github.com/j-jurion/kinetic/pull/117))
 - The changelog has an entry for every pull request, and `CLAUDE.md` asks each new one to add its own ([#121](https://github.com/j-jurion/kinetic/pull/121))
 - Personal record goals are now "New best effort" goals ([#120](https://github.com/j-jurion/kinetic/pull/120))
+- Campaign weeks run Monday to Sunday: training proposals, phases and weekly totals follow calendar weeks, and suggested campaigns start on a Monday ([#128](https://github.com/j-jurion/kinetic/pull/128))
 - Once a scheme is chosen, all three stay visible, the other two dimmed ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - "Link a goal" is now "Add an existing goal", and the line under the campaign heading is gone ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - "Stop following" sits on the chosen scheme's card instead of under the cards ([#122](https://github.com/j-jurion/kinetic/pull/122))
