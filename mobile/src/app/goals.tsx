@@ -110,7 +110,7 @@ export default function GoalsScreen() {
 
       {allGoals.length === 0 && allCampaigns.length === 0 ? (
         <Empty icon="sports_score">
-          Set a goal — a race in a target time, or a personal record — then start a campaign towards it. Every activity in the
+          Set a goal — a race in a target time, or a new best effort — then start a campaign towards it. Every activity in the
           campaign&apos;s period counts towards it, and the race is linked as soon as it is synced.
         </Empty>
       ) : (

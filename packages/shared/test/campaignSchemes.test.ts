@@ -13,7 +13,9 @@ import {
   rangeText,
   hardText,
   mostWeeklyRunning,
+  chanceRangeText,
   pickedLength,
+  timeRangeText,
   sameScheme,
   schemeText,
   schemeWeeks,
@@ -267,6 +269,14 @@ describe('suggestCampaignLength', () => {
     expect(suggestCampaignLength(race({ sport: 'cycling' }), runner.activities, { today: TODAY })!.reason).toMatch(/not a running race/)
   })
 
+  it('tunes the length to a PR with a deadline as to a race', () => {
+    const pr = race({ kind: 'pr', distance_meters: 21097.5 })
+    const s = suggestCampaignLength(pr, runner.activities, { today: TODAY })!
+    expect(s.tailored).toBe(true)
+    expect(weeksOf(s)).toEqual(weeksOf(suggestCampaignLength(race(), runner.activities, { today: TODAY })!))
+    expect(suggestCampaignLength(race({ kind: 'pr', date: null }), runner.activities, { today: TODAY })!.reason).toMatch(/has no deadline yet/)
+  })
+
   it('suggests nothing after race day', () => {
     expect(suggestCampaignLength(race({ date: '2025-12-01' }), runner.activities, { today: TODAY })).toBeNull()
   })
@@ -275,10 +285,10 @@ describe('suggestCampaignLength', () => {
     const s = suggestCampaignLength(race(), runner.activities, { today: TODAY })!
     expect(s.tailored).toBe(true)
     expect(weeksOf(s)).toEqual([10, 12, 16])
-    expect(s.choices.map((c) => c.label)).toEqual(['Shorter', 'Suggested', 'Longer'])
+    expect(s.choices.map((c) => c.label)).toEqual(['Compact', 'Standard', 'Gradual'])
     expect(s.choices.every((c) => dayKey(c.end) === '2026-04-26' && c.start.getDay() === 1)).toBe(true)
     expect(dayKey(s.suggested.start)).toBe('2026-02-02')
-    expect(s.suggested.chance).toBeNull()
+    expect(s.suggested.schemes).toBeNull()
     expect(s.reason).toBe('The usual build-up for the distance.')
     expect(s.choices[0].text).toBe('Starts 2 weeks later: the least the distance takes.')
     expect(s.choices[2].text).toBe('4 weeks more to build up gradually: all the time there is.')
@@ -300,7 +310,7 @@ describe('suggestCampaignLength', () => {
     const s = suggestCampaignLength(race({ date: '2026-02-15' }), runner.activities, { today: TODAY })!
     expect(s.suggested.weeks).toBe(6)
     expect(weeksOf(s)).toEqual([4, 5, 6])
-    expect(s.choices.map((c) => c.label)).toEqual(['Shortest', 'Shorter', 'Suggested'])
+    expect(s.choices.map((c) => c.label)).toEqual(['Sharp', 'Compact', 'Standard'])
     expect(s.reason).toMatch(/^Only 6 weeks left/)
   })
 
@@ -308,10 +318,30 @@ describe('suggestCampaignLength', () => {
     const target = race({ target_seconds: 2 * 3600 + 5 * 60 })
     const s = suggestCampaignLength(target, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
     expect(s.suggested.weeks).toBe(12)
-    expect(s.suggested.verdict).toBe('on_track')
-    expect(s.suggested.chance!).toBeGreaterThanOrEqual(ON_TRACK_CHANCE)
-    expect(s.choices.every((c) => c.seconds !== null && c.chance !== null)).toBe(true)
+    expect(s.suggested.schemes!.committed.verdict).toBe('on_track')
+    expect(s.suggested.schemes!.committed.chance!).toBeGreaterThanOrEqual(ON_TRACK_CHANCE)
+    expect(s.choices.every((c) => c.schemes !== null)).toBe(true)
     expect(s.reason).toMatch(/on track for 2:05:00/)
+    expect(s.reason).toMatch(/From Steady to Ambitious, .* chance of 2:05:00\.$/)
+  })
+
+  it('shows the same chances as the schemes on the campaign page', () => {
+    const target = race({ target_seconds: 2 * 3600 + 5 * 60 })
+    const options = { efforts: runner.efforts, maxHr: 190, today: TODAY }
+    const s = suggestCampaignLength(target, runner.activities, options)!
+    for (const c of s.choices) {
+      const page = suggestSchemes({ start_date: dayKey(c.start), end_date: dayKey(c.end), goals: [target] }, target, runner.activities, options)!
+      const [steady, committed, ambitious] = page.schemes
+      expect(c.schemes!.steady.chance).toBeCloseTo(steady.chance!, 6)
+      expect(c.schemes!.committed.chance).toBeCloseTo(committed.chance!, 6)
+      expect(c.schemes!.ambitious.chance).toBeCloseTo(ambitious.chance!, 6)
+    }
+  })
+
+  it('writes a range of chances and times from Steady to Ambitious', () => {
+    expect(chanceRangeText({ steady: { chance: 0.4 }, ambitious: { chance: 0.75 } })).toBe('40–75%')
+    expect(chanceRangeText({ steady: { chance: 0.6 }, ambitious: { chance: 0.6 } })).toBe('60%')
+    expect(timeRangeText({ steady: { seconds: 6430 }, ambitious: { seconds: 6185 } })).toBe('1:47:10 – 1:43:05')
   })
 
   it('keeps a pick when the choices change', () => {
@@ -325,10 +355,10 @@ describe('suggestCampaignLength', () => {
   it('with an unreachable target: no longer than more weeks still help, and says so', () => {
     const fast = race({ target_seconds: 3600 + 30 * 60 })
     const s = suggestCampaignLength(fast, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
-    expect(s.suggested.verdict).toBe('unlikely')
-    const best = Math.max(...s.choices.map((c) => c.chance!))
-    expect(s.suggested.chance!).toBeGreaterThanOrEqual(best - 0.05)
-    expect(s.reason).toMatch(/chance of 1:30:00: unlikely\.$/)
+    expect(s.suggested.schemes!.committed.verdict).toBe('unlikely')
+    const best = Math.max(...s.choices.map((c) => c.schemes!.committed.chance!))
+    expect(s.suggested.schemes!.committed.chance!).toBeGreaterThanOrEqual(best - 0.05)
+    expect(s.reason).toMatch(/chance of 1:30:00: unlikely on Committed\.$/)
   })
 })
 

@@ -26,13 +26,13 @@
 // The schemes keep the campaign's dates and phases; the one chosen is stored on the campaign
 // (CampaignScheme) and the weekly suggestions follow it.
 
-import { campaignPeriod } from './goals'
+import { campaignPeriod, goalDayText } from './goals'
 import { campaignPhases } from './campaignTools'
 import type { PhaseName } from './campaignTools'
 import { backtest, calibrate, performanceHistory, projectFinish, projectionVerdict, targetChance } from './fitnessProjection'
 import type { Backtest, Calibration, Projection, ProjectionVerdict } from './fitnessProjection'
 import type { PredictionMethod } from './predictionMethods'
-import { parseDate } from './format'
+import { parseDate, parseDateInput } from './format'
 import { formatTimeInput } from './time'
 import {
   canSuggest,
@@ -557,6 +557,18 @@ export function hardText(scheme: Pick<CampaignScheme, 'hard_build' | 'hard_peak'
 /** "62%": a chance, never shown as 0% or 100%. */
 export const chanceText = (chance: number) => `${Math.round(Math.min(0.99, Math.max(0.01, chance)) * 100)}%`
 
+/** "1:47:10 – 1:43:05": the finish projected on Steady to that on Ambitious; one time when they agree. */
+export function timeRangeText(o: { steady: Pick<LengthOutcome, 'seconds'>; ambitious: Pick<LengthOutcome, 'seconds'> }): string {
+  const [a, b] = [formatTimeInput(Math.round(o.steady.seconds)), formatTimeInput(Math.round(o.ambitious.seconds))]
+  return a === b ? a : `${a} – ${b}`
+}
+
+/** "40–75%": the chance of the target on Steady to that on Ambitious; one figure when they agree. */
+export function chanceRangeText(o: { steady: Pick<LengthOutcome, 'chance'>; ambitious: Pick<LengthOutcome, 'chance'> }): string {
+  const [a, b] = [chanceText(o.steady.chance ?? 0), chanceText(o.ambitious.chance ?? 0)]
+  return a === b ? a : `${a.slice(0, -1)}–${b}`
+}
+
 /** Whether two schemes are the same (a suggestion and the chosen one). */
 export const sameScheme = (a: CampaignScheme | null, b: CampaignScheme | null) =>
   !!a &&
@@ -596,9 +608,16 @@ export const PLAIN_CAMPAIGN_WEEKS = [8, 12, 16]
 export type LengthKey = 'shorter' | 'suggested' | 'longer'
 
 export const LENGTH_LABELS: Record<LengthKey, string> = {
-  shorter: 'Shorter',
-  suggested: 'Suggested',
-  longer: 'Longer',
+  shorter: 'Compact',
+  suggested: 'Standard',
+  longer: 'Gradual',
+}
+
+/** A scheme played out over a length: its projected finish and chance of the target. */
+export interface LengthOutcome {
+  seconds: number
+  chance: number | null
+  verdict: ProjectionVerdict | null
 }
 
 /** One length to choose for a new campaign. */
@@ -610,10 +629,11 @@ export interface LengthChoice {
   end: Date
   /** What it means, in a sentence. */
   text: string
-  /** Balanced played out over this length; null without a target or a projection. */
-  seconds: number | null
-  chance: number | null
-  verdict: ProjectionVerdict | null
+  /**
+   * The campaign's schemes (the same search as on its page) played out over this length, lightest
+   * to most demanding; null without a target or a projection.
+   */
+  schemes: { steady: LengthOutcome; committed: LengthOutcome; ambitious: LengthOutcome } | null
 }
 
 export interface CampaignLength {
@@ -645,28 +665,26 @@ function plainLengths(today: Date, main: Goal | null): CampaignLength {
       start: monday,
       end: addDays(monday, weeks * 7 - 1),
       text: key === 'shorter' ? 'A short block with one clear focus.' : key === 'suggested' ? 'Room for a base, a build and a lighter week now and then.' : 'A long, gradual block.',
-      seconds: null,
-      chance: null,
-      verdict: null,
+      schemes: null,
     }
   })
   const why = !main
     ? 'Pick a goal to tune the length to it.'
     : !canSuggest(main)
-      ? `${main.name} is not a running race over a distance, so these are plain lengths from this week.`
-      : `${main.name} has no date yet, so these are plain lengths from this week.`
+      ? `${main.name} is not a running race or PR over a distance, so these are plain lengths from this week.`
+      : `${main.name} has no ${main.kind === 'pr' ? 'deadline' : 'date'} yet, so these are plain lengths from this week.`
   return { choices, suggested: choices[1], reason: why, tailored: false }
 }
 
 /**
  * Lengths to choose from for a new campaign, before it is made, shortest first.
  *
- * Towards a dated running race the campaign ends on race day, and the suggested length is the
+ * Towards a dated running race or PR the campaign ends on race day (the deadline), and the suggested length is the
  * usual build-up for the distance, longer when the running of late is far below the peak the
- * distance asks; with a target, the shortest length from there whose Balanced scheme is on
+ * distance asks; with a target, the shortest length from there whose Committed scheme is on
  * track for it (or, when none is, no longer than extra weeks still raise the chance). Next to
- * it: the least the distance takes, and a few weeks more (as far as there is time), each
- * played out to race day. Without such a race (no goal, no date, another sport): plain
+ * it: the least the distance takes, and a few weeks more (as far as there is time), each with
+ * its Steady, Committed and Ambitious schemes played out to race day. Without such a race (no goal, no date, another sport): plain
  * lengths from this week. Null once race day has passed.
  */
 export function suggestCampaignLength(
@@ -697,25 +715,31 @@ export function suggestCampaignLength(
   const preferred = Math.min(MAX_CAMPAIGN_WEEKS, Math.max(usual, needed), last)
   const usualText = needed > usual ? 'Time to build up your running' : 'The usual build-up for the distance'
 
-  // With a target: Balanced played out over a length, worked out once per length
+  // With a target: the schemes played out over a length, as the campaign page will show them,
+  // worked out once per length. The length is chosen on Committed.
   const target = goal.target_seconds
   const efforts = options.efforts ?? []
-  let project: (weeks: number) => { seconds: number | null; chance: number | null; verdict: ProjectionVerdict | null } = () => ({ seconds: null, chance: null, verdict: null })
+  type Outcomes = NonNullable<LengthChoice['schemes']>
+  let outcomes: (weeks: number) => Outcomes | null = () => null
   if (target && efforts.length) {
     const points = performanceHistory(activities, options.maxHr ?? null, today)
     const model = { calibration: calibrate(points), backtest: backtest(points) }
-    const cache = new Map<number, ReturnType<typeof project>>()
-    project = (weeks) => {
+    const cache = new Map<number, Outcomes | null>()
+    const outcome = (s: SuggestedScheme | undefined): LengthOutcome | null =>
+      s?.projection ? { seconds: s.projection.seconds, chance: s.chance, verdict: s.verdict } : null
+    outcomes = (weeks) => {
       if (!cache.has(weeks)) {
         const campaign = { start_date: dayKey(startFor(weeks)), end_date: dayKey(end), goals: [goal] }
-        const balanced = suggestSchemes(campaign, goal, activities, { ...options, model, quick: true })?.schemes.find((x) => x.scheme.key === 'balanced')
-        cache.set(weeks, { seconds: balanced?.projection?.seconds ?? null, chance: balanced?.chance ?? null, verdict: balanced?.verdict ?? null })
+        const schemes = suggestSchemes(campaign, goal, activities, { ...options, model })?.schemes ?? []
+        const [steady, committed, ambitious] = ['just_enough', 'balanced', 'with_margin'].map((k) => outcome(schemes.find((x) => x.scheme.key === k)))
+        cache.set(weeks, steady && committed && ambitious ? { steady, committed, ambitious } : null)
       }
       return cache.get(weeks)!
     }
   }
+  const project = (weeks: number) => outcomes(weeks)?.committed ?? { seconds: null, chance: null, verdict: null }
   const goalText = target ? formatTimeInput(target) : ''
-  const projected = (weeks: number) => project(weeks).seconds !== null
+  const projected = (weeks: number) => outcomes(weeks) !== null
 
   // The suggested length
   let weeks = preferred
@@ -745,8 +769,9 @@ export function suggestCampaignLength(
     }
   }
   if (available >= least && projected(weeks)) {
-    const p = project(weeks)
-    reason += ` About ${formatTimeInput(Math.round(p.seconds!))} is projected on race day, with a ${chanceText(p.chance ?? 0)} chance of ${goalText}${p.verdict === 'on_track' ? '' : `: ${p.verdict === 'unlikely' ? 'unlikely' : 'a stretch'}`}.`
+    const o = outcomes(weeks)!
+    const p = o.committed
+    reason += ` From Steady to Ambitious, ${timeRangeText(o)} is projected on ${goalDayText(goal)}, with a ${chanceRangeText(o)} chance of ${goalText}${p.verdict === 'on_track' ? '' : `: ${p.verdict === 'unlikely' ? 'unlikely' : 'a stretch'} on Committed`}.`
   }
 
   // Around it: the least the distance takes, and a few weeks more, as far as there is time
@@ -762,7 +787,6 @@ export function suggestCampaignLength(
   const sorted = [...lengths].sort((a, b) => a - b)
   const choices = sorted.map((w): LengthChoice => {
     const key: LengthKey = w === weeks ? 'suggested' : w < weeks ? 'shorter' : 'longer'
-    const p = project(w)
     const text =
       key === 'suggested'
         ? reason
@@ -771,14 +795,25 @@ export function suggestCampaignLength(
             ? 'Less than the distance takes: a short, sharp build-up.'
             : `Starts ${weeks - w} week${weeks - w === 1 ? '' : 's'} later${w === least ? ': the least the distance takes' : ''}.`
           : `${w - weeks} week${w - weeks === 1 ? '' : 's'} more to build up gradually${w === available ? ': all the time there is' : ''}.`
-    return { key, label: LENGTH_LABELS[key], weeks: w, start: startFor(w), end, text, seconds: p.seconds, chance: p.chance, verdict: p.verdict }
+    return { key, label: LENGTH_LABELS[key], weeks: w, start: startFor(w), end, text, schemes: outcomes(w) }
   })
   // Two on one side: tell them apart
   const shorter = choices.filter((c) => c.key === 'shorter')
-  if (shorter.length > 1) shorter[0].label = 'Shortest'
+  if (shorter.length > 1) shorter[0].label = 'Sharp'
   const longer = choices.filter((c) => c.key === 'longer')
-  if (longer.length > 1) longer[longer.length - 1].label = 'Longest'
+  if (longer.length > 1) longer[longer.length - 1].label = 'Unhurried'
   return { choices, suggested: choices.find((c) => c.key === 'suggested')!, reason, tailored: true }
+}
+
+/** The card next to the lengths for picking the first day by hand. */
+export const OWN_LENGTH_LABEL = 'Your own'
+
+/** Weeks from a first to a last day as the form holds them (dd-mm-yyyy), or null when they do not make a period. */
+export function formWeeks(start: string, end: string): number | null {
+  const a = parseDate(parseDateInput(start))
+  const b = parseDate(parseDateInput(end))
+  if (!a || !b || b < a) return null
+  return Math.max(1, Math.round((Math.round((b.getTime() - a.getTime()) / 86400000) + 1) / 7))
 }
 
 /**

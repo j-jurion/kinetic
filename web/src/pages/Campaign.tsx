@@ -4,7 +4,7 @@ import { Button, IconButton, LinearProgress, Tooltip } from '@mui/material'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format'
-import { campaignPeriod, campaignStateText, campaignWeeks, countdownText, daysUntil, goalsLoadError, goalSummary, mainGoal } from '@kinetic/shared/goals'
+import { campaignPeriod, campaignStateText, campaignWeeks, daysUntil, goalsLoadError, goalSummary, mainGoal } from '@kinetic/shared/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals'
 import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training'
 import { campaignVolumeChart, withPhaseBands } from '@kinetic/shared/charts/campaigns'
@@ -232,7 +232,6 @@ export function CampaignPage() {
 
   const phase = period.state === 'active' ? phaseOn(phases) : null
   const tuneUps = tuneUpRaces(campaign.activities, campaign.goals)
-  const countdown = main?.date && period.state !== 'finished' ? `${main.name} ${countdownText(daysUntil(main.date)).toLowerCase()}` : null
 
   const goalCard = (g: Goal) => (
     <GoalCard
@@ -265,7 +264,8 @@ export function CampaignPage() {
     <>
         <PageHeader
           icon="sports_score"
-          kicker={`Campaign · ${focus.kind === 'pr' ? 'Personal record' : 'Race'} · A goal`}
+          back={{ to: '/goals', label: 'Back to goals' }}
+          kicker={`Campaign · ${focus.kind === 'pr' ? 'New best effort' : 'Race'} · A goal`}
           title={focus.name}
           subtitle={goalSummary(focus) || undefined}
         >
@@ -278,11 +278,7 @@ export function CampaignPage() {
           Campaign · {campaignStateText(period)}
           {phase ? ` · ${phase.name}` : ''}
         </SectionHeading>
-        <div className="row items-center justify-between no-wrap gap-2 w-full">
-          <span className="text-body2 text-grey-6 min-w-0">
-            <b>{campaign.name}</b> · {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}
-            {countdown && <> · {countdown}</>}
-          </span>
+        <div className="row items-center justify-end no-wrap gap-2 w-full">
           <span className="row items-center no-wrap gap-1">{campaignActions}</span>
         </div>
 
@@ -324,7 +320,7 @@ export function CampaignPage() {
           Add a B or C goal
         </Button>
         <Button startIcon={<Icon name="link" size={18} />} onClick={() => setLinking(true)}>
-          Link a goal
+          Add an existing goal
         </Button>
       </div>
       <TuneUpRaces races={tuneUps} campaignId={campaign.id} onAdded={reload} />

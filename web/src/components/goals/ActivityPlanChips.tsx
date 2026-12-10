@@ -43,7 +43,7 @@ export function ActivityPlanChips({ activityId }: { activityId: number }) {
           key={`goal-${goal.id}`}
           to={`/goals/${goal.id}`}
           className={`plan-chip goal-status--${goal.status}`}
-          title={goal.kind === 'pr' ? 'Personal record goal' : 'Race goal'}
+          title={goal.kind === 'pr' ? 'New best effort goal' : 'Race goal'}
         >
           <Icon name={goal.kind === 'pr' ? 'emoji_events' : 'sports_score'} size={14} />
           {goalText(goal)}

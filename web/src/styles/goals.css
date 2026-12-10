@@ -156,7 +156,9 @@
 }
 .scheme-name { color: var(--scheme-color); font-size: 1.05rem; }
 .scheme-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--scheme-color); flex-shrink: 0; }
-.scheme-card--chosen { box-shadow: 0 0 0 2px var(--primary); }
+.scheme-card { transition: opacity .15s, filter .15s; }
+.scheme-card--muted { opacity: .8; filter: brightness(.72); }
+.scheme-card--muted:hover, .scheme-card--muted:focus-within { opacity: 1; filter: none; }
 .scheme-verdict--on_track { color: #15803d; background: rgba(34, 197, 94, .13); }
 .scheme-verdict--stretch { color: #b45309; background: rgba(245, 158, 11, .14); }
 .scheme-verdict--unlikely { color: #b91c1c; background: rgba(239, 68, 68, .12); }
@@ -172,11 +174,10 @@
 .scheme-warning { color: #b91c1c; }
 .body--dark .scheme-warning { color: #fca5a5; }
 .scheme-choose { margin-top: auto !important; }
-.scheme-chosen { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 700px) { .scheme-chosen { grid-template-columns: minmax(0, 1fr); } }
 
 /* The lengths to choose from in the new-campaign dialog */
-.campaign-lengths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.campaign-lengths { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+@media (max-width: 560px) { .campaign-lengths { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .campaign-length {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; text-align: left;
   border: 1px solid var(--card-border); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; cursor: pointer;

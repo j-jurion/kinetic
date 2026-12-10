@@ -133,7 +133,7 @@ def _validate_goal(session, goal: Goal) -> None:
         raise HTTPException(status_code=422, detail="A race goal needs a date")
     if goal.kind == GoalKind.pr:
         if goal.target_seconds is None:
-            raise HTTPException(status_code=422, detail="A PR goal needs a target time")
+            raise HTTPException(status_code=422, detail="A new best effort needs a target time")
         distances = {
             d for sport, ds in BEST_EFFORT_DISTANCES.items()
             if same_sport(goal.sport, sport) for d in ds
@@ -143,7 +143,7 @@ def _validate_goal(session, goal: Goal) -> None:
         ):
             raise HTTPException(
                 status_code=422,
-                detail="A PR goal needs one of the best-effort distances of its sport",
+                detail="A new best effort needs one of the best-effort distances of its sport",
             )
     if goal.campaign_id is not None:
         _fetch_campaign(session, goal.campaign_id)

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@mui/material'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
-import { goalsLoadError, goalSummary } from '@kinetic/shared/goals'
+import { goalDayText, goalsLoadError, goalSummary } from '@kinetic/shared/goals'
 import type { Campaign, Goal } from '@kinetic/shared/types'
 import { EmptyCard, LoadFailed } from '../components/fields'
 import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
@@ -81,7 +81,7 @@ function GoalWithoutCampaign({
 
   return (
     <>
-      <PageHeader icon="sports_score" kicker={`Campaign · ${goal.kind === 'pr' ? 'Personal record' : 'Race'}`} title={goal.name} subtitle={goalSummary(goal) || undefined}>
+      <PageHeader icon="sports_score" back={{ to: '/goals', label: 'Back to goals' }} kicker={`Campaign · ${goal.kind === 'pr' ? 'New best effort' : 'Race'}`} title={goal.name} subtitle={goalSummary(goal) || undefined}>
         <Button variant="outlined" startIcon={<Icon name="edit" size={18} />} onClick={() => setEditing(true)}>
           Edit goal
         </Button>
@@ -101,7 +101,7 @@ function GoalWithoutCampaign({
             {!open
               ? 'This goal had no training campaign.'
               : main
-                ? 'No training campaign towards this goal yet. A campaign plans the weeks up to it: phases, a scheme to train by, suggestions for every week and a projected finish. It ends on race day.'
+                ? `No training campaign towards this goal yet. A campaign plans the weeks up to it: phases, a scheme to train by, suggestions for every week and a projected finish. It ends on ${goalDayText(goal)}.`
                 : `A ${goal.priority} goal has no campaign of its own: it joins the campaign of an A goal whose period holds its date. Edit the goal to pick one.`}
           </span>
           {open && !main && (

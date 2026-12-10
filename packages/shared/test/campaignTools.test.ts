@@ -166,10 +166,11 @@ describe('predicted finish', () => {
     expect(points[0].seconds).toBeGreaterThan(points[points.length - 1].seconds)
     expect(points[points.length - 1].day).toEqual(at(2026, 3, 1))
   })
-  it('only predicts running races over a distance', () => {
+  it('only predicts running races and PRs over a distance', () => {
     expect(canPredict(goal())).toBe(true)
     expect(canPredict(goal({ sport: 'cycling' }))).toBe(false)
-    expect(canPredict(goal({ kind: 'pr' }))).toBe(false)
+    expect(canPredict(goal({ kind: 'pr' }))).toBe(true)
+    expect(canPredict(goal({ kind: 'pr', distance_meters: null }))).toBe(false)
     expect(predictionText(goal(), 11550)).toBe('Predicted 3h 12m 30s, 2:30 under target')
     const efforts = [effort(21097.5, 5400, '2026-02-15'), { ...effort(40000, 3600, '2026-02-15'), sport: 'cycling' } as BestEffortRow]
     expect(predictToday(goal(), efforts, at(2026, 3, 1))?.seconds).toBeCloseTo(5400 * 2 ** 1.06, -1)

@@ -138,9 +138,9 @@ export interface NoSuggestions {
 
 const RUNNING = new Set(['running', 'trail_running'])
 
-/** Whether a goal can lead suggested sessions: a running race over a distance. */
+/** Whether a goal can lead suggested sessions: a running race or PR over a distance. */
 export const canSuggest = (goal: Pick<Goal, 'kind' | 'sport' | 'distance_meters'> | null) =>
-  !!goal && goal.kind === 'race' && RUNNING.has(goal.sport) && !!goal.distance_meters
+  !!goal && RUNNING.has(goal.sport) && !!goal.distance_meters
 
 // ── Paces ────────────────────────────────────────────────────────────────────
 
@@ -251,7 +251,7 @@ export function suggestedWeek(
   const period = campaignPeriod(campaign, today)
   if (period.state !== 'active') return null
   if (!canSuggest(main)) {
-    return { kind: 'none', reason: 'Add a running race with a distance as the main goal to get suggested sessions for each week.' }
+    return { kind: 'none', reason: 'Make a running race or PR over a distance the main goal to get suggested sessions for each week.' }
   }
   const goal = main!
   const raceMeters = goal.distance_meters!
