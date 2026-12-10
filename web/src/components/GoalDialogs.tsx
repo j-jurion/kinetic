@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button, Chip, Dialog, DialogContent, InputAdornment, List, ListItemButton, ListItemText, MenuItem, TextField } from '@mui/material'
 import { api, qs } from '../lib/api'
 import { DateField } from './DateField'
-import { SPORTS, distanceLabel, formatDate, parseDateInput, sportLabel } from '@kinetic/shared/format'
+import { SPORTS, distanceLabel, formatDate, formatPace, parseDateInput, sportLabel } from '@kinetic/shared/format'
 import { OWN_LENGTH_LABEL, chanceRangeText, formWeeks, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
 import { methodFor } from '@kinetic/shared/predictionMethods'
 import { usePredictionChoice, useTandaEffect } from './MethodPicker'
@@ -11,6 +11,9 @@ import { effortSport } from '@kinetic/shared/campaignTools'
 import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
   allowedPriorities,
+  bestEffortName,
+  bestEffortTargets,
+  bestPerDistance,
   joinableCampaigns,
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
@@ -32,7 +35,7 @@ import {
 } from '@kinetic/shared/goals'
 import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
 import { invalidTime } from '@kinetic/shared/forms'
-import { TIME_RULE } from '@kinetic/shared/time'
+import { formatTimeInput, parseTimeInput, TIME_RULE } from '@kinetic/shared/time'
 import type { BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, TrainingOverview } from '@kinetic/shared/types'
 import { Toggle } from './ChartCard'
 import { useNotify } from './Notify'
@@ -51,7 +54,21 @@ interface GoalDialogProps {
   onSaved: (goal: Goal) => void
 }
 
-/** Set or edit a goal: a race in a target time, or a PR. */
+/** The best efforts of a sport's group (as on the Best Efforts page), while `active`; null while loading. */
+function useBestEfforts(active: boolean, sport: string): BestEffortRow[] | null {
+  const group = effortSport(sport)
+  const [efforts, setEfforts] = useState<{ group: string; rows: BestEffortRow[] } | null>(null)
+  useEffect(() => {
+    if (!active || efforts?.group === group) return
+    api
+      .get<BestEffortRow[]>(`/best-efforts${qs({ sport: group })}`)
+      .then((rows) => setEfforts({ group, rows }))
+      .catch(() => setEfforts({ group, rows: [] }))
+  }, [active, group, efforts])
+  return efforts?.group === group ? efforts.rows : null
+}
+
+/** Set or edit a goal: a race in a target time, or a new best effort. */
 export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, onSaved }: GoalDialogProps) {
   const notify = useNotify()
   const [form, setForm] = useState<GoalForm>(goalForm(null))
@@ -74,6 +91,13 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
   // Without a list (a goal set within a campaign) the campaign stays as given
   const chosenCampaign = !campaigns ? form.campaignId : joinable.some((c) => String(c.id) === form.campaignId) ? form.campaignId : ''
   const priorities = allowedPriorities(goal, chosenCampaign ? Number(chosenCampaign) : null)
+  // A new best effort: the bests to beat, and targets faster than the one picked
+  const efforts = useBestEfforts(open && isPr, form.sport)
+  const bests = useMemo(() => (efforts ? bestPerDistance(efforts, form.sport) : null), [efforts, form.sport])
+  const best = meters !== null ? (bests?.get(meters) ?? null) : null
+  const targets = best ? bestEffortTargets(best.duration_seconds) : []
+  const targetSeconds = form.targetMode === 'time' ? parseTimeInput(form.target) : null
+  const chooseTarget = (seconds: number) => setForm((f) => ({ ...f, targetMode: 'time', target: formatTimeInput(seconds), exactSeconds: null }))
 
   const setKind = (kind: GoalKind) =>
     setForm((f) => {
@@ -123,11 +147,13 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
         </div>
         <TextField
           label="Name"
-          placeholder={isPr ? 'Sub-20 5K' : 'Rotterdam Marathon'}
+          placeholder={isPr ? (meters && targetSeconds ? bestEffortName(meters, form.sport, targetSeconds) : 'Sub-20 5K') : 'Rotterdam Marathon'}
           value={form.name}
           onChange={(e) => set('name', e.target.value)}
+          helperText={isPr && !form.name.trim() && meters && targetSeconds ? `Leave empty for “${bestEffortName(meters, form.sport, targetSeconds)}”` : undefined}
           className="w-full"
           autoFocus
+          slotProps={{ inputLabel: { shrink: true } }}
         />
         <div className="row no-wrap w-full gap-3">
           <TextField select label="Sport" value={form.sport} onChange={(e) => set('sport', e.target.value)} className="flex-1">
@@ -137,21 +163,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
               </MenuItem>
             ))}
           </TextField>
-          {isPr ? (
-            <TextField
-              select
-              label="Distance"
-              value={meters ?? ''}
-              onChange={(e) => set('distance', distanceInput(Number(e.target.value), form.sport))}
-              className="flex-1"
-            >
-              {(PR_DISTANCES[form.sport] ?? []).map((d) => (
-                <MenuItem key={d} value={d}>
-                  {distanceLabel(d, form.sport)}
-                </MenuItem>
-              ))}
-            </TextField>
-          ) : (
+          {isPr ? null : (
             <TextField
               label="Distance"
               value={form.distance}
@@ -164,6 +176,30 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
             />
           )}
         </div>
+        {isPr && (
+          <div className="column gap-1 w-full">
+            <div className="text-caption text-grey-6">Which best effort to beat?</div>
+            <div className="campaign-lengths">
+              {(PR_DISTANCES[form.sport] ?? []).map((d) => {
+                const on = meters === d
+                const b = bests?.get(d)
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`campaign-length ${on ? 'campaign-length--on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() => set('distance', distanceInput(d, form.sport))}
+                  >
+                    <span className="text-caption text-weight-bold">{distanceLabel(d, form.sport)}</span>
+                    <span className="text-weight-bold">{!bests ? '…' : b ? formatTimeInput(b.duration_seconds) : '–'}</span>
+                    <span className="text-caption text-grey-6">{b ? formatPace(d, b.duration_seconds, form.sport) : bests ? 'No effort yet' : ''}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
         {!isPr && RACE_PRESETS[form.sport] && (
           <div className="row gap-2 w-full" style={{ marginTop: -8 }}>
             {RACE_PRESETS[form.sport].map(([label, d]) => (
@@ -206,6 +242,34 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
             />
           </div>
         </div>
+        {isPr && meters !== null && bests && (
+          <div className="column gap-1 w-full" style={{ marginTop: -8 }}>
+            {best ? (
+              <>
+                <div className="text-caption text-grey-6">
+                  Your best: {formatTimeInput(best.duration_seconds)} ({formatPace(meters, best.duration_seconds, form.sport)}) on {formatDate(best.date)}. Aim for:
+                </div>
+                <div className="row gap-2 w-full">
+                  {targets.map((t) => {
+                    const on = targetSeconds === t.seconds
+                    return (
+                      <Chip
+                        key={t.label}
+                        size="small"
+                        label={`${t.label} · ${formatTimeInput(t.seconds)} · ${formatPace(meters, t.seconds, form.sport)}`}
+                        variant={on ? 'filled' : 'outlined'}
+                        color={on ? 'primary' : 'default'}
+                        onClick={() => chooseTarget(t.seconds)}
+                      />
+                    )
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="text-caption text-grey-6">No {distanceLabel(meters, form.sport)} best effort yet: any time you set is a new best.</div>
+            )}
+          </div>
+        )}
         <div className="row no-wrap w-full gap-3">
           <DateField
             label={isPr ? 'Deadline (optional)' : 'Race date'}

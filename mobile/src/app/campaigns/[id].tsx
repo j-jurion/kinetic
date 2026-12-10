@@ -244,7 +244,7 @@ export default function CampaignScreen() {
         }}
       />
       <PageHeader
-        kicker={`Campaign · ${focus.kind === 'pr' ? 'Personal record' : 'Race'} · A goal`}
+        kicker={`Campaign · ${focus.kind === 'pr' ? 'New best effort' : 'Race'} · A goal`}
         title={focus.name}
         subtitle={goalSummary(focus) || undefined}
       />

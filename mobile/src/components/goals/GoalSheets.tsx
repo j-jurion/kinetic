@@ -2,7 +2,7 @@
 // (web/src/components/GoalDialogs.tsx), with the same form logic (packages/shared/src/goals.ts).
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Pressable, View } from 'react-native'
-import { SPORTS, distanceLabel, formatDate, parseDateInput, sportColor, sportLabel } from '@kinetic/shared/format'
+import { SPORTS, distanceLabel, formatDate, formatPace, parseDateInput, sportColor, sportLabel } from '@kinetic/shared/format'
 import { OWN_LENGTH_LABEL, chanceRangeText, formWeeks, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
 import { methodFor } from '@kinetic/shared/predictionMethods'
 import { usePredictionChoice, useTandaEffect } from '../MethodPicker'
@@ -12,6 +12,9 @@ import { effortSport } from '@kinetic/shared/campaignTools'
 import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
   allowedPriorities,
+  bestEffortName,
+  bestEffortTargets,
+  bestPerDistance,
   joinableCampaigns,
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
@@ -33,7 +36,7 @@ import {
 } from '@kinetic/shared/goals'
 import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
 import { invalidTime } from '@kinetic/shared/forms'
-import { TIME_RULE } from '@kinetic/shared/time'
+import { formatTimeInput, parseTimeInput, TIME_RULE } from '@kinetic/shared/time'
 import type { BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, TrainingOverview } from '@kinetic/shared/types'
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
@@ -41,7 +44,7 @@ import { useNotify } from '../Notify'
 import { Caption, Field, FilterChip, FormSheet, Select, T, Toggle, useColors } from '../ui'
 import { DateField } from '../DateField'
 
-/** Set or edit a goal: a race in a target time, or a PR. */
+/** Set or edit a goal: a race in a target time, or a new best effort. */
 const NO_CAMPAIGN = 'none'
 
 export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose, onSaved }: {
@@ -76,6 +79,16 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
   const isPr = form.kind === 'pr'
   const sports = isPr ? Object.keys(PR_DISTANCES) : SPORTS
   const meters = parseDistanceInput(form.distance, form.sport)
+  // A new best effort: the bests to beat (as on the Best Efforts screen), and targets faster than the one picked
+  const { data: efforts, error: effortsError } = useApi<BestEffortRow[]>(
+    visible && isPr ? `/best-efforts?sport=${encodeURIComponent(effortSport(form.sport))}` : null,
+  )
+  const bests = useMemo(() => (efforts ? bestPerDistance(efforts, form.sport) : effortsError ? new Map() : null), [efforts, effortsError, form.sport])
+  const best = meters !== null ? (bests?.get(meters) ?? null) : null
+  const targets = best ? bestEffortTargets(best.duration_seconds) : []
+  const targetSeconds = form.targetMode === 'time' ? parseTimeInput(form.target) : null
+  const autoName = isPr && meters && targetSeconds ? bestEffortName(meters, form.sport, targetSeconds) : null
+  const chooseTarget = (seconds: number) => setForm((f) => ({ ...f, targetMode: 'time', target: formatTimeInput(seconds), exactSeconds: null }))
 
   const setKind = (kind: GoalKind) =>
     setForm((f) => {
@@ -116,7 +129,8 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
           ['pr', GOAL_KIND_LABELS.pr],
         ]}
       />
-      <Field label="Name" placeholder={isPr ? 'Sub-20 5K' : 'Rotterdam Marathon'} value={form.name} onChangeText={(v) => set('name', v)} />
+      <Field label="Name" placeholder={isPr ? (autoName ?? 'Sub-20 5K') : 'Rotterdam Marathon'} value={form.name} onChangeText={(v) => set('name', v)} />
+      {!form.name.trim() && autoName && <Caption>Leave empty for “{autoName}”.</Caption>}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Select
           label="Sport"
@@ -124,14 +138,7 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
           options={sports.map((s): [string, string] => [s, sportLabel(s)])}
           onChange={(sport) => set('sport', sport)}
         />
-        {isPr ? (
-          <Select
-            label="Distance"
-            value={meters === null ? undefined : String(meters)}
-            options={(PR_DISTANCES[form.sport] ?? []).map((d): [string, string] => [String(d), distanceLabel(d, form.sport)])}
-            onChange={(d) => set('distance', distanceInput(Number(d), form.sport))}
-          />
-        ) : (
+        {isPr ? null : (
           <Field
             label={`Distance (${distanceUnit(form.sport)})`}
             keyboardType="decimal-pad"
@@ -141,6 +148,30 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
           />
         )}
       </View>
+      {isPr && (
+        <View style={{ gap: 6 }}>
+          <T muted style={{ fontWeight: '600' }}>Which best effort to beat?</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {(PR_DISTANCES[form.sport] ?? []).map((d) => {
+              const on = meters === d
+              const b = bests?.get(d)
+              return (
+                <Pressable
+                  key={d}
+                  onPress={() => set('distance', distanceInput(d, form.sport))}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  style={{ width: '31%', flexGrow: 1, gap: 2, padding: 8, borderRadius: 8, borderWidth: on ? 2 : 1, borderColor: on ? c.primary : c.cardBorder }}
+                >
+                  <T style={{ fontSize: 11, fontWeight: '700' }}>{distanceLabel(d, form.sport)}</T>
+                  <T style={{ fontWeight: '700' }}>{!bests ? '…' : b ? formatTimeInput(b.duration_seconds) : '–'}</T>
+                  <Caption>{b ? formatPace(d, b.duration_seconds, form.sport) : bests ? 'No effort yet' : ''}</Caption>
+                </Pressable>
+              )
+            })}
+          </View>
+        </View>
+      )}
       {!isPr && RACE_PRESETS[form.sport] && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {RACE_PRESETS[form.sport].map(([label, d]) => (
@@ -171,6 +202,28 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
           ]}
         />
       </View>
+      {isPr && meters !== null && bests && (
+        best ? (
+          <View style={{ gap: 6 }}>
+            <Caption>
+              Your best: {formatTimeInput(best.duration_seconds)} ({formatPace(meters, best.duration_seconds, form.sport)}) on {formatDate(best.date)}. Aim for:
+            </Caption>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {targets.map((t) => (
+                <FilterChip
+                  key={t.label}
+                  label={`${t.label} · ${formatTimeInput(t.seconds)}`}
+                  on={targetSeconds === t.seconds}
+                  color={sportColor(form.sport, c.primary)}
+                  onPress={() => chooseTarget(t.seconds)}
+                />
+              ))}
+            </View>
+          </View>
+        ) : (
+          <Caption>No {distanceLabel(meters, form.sport)} best effort yet: any time you set is a new best.</Caption>
+        )
+      )}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
         <DateField
           label={isPr ? 'Deadline (optional)' : 'Race date'}

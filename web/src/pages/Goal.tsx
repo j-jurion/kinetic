@@ -81,7 +81,7 @@ function GoalWithoutCampaign({
 
   return (
     <>
-      <PageHeader icon="sports_score" kicker={`Campaign · ${goal.kind === 'pr' ? 'Personal record' : 'Race'}`} title={goal.name} subtitle={goalSummary(goal) || undefined}>
+      <PageHeader icon="sports_score" kicker={`Campaign · ${goal.kind === 'pr' ? 'New best effort' : 'Race'}`} title={goal.name} subtitle={goalSummary(goal) || undefined}>
         <Button variant="outlined" startIcon={<Icon name="edit" size={18} />} onClick={() => setEditing(true)}>
           Edit goal
         </Button>

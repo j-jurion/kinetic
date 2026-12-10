@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bestEffortTargets,
+  bestPerDistance,
   goalDayText,
   allowedPriorities,
   joinableCampaigns,
@@ -26,7 +28,7 @@ import {
   timelineLayout,
 } from '../src/goals'
 import type { GoalForm } from '../src/goals'
-import type { Campaign, Goal } from '../src/types'
+import type { BestEffortRow, Campaign, Goal } from '../src/types'
 import { at } from './factories'
 
 let nextId = 1
@@ -236,9 +238,33 @@ describe('goal form', () => {
     expect(error(form({ distance: 'far' }))).toBe('The distance must be a number')
     expect(error(form({ target: '3:75' }))).toMatch(/M:SS/)
     expect(error(form({ targetMode: 'pace', target: '4:30' }))).toBe('A target pace needs a distance')
-    expect(error(form({ kind: 'pr', distance: '7' }))).toBe('Pick one of the best-effort distances for a PR goal')
-    expect(error(form({ kind: 'pr', distance: '5', date: '' }))).toBe('A PR goal needs a target time')
+    expect(error(form({ kind: 'pr', distance: '7' }))).toBe('Pick the best effort to beat')
+    expect(error(form({ kind: 'pr', distance: '5', date: '' }))).toBe('A new best effort needs a target time')
     expect(error(form({ kind: 'pr', distance: '5', date: '', target: '19:59' }))).toBeNull()
+  })
+})
+
+describe('new best efforts', () => {
+  const effort = (distance_meters: number, duration_seconds: number) => ({ distance_meters, duration_seconds, sport: 'running' }) as BestEffortRow
+
+  it('finds the fastest effort per best-effort distance', () => {
+    const bests = bestPerDistance([effort(5000, 1260), effort(5000, 1212), effort(10000, 2600), effort(7000, 2000)], 'running')
+    expect(bests.get(5000)?.duration_seconds).toBe(1212)
+    expect(bests.get(10000)?.duration_seconds).toBe(2600)
+    expect([...bests.keys()]).toEqual([5000, 10000])
+  })
+
+  it('suggests round targets faster than the best', () => {
+    expect(bestEffortTargets(1212).map((t) => t.seconds)).toEqual([1210, 1180, 1150])
+    expect(bestEffortTargets(1200).map((t) => t.seconds)).toEqual([1190, 1170, 1140])
+    expect(bestEffortTargets(5400).map((t) => t.seconds)).toEqual([5370, 5280, 5130])
+    expect(bestEffortTargets(200).map((t) => t.seconds)).toEqual([195, 195 - 5, 190 - 5])
+    expect(bestEffortTargets(1212).map((t) => t.label)).toEqual(['Beat it', 'A clear step', 'A big leap'])
+  })
+
+  it('names a new best effort after itself when left unnamed', () => {
+    const result = goalPayload(form({ kind: 'pr', name: '', distance: '5', date: '', target: '19:45' }))
+    expect('payload' in result && result.payload.name).toBe('5 km in 19:45')
   })
 })
 

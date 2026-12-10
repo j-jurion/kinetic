@@ -142,7 +142,7 @@ export function GoalsPage() {
         <EmptyCard icon="sports_score">
           <div className="column items-center gap-2">
             <span>
-              Set a goal — a race in a target time, or a personal record — then open it to start a campaign towards it. Every activity in
+              Set a goal — a race in a target time, or a new best effort — then open it to start a campaign towards it. Every activity in
               the campaign&apos;s period counts towards it, and the race is linked as soon as it is synced.
             </span>
             <Button variant="contained" size="small" onClick={() => setEditingGoal(null)}>

@@ -56,7 +56,7 @@ function GoalWithoutCampaign({ goal, onChanged }: { goal: Goal; onChanged: () =>
   return (
     <Screen onRefresh={onChanged}>
       <Stack.Screen options={{ title: 'Campaign' }} />
-      <PageHeader kicker={`Campaign · ${goal.kind === 'pr' ? 'Personal record' : 'Race'}`} title={goal.name} subtitle={goalSummary(goal) || undefined} />
+      <PageHeader kicker={`Campaign · ${goal.kind === 'pr' ? 'New best effort' : 'Race'}`} title={goal.name} subtitle={goalSummary(goal) || undefined} />
       <GoalCard
         goal={goal}
         onEdit={() => setEditing(true)}
