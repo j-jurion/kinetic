@@ -18,6 +18,7 @@ from sqlmodel import col, select
 
 from app.fit_parser import BEST_EFFORT_DISTANCES
 from app.models import (
+    GOAL_RECORDS,
     Activity,
     ActivityKind,
     BestEffort,
@@ -255,6 +256,25 @@ def pr_efforts(session, goal: Goal) -> list[tuple[BestEffort, Activity]]:
     return sorted(rows, key=lambda row: row[0].duration_seconds)
 
 
+def record_activity(session, goal: Goal) -> Optional[Activity]:
+    """The activity with the most of a record goal's record (climb or distance) in its period.
+
+    Multisport legs count for their own sport, as on the Best Efforts page.
+    """
+    field = GOAL_RECORDS.get(goal.record or "")
+    if field is None:
+        return None
+    column = col(getattr(Activity, field))
+    sports = [s for s in SportType if same_sport(goal.sport, s)]
+    stmt = select(Activity).where(col(Activity.sport).in_(sports)).where(column > 0)
+    start, end = goal_window(session, goal)
+    if start is not None:
+        stmt = stmt.where(col(Activity.date) >= start)
+    if end is not None:
+        stmt = stmt.where(col(Activity.date) < end)
+    return session.exec(stmt.order_by(column.desc()).limit(1)).first()
+
+
 def goal_status(session, goal: Goal, today: Optional[date] = None) -> dict:
     """Where a goal stands, for the API.
 
@@ -266,11 +286,13 @@ def goal_status(session, goal: Goal, today: Optional[date] = None) -> dict:
       was reached / its deadline passed without it;
     - ``done``: a race without a target time was run.
 
-    ``result_seconds`` is the race time or the fastest effort in the PR goal's period, and
-    ``result_activity_id`` the activity it comes from.
+    ``result_seconds`` is the race time or the fastest effort in the PR goal's period;
+    for a record goal ``result_amount`` is the most climbing or distance in one activity of
+    its period. ``result_activity_id`` is the activity either comes from.
     """
     today = today or date.today()
     result: Optional[float] = None
+    amount: Optional[float] = None
     result_activity_id: Optional[int] = None
     result_date: Optional[datetime] = None
     if goal.kind == GoalKind.race:
@@ -290,18 +312,28 @@ def goal_status(session, goal: Goal, today: Optional[date] = None) -> dict:
         else:
             status = "upcoming"
     else:
-        efforts = pr_efforts(session, goal)
-        if efforts:
-            effort, activity = efforts[0]
-            result, result_activity_id, result_date = (
-                effort.duration_seconds,
-                activity.id,
-                effort.date,
+        if goal.record:
+            best = record_activity(session, goal)
+            if best is not None:
+                amount = getattr(best, GOAL_RECORDS[goal.record])
+                result_activity_id, result_date = best.id, best.date
+            reached = (
+                amount is not None and goal.target_amount is not None
+                and amount >= goal.target_amount
             )
-        reached = (
-            result is not None and goal.target_seconds is not None
-            and result <= goal.target_seconds
-        )
+        else:
+            efforts = pr_efforts(session, goal)
+            if efforts:
+                effort, activity = efforts[0]
+                result, result_activity_id, result_date = (
+                    effort.duration_seconds,
+                    activity.id,
+                    effort.date,
+                )
+            reached = (
+                result is not None and goal.target_seconds is not None
+                and result <= goal.target_seconds
+            )
         _, end = goal_window(session, goal)
         if reached:
             status = "achieved"
@@ -312,6 +344,7 @@ def goal_status(session, goal: Goal, today: Optional[date] = None) -> dict:
     return {
         "status": status,
         "result_seconds": result,
+        "result_amount": amount,
         "result_activity_id": result_activity_id,
         "result_date": result_date.isoformat() if result_date else None,
     }

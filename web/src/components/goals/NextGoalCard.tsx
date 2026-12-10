@@ -1,7 +1,6 @@
 import { LinearProgress } from '@mui/material'
 import { Link } from 'react-router-dom'
-import { formatDuration } from '@kinetic/shared/format'
-import { campaignPeriod, campaignStateText, countdownText, daysUntil, goalSummary, targetPace } from '@kinetic/shared/goals'
+import { campaignPeriod, campaignStateText, countdownText, daysUntil, goalSummary, goalTargetText, targetPace } from '@kinetic/shared/goals'
 import type { Campaign, Goal } from '@kinetic/shared/types'
 import { GoalIcon } from './GoalCard'
 import '../../styles/goals.css'
@@ -19,6 +18,7 @@ export function NextGoalCard({ goal, sooner, campaigns, prediction }: {
   const days = goal.date ? daysUntil(goal.date) : null
   const pace = targetPace(goal)
   const summary = goalSummary(goal)
+  const target = goalTargetText(goal)
   return (
     <Link to={campaign ? `/campaigns/${campaign.id}` : '/goals'} className="card w-full card-link hover-shadow next-goal">
       <div className="row items-center no-wrap gap-3 w-full">
@@ -26,9 +26,9 @@ export function NextGoalCard({ goal, sooner, campaigns, prediction }: {
         <div className="column gap-0 min-w-0 flex-1">
           <span className="text-weight-bold text-body1">{goal.name}</span>
           {summary && <span className="text-caption text-grey-6">{summary}</span>}
-          {goal.target_seconds !== null && (
+          {target !== null && (
             <span className="text-caption text-grey-6">
-              Target <b>{formatDuration(goal.target_seconds)}</b>
+              Target <b>{target}</b>
               {pace && ` · ${pace}`}
             </span>
           )}

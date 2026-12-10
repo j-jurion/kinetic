@@ -2,13 +2,17 @@
 // (web/src/components/goals/GoalCard.tsx), with the same shared helpers.
 import { router } from 'expo-router'
 import { View } from 'react-native'
-import { formatDate, formatDuration, sportColor } from '@kinetic/shared/format'
+import { formatDate, sportColor } from '@kinetic/shared/format'
 import {
   GOAL_STATUS_LABELS,
   countdownText,
   daysUntil,
+  goalResultText,
   goalSummary,
+  goalTargetText,
   namesText,
+  recordAmountText,
+  recordMargin,
   PRIORITY_COLORS,
   signedDuration,
   targetMargin,
@@ -117,6 +121,9 @@ export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onUnlink,
   const c = useColors()
   const pace = targetPace(goal)
   const margin = targetMargin(goal)
+  const target = goalTargetText(goal)
+  const result = goalResultText(goal)
+  const ahead = recordMargin(goal)
   const days = goal.date ? daysUntil(goal.date) : null
   const open = goal.status === 'upcoming' || goal.status === 'awaiting'
   const summary = goalSummary(goal)
@@ -160,19 +167,26 @@ export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onUnlink,
       </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 20, rowGap: 8 }}>
-        {goal.target_seconds ? (
-          <Figure value={formatDuration(goal.target_seconds)} label={`Target${pace ? ` · ${pace}` : ''}`} />
+        {target ? (
+          <Figure value={target} label={`Target${pace ? ` · ${pace}` : ''}`} />
         ) : (
           <Figure value="—" label="No target time" color={c.muted} />
         )}
-        {goal.result_seconds !== null && (
+        {result !== null && (
           <Figure
-            value={formatDuration(goal.result_seconds)}
+            value={result}
             label={`${goal.kind === 'pr' ? 'Best so far' : 'Result'}${goal.result_date ? ` · ${formatDate(goal.result_date)}` : ''}`}
           />
         )}
         {margin !== null && (
           <Figure value={signedDuration(margin)} label={margin <= 0 ? 'Under target' : 'Over target'} color={margin <= 0 ? c.positiveText : c.negative} />
+        )}
+        {goal.record && ahead !== null && (
+          <Figure
+            value={ahead >= 0 ? `+${recordAmountText(goal.record, ahead, goal.sport)}` : recordAmountText(goal.record, -ahead, goal.sport)}
+            label={ahead >= 0 ? 'Beyond target' : 'To go'}
+            color={ahead >= 0 ? c.positiveText : undefined}
+          />
         )}
         {open && days !== null && <Figure value={countdownText(days)} label={goal.kind === 'pr' ? 'Deadline' : 'Race day'} />}
       </View>

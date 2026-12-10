@@ -1,13 +1,17 @@
 import { Button, IconButton, MenuItem, TextField, Tooltip } from '@mui/material'
 import type { MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { formatDate, formatDuration, sportColor } from '@kinetic/shared/format'
+import { formatDate, sportColor } from '@kinetic/shared/format'
 import {
   GOAL_STATUS_LABELS,
   countdownText,
   daysUntil,
+  goalResultText,
   goalSummary,
+  goalTargetText,
   namesText,
+  recordAmountText,
+  recordMargin,
   signedDuration,
   targetMargin,
   targetPace,
@@ -64,6 +68,9 @@ interface Props {
 export function GoalCard({ goal, showCampaign, link, onUnlink, onEdit, onDelete, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
   const pace = targetPace(goal)
   const margin = targetMargin(goal)
+  const target = goalTargetText(goal)
+  const result = goalResultText(goal)
+  const ahead = recordMargin(goal)
   const days = goal.date ? daysUntil(goal.date) : null
   const open = goal.status === 'upcoming' || goal.status === 'awaiting'
   const summary = goalSummary(goal)
@@ -137,9 +144,9 @@ export function GoalCard({ goal, showCampaign, link, onUnlink, onEdit, onDelete,
       </div>
 
       <div className="row items-end gap-6 w-full goal-numbers">
-        {goal.target_seconds ? (
+        {target ? (
           <div className="column gap-0">
-            <div className="goal-number">{formatDuration(goal.target_seconds)}</div>
+            <div className="goal-number">{target}</div>
             <div className="text-caption text-grey-6">Target{pace ? ` · ${pace}` : ''}</div>
           </div>
         ) : (
@@ -148,14 +155,10 @@ export function GoalCard({ goal, showCampaign, link, onUnlink, onEdit, onDelete,
             <div className="text-caption text-grey-6">No target time</div>
           </div>
         )}
-        {goal.result_seconds !== null && (
+        {result !== null && (
           <div className="column gap-0">
             <div className="goal-number">
-              {goal.result_activity_id ? (
-                <Link to={`/activity/${goal.result_activity_id}`}>{formatDuration(goal.result_seconds)}</Link>
-              ) : (
-                formatDuration(goal.result_seconds)
-              )}
+              {goal.result_activity_id ? <Link to={`/activity/${goal.result_activity_id}`}>{result}</Link> : result}
             </div>
             <div className="text-caption text-grey-6">
               {goal.kind === 'pr' ? 'Best so far' : 'Result'}
@@ -167,6 +170,14 @@ export function GoalCard({ goal, showCampaign, link, onUnlink, onEdit, onDelete,
           <div className="column gap-0">
             <div className={`goal-number ${margin <= 0 ? 'text-positive' : 'text-negative'}`}>{signedDuration(margin)}</div>
             <div className="text-caption text-grey-6">{margin <= 0 ? 'Under target' : 'Over target'}</div>
+          </div>
+        )}
+        {goal.record && ahead !== null && (
+          <div className="column gap-0">
+            <div className={`goal-number ${ahead >= 0 ? 'text-positive' : ''}`}>
+              {ahead >= 0 ? `+${recordAmountText(goal.record, ahead, goal.sport)}` : recordAmountText(goal.record, -ahead, goal.sport)}
+            </div>
+            <div className="text-caption text-grey-6">{ahead >= 0 ? 'Beyond target' : 'To go'}</div>
           </div>
         )}
         {open && days !== null && (

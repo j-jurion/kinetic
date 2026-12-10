@@ -409,6 +409,9 @@ export interface MapData {
 // ── Goals and campaigns ──────────────────────────────────────────────────────
 
 export type GoalKind = 'race' | 'pr'
+
+/** A new best effort that is not a time: the most climbing, or the longest distance, in one activity. */
+export type GoalRecord = 'elevation' | 'distance'
 export type GoalPriority = 'A' | 'B' | 'C'
 /**
  * upcoming: still to come or not reached yet · awaiting: race day passed, no race linked ·
@@ -424,6 +427,9 @@ export interface Goal {
   sport: string
   distance_meters: number | null
   target_seconds: number | null
+  /** A record goal (a new best effort without a distance): the record to beat and the metres to reach. */
+  record: GoalRecord | null
+  target_amount: number | null
   /** The race day (YYYY-MM-DD); for a PR goal an optional deadline. */
   date: string | null
   location: string | null
@@ -438,6 +444,8 @@ export interface Goal {
   status: GoalStatus
   /** The race time, or the fastest effort in a PR goal's period. */
   result_seconds: number | null
+  /** The most climbing or distance in one activity of a record goal's period, in metres. */
+  result_amount: number | null
   result_activity_id: number | null
   result_date: string | null
 }

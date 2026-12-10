@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Tooltip } from '@mui/material'
 import { Link } from 'react-router-dom'
 import { formatDate, formatDuration } from '@kinetic/shared/format'
-import { GOAL_STATUS_LABELS, goalSummary, timelineLayout } from '@kinetic/shared/goals'
+import { GOAL_STATUS_LABELS, goalResultText, goalSummary, timelineLayout } from '@kinetic/shared/goals'
 import type { TimelineRange } from '@kinetic/shared/goals'
 import type { Campaign, Goal } from '@kinetic/shared/types'
 import { Icon } from '../icons'
@@ -91,7 +91,7 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
                     {goalSummary(g)}
                     <br />
                     {GOAL_STATUS_LABELS[g.status]}
-                    {g.result_seconds !== null ? ` · ${formatDuration(g.result_seconds)}` : ''}
+                    {goalResultText(g) ? ` · ${goalResultText(g)}` : ''}
                   </div>
                 }
               >

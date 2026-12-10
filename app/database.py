@@ -105,6 +105,11 @@ def create_db_and_tables() -> None:
             _add_intensity_column(conn)
         if "scheme" not in _columns(conn, "campaign"):
             conn.execute(sqlalchemy.text("ALTER TABLE campaign ADD COLUMN scheme JSON"))
+        goal_columns = _columns(conn, "goal")
+        if "record" not in goal_columns:
+            conn.execute(sqlalchemy.text("ALTER TABLE goal ADD COLUMN record VARCHAR(9)"))
+        if "target_amount" not in goal_columns:
+            conn.execute(sqlalchemy.text("ALTER TABLE goal ADD COLUMN target_amount FLOAT"))
         _add_garmin_id_index(conn)
         conn.commit()
         _split_activity_kinds(conn)

@@ -5,7 +5,7 @@ import { distanceLabel, formatDate, formatDuration, formatPace, isSwimming, pars
 import { formatTimeInput, isValidTime, parseTimeInput, TIME_RULE } from './time'
 import { DISCIPLINES, addDays, discipline, startOfDay } from './training'
 import type { Discipline } from './training'
-import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalStatus } from './types'
+import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalRecord, GoalStatus } from './types'
 
 // ── Labels ───────────────────────────────────────────────────────────────────
 
@@ -18,6 +18,15 @@ export const GOAL_STATUS_LABELS: Record<GoalStatus, string> = {
 }
 
 export const GOAL_KIND_LABELS: Record<GoalKind, string> = { race: 'Race', pr: 'New best effort' }
+
+/** Records a new best effort can beat instead of a time, as on the Best Efforts page. */
+export const GOAL_RECORDS: GoalRecord[] = ['elevation', 'distance']
+export const GOAL_RECORD_LABELS: Record<GoalRecord, string> = { elevation: 'Most elevation', distance: 'Longest activity' }
+/** The activity field each record is about. */
+export const GOAL_RECORD_FIELDS: Record<GoalRecord, 'elevation_gain_meters' | 'distance_meters'> = {
+  elevation: 'elevation_gain_meters',
+  distance: 'distance_meters',
+}
 
 /** The colours of B and C goals, as medals (A takes the app's own colour). */
 export const PRIORITY_COLORS: Record<'B' | 'C', string> = { B: '#8e99a6', C: '#b07a4a' }
@@ -124,9 +133,9 @@ export function targetMargin(goal: Pick<Goal, 'target_seconds' | 'result_seconds
 }
 
 /** "Marathon · 12-04-2026 · Rotterdam": what a goal is, in one line. */
-export function goalSummary(goal: Pick<Goal, 'distance_meters' | 'sport' | 'date' | 'location' | 'kind'>): string {
+export function goalSummary(goal: Pick<Goal, 'distance_meters' | 'sport' | 'date' | 'location' | 'kind'> & { record?: GoalRecord | null }): string {
   return [
-    goal.distance_meters ? distanceLabel(goal.distance_meters, goal.sport) : '',
+    goal.record ? GOAL_RECORD_LABELS[goal.record] : goal.distance_meters ? distanceLabel(goal.distance_meters, goal.sport) : '',
     goal.date ? (goal.kind === 'pr' ? `by ${formatDate(goal.date)}` : formatDate(goal.date)) : '',
     goal.location ?? '',
   ]
@@ -296,6 +305,10 @@ export interface GoalForm {
    * second); cleared when the target is typed, so switching back and forth loses nothing.
    */
   exactSeconds: number | null
+  /** A new best effort that beats a record instead of a time, or null */
+  record: GoalRecord | null
+  /** The record's target: metres climbed, or km (m for swimming) */
+  amount: string
   /** dd-mm-yyyy */
   date: string
   location: string
@@ -314,6 +327,8 @@ export function goalForm(goal: Goal | null, campaignId: number | null = null): G
     targetMode: 'time',
     target: formatTimeInput(goal?.target_seconds),
     exactSeconds: null,
+    record: goal?.record ?? null,
+    amount: goal?.record && goal.target_amount ? recordInput(goal.record, goal.target_amount, goal.sport) : '',
     date: goal?.date ? formatDate(goal.date) : '',
     location: goal?.location ?? '',
     // A goal set within a campaign joins its A goal
@@ -391,11 +406,104 @@ export function bestEffortTargets(best: number): BestEffortTarget[] {
 /** The name a new best-effort goal gets when none is given: "5 km in 19:45". */
 export const bestEffortName = (meters: number, sport: string, seconds: number) => `${distanceLabel(meters, sport)} in ${formatTimeInput(seconds)}`
 
+// ── Record goals ─────────────────────────────────────────────────────────────
+
+/** A record in metres as shown: "850 m" climbed, "21.1 km" (or "3000 m" swum). */
+export function recordAmountText(record: GoalRecord, meters: number, sport: string): string {
+  if (record === 'elevation' || isSwimming(sport)) return `${Math.round(meters)} m`
+  return `${+(meters / 1000).toFixed(1)} km`
+}
+
+/** The unit a record's target is typed in. */
+export const recordUnit = (record: GoalRecord, sport: string) => (record === 'elevation' ? 'm' : distanceUnit(sport))
+
+/** A record's target as typed: metres climbed, or a distance in km (m for swimming). */
+export function recordInput(record: GoalRecord, meters: number, sport: string): string {
+  return record === 'elevation' ? String(Math.round(meters)) : distanceInput(meters, sport)
+}
+
+export function parseRecordInput(record: GoalRecord, text: string, sport: string): number | null {
+  if (record === 'distance') return parseDistanceInput(text, sport)
+  const value = Number(text.trim().replace(',', '.'))
+  return text.trim() && Number.isFinite(value) && value > 0 ? value : null
+}
+
+/** A target to beat a record with, in metres. */
+export interface RecordTarget {
+  label: string
+  meters: number
+}
+
+/** Record targets are rounded to this many metres. */
+function recordStep(record: GoalRecord, best: number, sport: string): number {
+  if (record === 'elevation') return best < 300 ? 10 : best < 1500 ? 50 : 100
+  if (isSwimming(sport)) return best < 2000 ? 100 : 500
+  return best < 20000 ? 1000 : best < 100000 ? 5000 : 10000
+}
+
+/**
+ * Targets beyond a record of `best` metres, each a round amount: just over it, about 10% more
+ * and about 25% more (a climb or a distance grows in bigger steps than a time shrinks).
+ */
+export function recordTargets(record: GoalRecord, best: number, sport: string): RecordTarget[] {
+  const step = recordStep(record, best, sport)
+  // The smallest multiple of the step strictly above `x`, and at least `x`
+  const above = (x: number) => Math.floor(x / step + 1e-9) * step + step
+  const atLeast = (x: number) => Math.ceil(x / step - 1e-9) * step
+  const beat = above(best)
+  const clear = Math.max(atLeast(best * 1.1), beat + step)
+  const leap = Math.max(atLeast(best * 1.25), clear + step)
+  return [
+    { label: 'Beat it', meters: beat },
+    { label: 'A clear step', meters: clear },
+    { label: 'A big leap', meters: leap },
+  ]
+}
+
+/** The name a record goal gets when none is given: "Climb 900 m in one go", "25 km in one go". */
+export function recordGoalName(record: GoalRecord, meters: number, sport: string): string {
+  const amount = recordAmountText(record, meters, sport)
+  return record === 'elevation' ? `Climb ${amount} in one go` : `${amount} in one go`
+}
+
+/** A goal's target as shown: a time, or a record's climb or distance; null without one. */
+export function goalTargetText(goal: Pick<Goal, 'record' | 'target_amount' | 'target_seconds' | 'sport'>): string | null {
+  if (goal.record) return goal.target_amount ? recordAmountText(goal.record, goal.target_amount, goal.sport) : null
+  return goal.target_seconds ? formatDuration(goal.target_seconds) : null
+}
+
+/** A goal's result as shown: the race time or fastest effort, or a record goal's best so far. */
+export function goalResultText(goal: Pick<Goal, 'record' | 'result_amount' | 'result_seconds' | 'sport'>): string | null {
+  if (goal.record) return goal.result_amount != null ? recordAmountText(goal.record, goal.result_amount, goal.sport) : null
+  return goal.result_seconds != null ? formatDuration(goal.result_seconds) : null
+}
+
+/** How many metres a record goal's best so far is beyond its target (negative: still to go), or null. */
+export function recordMargin(goal: Pick<Goal, 'record' | 'result_amount' | 'target_amount'>): number | null {
+  if (!goal.record || goal.result_amount == null || goal.target_amount == null) return null
+  return goal.result_amount - goal.target_amount
+}
+
+/**
+ * A new best effort form for a sport: its pick stays when the sport has it, else it is the
+ * sport's 5 km (its second best-effort distance), or the longest activity for a sport without
+ * best-effort distances.
+ */
+export function bestEffortPick(form: GoalForm, sport: string): GoalForm {
+  if (form.record) return { ...form, sport, exactSeconds: null }
+  const distances = PR_DISTANCES[sport] ?? []
+  const current = parseDistanceInput(form.distance, form.sport)
+  const distance = distances.find((d) => current !== null && Math.abs(d - current) < 0.5) ?? distances[1] ?? distances[0]
+  if (distance === undefined) return { ...form, sport, record: 'distance', exactSeconds: null }
+  return { ...form, sport, distance: distanceInput(distance, sport), exactSeconds: null }
+}
+
 /** The API body of a goal form, or what is wrong with it. */
 export function goalPayload(form: GoalForm): { payload: Record<string, unknown> } | { error: string } {
-  const distance = form.distance.trim() ? parseDistanceInput(form.distance, form.sport) : null
-  if (form.distance.trim() && distance === null) return { error: 'The distance must be a number' }
-  if (form.kind === 'pr' && !isPrDistance(distance, form.sport)) {
+  const record = form.kind === 'pr' ? form.record : null
+  const distance = !record && form.distance.trim() ? parseDistanceInput(form.distance, form.sport) : null
+  if (!record && form.distance.trim() && distance === null) return { error: 'The distance must be a number' }
+  if (form.kind === 'pr' && !record && !isPrDistance(distance, form.sport)) {
     return { error: 'Pick the best effort to beat' }
   }
   let date: string | null = null
@@ -407,7 +515,11 @@ export function goalPayload(form: GoalForm): { payload: Record<string, unknown> 
     return { error: 'A race goal needs the race date' }
   }
   let target: number | null = null
-  if (form.target.trim()) {
+  let amount: number | null = null
+  if (record) {
+    amount = parseRecordInput(record, form.amount, form.sport)
+    if (amount === null) return { error: record === 'elevation' ? 'Set how much to climb' : 'Set how far to go' }
+  } else if (form.target.trim()) {
     if (!isValidTime(form.target)) return { error: TIME_RULE }
     if (form.targetMode === 'pace') {
       if (!distance) return { error: 'A target pace needs a distance' }
@@ -416,9 +528,11 @@ export function goalPayload(form: GoalForm): { payload: Record<string, unknown> 
       target = parseTimeInput(form.target)
     }
   }
-  if (form.kind === 'pr' && !target) return { error: 'A new best effort needs a target time' }
+  if (form.kind === 'pr' && !record && !target) return { error: 'A new best effort needs a target time' }
   // A new best effort is named after itself when left empty
-  const name = form.name.trim() || (form.kind === 'pr' ? bestEffortName(distance!, form.sport, target!) : '')
+  const name =
+    form.name.trim() ||
+    (record ? recordGoalName(record, amount!, form.sport) : form.kind === 'pr' ? bestEffortName(distance!, form.sport, target!) : '')
   if (!name) return { error: 'Give the goal a name' }
   return {
     payload: {
@@ -427,6 +541,8 @@ export function goalPayload(form: GoalForm): { payload: Record<string, unknown> 
       sport: form.sport,
       distance_meters: distance,
       target_seconds: target,
+      record,
+      target_amount: amount,
       date,
       location: form.location.trim() || null,
       priority: form.priority,

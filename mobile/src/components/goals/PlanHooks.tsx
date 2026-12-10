@@ -10,6 +10,7 @@ import {
   countdownText,
   daysUntil,
   goalSummary,
+  goalTargetText,
   targetMargin,
   targetPace,
 } from '@kinetic/shared/goals'
@@ -103,6 +104,7 @@ export function NextGoalCard({ goal, sooner, campaigns, prediction }: {
   const days = goal.date ? daysUntil(goal.date) : null
   const pace = targetPace(goal)
   const summary = goalSummary(goal)
+  const target = goalTargetText(goal)
   return (
     <Card
       onPress={() => router.push(campaign ? `/campaigns/${campaign.id}` : '/goals')}
@@ -113,9 +115,9 @@ export function NextGoalCard({ goal, sooner, campaigns, prediction }: {
         <View style={{ flex: 1 }}>
           <T style={{ fontWeight: '700', fontSize: 16 }}>{goal.name}</T>
           {!!summary && <Caption>{summary}</Caption>}
-          {goal.target_seconds !== null && (
+          {target !== null && (
             <Caption>
-              Target {formatDuration(goal.target_seconds)}
+              Target {target}
               {pace ? ` · ${pace}` : ''}
             </Caption>
           )}
