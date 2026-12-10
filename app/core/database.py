@@ -76,6 +76,14 @@ def create_db_and_tables() -> None:
             conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN owner_id VARCHAR"))
         if "gear_id" not in existing:
             conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN gear_id INTEGER"))
+        if "swim_location" not in existing:
+            conn.execute(
+                sqlalchemy.text("ALTER TABLE activity ADD COLUMN swim_location VARCHAR(10)")
+            )
+        if "pool_length_meters" not in existing:
+            conn.execute(
+                sqlalchemy.text("ALTER TABLE activity ADD COLUMN pool_length_meters FLOAT")
+            )
         conn.execute(
             sqlalchemy.text("CREATE INDEX IF NOT EXISTS ix_activity_gear_id ON activity(gear_id)")
         )

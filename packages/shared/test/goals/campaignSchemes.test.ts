@@ -274,7 +274,7 @@ describe('suggestCampaignLength', () => {
     expect(usualCampaignWeeks(100000)).toEqual({ usual: 20, least: 16 })
   })
 
-  it('without a dated running race: three plain lengths from this week, and why', () => {
+  it('without a dated running or swimming race: three plain lengths from this week, and why', () => {
     const none = suggestCampaignLength(null, runner.activities, { today: day('2026-01-07') })!
     expect(none.tailored).toBe(false)
     expect(weeksOf(none)).toEqual([8, 12, 16])
@@ -283,7 +283,7 @@ describe('suggestCampaignLength', () => {
     expect(dayKey(none.suggested.end)).toBe('2026-03-29')
     expect(none.reason).toBe('Pick a goal to tune the length to it.')
     expect(suggestCampaignLength(race({ date: null }), runner.activities, { today: TODAY })!.reason).toMatch(/has no date yet/)
-    expect(suggestCampaignLength(race({ sport: 'cycling' }), runner.activities, { today: TODAY })!.reason).toMatch(/not a running race/)
+    expect(suggestCampaignLength(race({ sport: 'cycling' }), runner.activities, { today: TODAY })!.reason).toMatch(/not a running or swimming race/)
   })
 
   it('tunes the length to a PR with a deadline as to a race', () => {

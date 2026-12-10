@@ -81,6 +81,8 @@ def _best_effort_rows(
                 # Climb of the whole activity, not just the best-effort segment
                 "elevation_gain_meters": activity.elevation_gain_meters,
                 "parent_sport": parent.sport.value if (parent := parent_of(activity)) else None,
+                # Swims: pool or open water, whose times cannot be compared
+                "swim_location": activity.swim_location,
                 "badges": badges.get(activity.id, []),
             }
             for effort, activity in results

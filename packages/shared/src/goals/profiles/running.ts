@@ -247,6 +247,7 @@ export const RUNNING_PROFILE: SportProfile = {
   pastParticiple: 'run',
   volumeText: kmText,
   sessionsText: (count) => `${count} runs`,
+  predicts: true,
   minWeekMeters: MIN_WEEK_METERS,
   minSessions: MIN_RUNS,
   maxSessions: MAX_RUNS,

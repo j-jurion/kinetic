@@ -4,44 +4,44 @@ exports[`running suggestions stay as they are > campaign length without a runnin
 {
   "choices": [
     {
-      "end": "2026-01-25",
+      "end": "2026-04-26",
       "key": "shorter",
       "label": "Compact",
       "schemes": null,
-      "start": "2025-12-01",
-      "text": "A short block with one clear focus.",
-      "weeks": 8,
+      "start": "2026-03-16",
+      "text": "Starts 4 weeks later: the least the distance takes.",
+      "weeks": 6,
     },
     {
-      "end": "2026-02-22",
+      "end": "2026-04-26",
       "key": "suggested",
       "label": "Standard",
       "schemes": null,
-      "start": "2025-12-01",
-      "text": "Room for a base, a build and a lighter week now and then.",
-      "weeks": 12,
+      "start": "2026-02-16",
+      "text": "Time to build from 4000 m a week to about 5600 m, then peak and taper.",
+      "weeks": 10,
     },
     {
-      "end": "2026-03-22",
+      "end": "2026-04-26",
       "key": "longer",
       "label": "Gradual",
       "schemes": null,
-      "start": "2025-12-01",
-      "text": "A long, gradual block.",
-      "weeks": 16,
+      "start": "2026-01-19",
+      "text": "4 weeks more to build up gradually.",
+      "weeks": 14,
     },
   ],
-  "reason": "City Half is not a running race or PR over a distance, so these are plain lengths from this week.",
+  "reason": "Time to build from 4000 m a week to about 5600 m, then peak and taper.",
   "suggested": {
-    "end": "2026-02-22",
+    "end": "2026-04-26",
     "key": "suggested",
     "label": "Standard",
     "schemes": null,
-    "start": "2025-12-01",
-    "text": "Room for a base, a build and a lighter week now and then.",
-    "weeks": 12,
+    "start": "2026-02-16",
+    "text": "Time to build from 4000 m a week to about 5600 m, then peak and taper.",
+    "weeks": 10,
   },
-  "tailored": false,
+  "tailored": true,
 }
 `;
 
@@ -8337,14 +8337,46 @@ exports[`running suggestions stay as they are > suggested week from little runni
 exports[`running suggestions stay as they are > suggested week from little running, and without a goal or with a non-running one 2`] = `
 {
   "kind": "none",
-  "reason": "Make a running race or PR over a distance the main goal to get suggested sessions for each week.",
+  "reason": "Make a running or swimming race or PR over a distance the main goal to get suggested sessions for each week.",
 }
 `;
 
 exports[`running suggestions stay as they are > suggested week from little running, and without a goal or with a non-running one 3`] = `
 {
-  "kind": "none",
-  "reason": "Make a running race or PR over a distance the main goal to get suggested sessions for each week.",
+  "baselineMeters": 0,
+  "doneMeters": 0,
+  "end": "2026-01-26",
+  "extra": [],
+  "kind": "week",
+  "notes": [
+    "Base: 8% more than the 0 m a week of the last 4 weeks.",
+    "Little swimming in the last 4 weeks: start with 4000 m and build from there.",
+  ],
+  "paceSource": null,
+  "phase": "Base",
+  "plannedMeters": 4000,
+  "sessions": [
+    {
+      "detail": "2000 m at an easy, steady effort",
+      "done": null,
+      "maxPace": null,
+      "meters": 2000,
+      "minMeters": 1600,
+      "title": "Long swim",
+      "type": "long",
+    },
+    {
+      "detail": "2000 m at an easy, relaxed effort, with 8 × 50 m technique drills",
+      "done": null,
+      "maxPace": null,
+      "meters": 2000,
+      "minMeters": 1400,
+      "title": "Technique swim",
+      "type": "easy",
+    },
+  ],
+  "start": "2026-01-19",
+  "week": 3,
 }
 `;
 
