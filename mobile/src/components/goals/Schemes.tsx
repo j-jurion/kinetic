@@ -57,7 +57,7 @@ function WeekBars({ weeks, scale }: { weeks: SchemeWeek[]; scale: number }) {
 }
 
 /** One scheme: its projection against the target, its weeks and what it asks. */
-function SchemeCard({ s, target, chosen, muted, saving, onChoose, scale, day }: {
+function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale, day }: {
   s: SuggestedScheme
   /** The day trained for, in words: race day or the deadline. */
   day: string
@@ -67,6 +67,8 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, scale, day }: 
   muted: boolean
   saving: boolean
   onChoose?: () => void
+  /** Stop following this scheme (shown on the chosen one). */
+  onStop?: () => void
   /** The biggest week of the schemes shown, for the bars. */
   scale: number
 }) {
@@ -111,7 +113,14 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, scale, day }: 
         up to {Math.round(s.scheme.ramp * 100)}% more a week · {kmText(s.totalMeters)} in total to {day}
       </T>
       {s.notes.length > 0 && <T style={{ fontSize: 12, color: AMBER }}>{s.notes.join(' ')}</T>}
-      {onChoose && <Button title={chosen ? 'Your scheme' : 'Use this scheme'} variant={chosen ? 'outlined' : 'contained'} disabled={chosen || saving} onPress={onChoose} />}
+      {chosen ? (
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <Button title="Your scheme" variant="outlined" disabled onPress={() => {}} />
+          {onStop && <Button title="Stop following" variant="text" disabled={saving} onPress={onStop} />}
+        </View>
+      ) : (
+        onChoose && <Button title="Use this scheme" variant="contained" disabled={saving} onPress={onChoose} />
+      )}
     </Card>
   )
 }
@@ -208,6 +217,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
             muted={following && !isChosen}
             saving={saving}
             onChoose={() => save(x.scheme)}
+            onStop={() => save(null)}
             scale={scale}
           />
         )
@@ -218,7 +228,6 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         {`${RANGE_TEXT} `}
         On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase.
       </Caption>
-      {following && <Button title="Stop following the scheme" variant="text" disabled={saving} onPress={() => save(null)} />}
     </>
   )
 }

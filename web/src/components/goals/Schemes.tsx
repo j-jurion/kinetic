@@ -48,6 +48,7 @@ function SchemeCard({
   muted,
   saving,
   onChoose,
+  onStop,
   scale,
   day,
 }: {
@@ -60,6 +61,8 @@ function SchemeCard({
   muted: boolean
   saving: boolean
   onChoose?: () => void
+  /** Stop following this scheme (shown on the chosen one). */
+  onStop?: () => void
   /** The biggest week of the schemes shown, for the bars. */
   scale: number
 }) {
@@ -106,10 +109,23 @@ function SchemeCard({
         <li>{kmText(s.totalMeters)} in total to {day}</li>
       </ul>
       {s.notes.length > 0 && <div className="text-caption scheme-notes">{s.notes.join(' ')}</div>}
-      {onChoose && (
-        <Button variant={chosen ? 'outlined' : 'contained'} disabled={chosen || saving} onClick={onChoose} className="scheme-choose">
-          {chosen ? 'Your scheme' : 'Use this scheme'}
-        </Button>
+      {chosen ? (
+        <div className="row items-center gap-2 scheme-choose">
+          <Button variant="outlined" disabled>
+            Your scheme
+          </Button>
+          {onStop && (
+            <Button disabled={saving} onClick={onStop}>
+              Stop following
+            </Button>
+          )}
+        </div>
+      ) : (
+        onChoose && (
+          <Button variant="contained" disabled={saving} onClick={onChoose} className="scheme-choose">
+            Use this scheme
+          </Button>
+        )
       )}
     </div>
   )
@@ -218,6 +234,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
               muted={following && !isChosen}
               saving={saving}
               onChoose={() => save(x.scheme)}
+              onStop={() => save(null)}
               scale={scale}
             />
           )
@@ -229,13 +246,6 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         {`${RANGE_TEXT} `}
         On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase.
       </div>
-      {following && (
-        <div className="row gap-2">
-          <Button disabled={saving} onClick={() => save(null)}>
-            Stop following the scheme
-          </Button>
-        </div>
-      )}
     </>
   )
 }
