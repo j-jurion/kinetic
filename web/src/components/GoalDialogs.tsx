@@ -29,6 +29,7 @@ import {
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
   PR_DISTANCES,
+  isPrDistance,
   RACE_PRESETS,
   campaignForm,
   campaignPayload,
@@ -125,7 +126,10 @@ export function GoalDialog({ open, goal, campaignId = null, campaignSport = null
   const chosenCampaign = !campaigns ? form.campaignId : joinable.some((c) => String(c.id) === form.campaignId) ? form.campaignId : ''
   const priorities = allowedPriorities(goal, chosenCampaign ? Number(chosenCampaign) : null)
   // A new best effort: the bests to beat, and targets faster than the one picked
-  const efforts = useBestEfforts(open && isPr, form.sport)
+  // A race at one of the proposed distances gets the same suggestions, from the best effort there
+  const racePreset = !isPr && meters !== null && (RACE_PRESETS[form.sport] ?? []).some(([, d]) => d === meters) && isPrDistance(meters, form.sport)
+  const suggestsTime = isPr || racePreset
+  const efforts = useBestEfforts(open && suggestsTime, form.sport)
   const bests = useMemo(() => (efforts ? bestPerDistance(efforts, form.sport) : null), [efforts, form.sport])
   const best = meters !== null ? (bests?.get(meters) ?? null) : null
   const targets = best ? bestEffortTargets(best.duration_seconds) : []
@@ -336,7 +340,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaignSport = null
             />
           </div>
         </div>
-        {isPr && meters !== null && bests && (
+        {suggestsTime && meters !== null && bests && (
           <div className="column gap-1 w-full" style={{ marginTop: -8 }}>
             {best ? (
               <>
@@ -360,7 +364,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaignSport = null
                 </div>
               </>
             ) : (
-              <div className="text-caption text-grey-6">No {distanceLabel(meters, form.sport)} best effort yet: any time you set is a new best.</div>
+              <div className="text-caption text-grey-6">No {distanceLabel(meters, form.sport)} best effort yet{isPr ? ': any time you set is a new best' : ' to suggest a time from'}.</div>
             )}
           </div>
         )}

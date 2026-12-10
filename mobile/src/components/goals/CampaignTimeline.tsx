@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import { formatDate, sportColor } from '@kinetic/shared/format/format'
-import { GOAL_STATUS_LABELS, PRIORITY_COLORS, mainGoal, timelineLayout } from '@kinetic/shared/goals/goals'
+import { GOAL_STATUS_LABELS, MINOR_GOAL_COLOR, mainGoal, timelineLayout } from '@kinetic/shared/goals/goals'
 import type { TimelineBar, TimelineRange } from '@kinetic/shared/goals/goals'
 import type { ScrollViewInstance } from 'react-native'
 import type { Campaign, Goal } from '@kinetic/shared/core/types'
@@ -16,6 +16,9 @@ const LANE_HEIGHT = 44
 const AXIS_HEIGHT = 22
 /** Wide enough for bar labels to read; it scrolls sideways. */
 const WIDTH = 720
+
+/** B and C goals: plain grey, so only the A goals carry their sport's colour. */
+const MINOR = MINOR_GOAL_COLOR
 
 const pct = (n: number) => `${n}%` as const
 
@@ -93,9 +96,9 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
           {layout.markers.map((m) => {
             const g = m.goal
             const main = g.priority === 'A'
-            // Priority as medals: A in its sport's colour, B silver, C bronze, each smaller; the outcome fills the marker
+            // A in its sport's colour, B and C plain grey, each smaller; the outcome fills the marker
             const size = main ? 26 : g.priority === 'B' ? 21 : 17
-            const color = main ? sportColor(g.sport, c.primary) : PRIORITY_COLORS[g.priority as 'B' | 'C']
+            const color = main ? sportColor(g.sport, c.primary) : MINOR
             const fill = g.status === 'achieved' ? 'rgba(34, 197, 94, 0.3)' : g.status === 'missed' ? 'rgba(239, 68, 68, 0.25)' : c.card
             return (
               <Pressable

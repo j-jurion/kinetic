@@ -82,7 +82,7 @@ export function GoalCard({ goal, showCampaign, link, onUnlink, onEdit, onDelete,
   }
 
   return (
-    <div className={`card w-full goal-card goal-card--${goal.status}${link ? ' goal-card--link hover-shadow' : ''}`} onClick={link ? openGoal : undefined}>
+    <div className={`card w-full goal-card goal-card--${goal.status}${goal.priority !== 'A' ? ' goal-card--minor' : ''}${link ? ' goal-card--link hover-shadow' : ''}`} onClick={link ? openGoal : undefined}>
       <div className="row items-start no-wrap gap-3 w-full">
         <GoalIcon goal={goal} />
         <div className="column gap-0 min-w-0 flex-1">

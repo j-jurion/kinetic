@@ -31,6 +31,9 @@ export const GOAL_RECORD_FIELDS: Record<GoalRecord, 'elevation_gain_meters' | 'd
 /** The colours of B and C goals, as medals (A takes the app's own colour). */
 export const PRIORITY_COLORS: Record<'B' | 'C', string> = { B: '#8e99a6', C: '#b07a4a' }
 
+/** B and C goals where only A goals carry a colour: on the timeline and on upcoming goal cards (--timeline-minor on web). */
+export const MINOR_GOAL_COLOR = '#9ca3af'
+
 export const PRIORITY_LABELS: Record<GoalPriority, string> = {
   A: 'A — main goal',
   B: 'B — important',
