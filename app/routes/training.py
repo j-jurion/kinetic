@@ -25,6 +25,12 @@ def training_overview() -> dict:
     return metrics.overview()
 
 
+@router.get("/training/pending")
+def pending_activities() -> dict:
+    """How many activities still need analysing, without the rest of the overview."""
+    return {"pending": len(metrics.pending_ids())}
+
+
 @router.post("/training/analyse")
 def analyse_activities() -> StreamingResponse:
     """Compute the missing metrics of the account, streaming progress as JSON lines."""

@@ -5,7 +5,8 @@ import { AppleHealthSection, type AppleTokenInfo } from '../components/sync/Appl
 import { GarminSection, type GarminStatus } from '../components/sync/GarminSection'
 import { StravaSection } from '../components/sync/StravaSection'
 import { Icon } from '../components/icons'
-import { PageHeader } from '../components/PageHeader'
+import { PageHeader, SectionHeading } from '../components/PageHeader'
+import { AnalyseNow } from '../components/AnalyseNow'
 import { useNotify } from '../components/Notify'
 import { useBackgroundJobs } from '../lib/backgroundJobs'
 
@@ -36,6 +37,7 @@ export function SyncPage() {
   const platform: Platform = isPlatform(requested) ? requested : 'garmin'
   const [garmin, setGarmin] = useState<GarminStatus | null>(null)
   const [appleToken, setAppleToken] = useState<AppleTokenInfo | null | undefined>(undefined)
+  const [pending, setPending] = useState(0)
   const jobs = useBackgroundJobs()
   const running: Record<Platform, string | null> = {
     garmin: jobs.garmin.running ? 'Syncing…' : null,
@@ -48,6 +50,18 @@ export function SyncPage() {
     setGarmin(status)
     return status
   }, [])
+
+  const refreshPending = useCallback(() => {
+    api
+      .get<{ pending: number }>('/training/pending')
+      .then((r) => setPending(r.pending))
+      .catch(() => undefined)
+  }, [])
+  // Recounted after each import, which analyses its own activities but may leave some behind
+  const importing = jobs.garmin.running || jobs.apple.running || jobs.strava.running
+  useEffect(() => {
+    if (!importing) refreshPending()
+  }, [importing, refreshPending])
 
   useEffect(() => {
     refreshGarmin().catch((error) => notify((error as Error).message, 'error'))
@@ -113,6 +127,13 @@ export function SyncPage() {
         {platform === 'apple' && <AppleHealthSection onChange={setAppleToken} />}
         {platform === 'strava' && <StravaSection />}
       </div>
+
+      <SectionHeading icon="insights">Analysis</SectionHeading>
+      <span className="text-caption text-grey-6 w-full">
+        Imports analyse their activities as they come in. Analyse now computes whatever is still missing, for
+        instance after an import was stopped or a FIT file became available later.
+      </span>
+      <AnalyseNow pending={pending} onDone={refreshPending} always />
     </>
   )
 }
