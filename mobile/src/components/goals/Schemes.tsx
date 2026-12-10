@@ -77,7 +77,7 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, scale, day }: 
     <Card
       style={{
         gap: 8,
-        ...(muted ? { opacity: 0.55 } : {}),
+        ...(muted ? { opacity: 0.7 } : {}),
         borderTopWidth: 5,
         borderTopColor: SCHEME_COLORS[s.scheme.key],
       }}
