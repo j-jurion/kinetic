@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  goalDayText,
   allowedPriorities,
   joinableCampaigns,
   campaignForm,
@@ -238,6 +239,14 @@ describe('goal form', () => {
     expect(error(form({ kind: 'pr', distance: '7' }))).toBe('Pick one of the best-effort distances for a PR goal')
     expect(error(form({ kind: 'pr', distance: '5', date: '' }))).toBe('A PR goal needs a target time')
     expect(error(form({ kind: 'pr', distance: '5', date: '', target: '19:59' }))).toBeNull()
+  })
+})
+
+describe('goalDayText', () => {
+  it('names the day a campaign builds up to', () => {
+    expect(goalDayText(goal())).toBe('race day')
+    expect(goalDayText(goal({ kind: 'pr', date: '2026-06-30' }))).toBe('the deadline')
+    expect(goalDayText(goal({ kind: 'pr', date: null }))).toBe("the campaign's last day")
   })
 })
 

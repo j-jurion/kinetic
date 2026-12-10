@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Pressable, View } from 'react-native'
 import { SPORTS, distanceLabel, formatDate, parseDateInput, sportColor, sportLabel } from '@kinetic/shared/format'
-import { chanceText, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
+import { OWN_LENGTH_LABEL, chanceRangeText, formWeeks, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
 import { methodFor } from '@kinetic/shared/predictionMethods'
 import { usePredictionChoice, useTandaEffect } from '../MethodPicker'
 import type { CampaignLength, LengthChoice } from '@kinetic/shared/campaignSchemes'
+import type { ProjectionVerdict } from '@kinetic/shared/fitnessProjection'
 import { effortSport } from '@kinetic/shared/campaignTools'
 import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
@@ -22,6 +23,7 @@ import {
   distanceUnit,
   goalForm,
   goalPayload,
+  goalDayText,
   goalSummary,
   mainGoal,
   paceUnit,
@@ -31,7 +33,7 @@ import {
 } from '@kinetic/shared/goals'
 import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
 import { invalidTime } from '@kinetic/shared/forms'
-import { formatTimeInput, TIME_RULE } from '@kinetic/shared/time'
+import { TIME_RULE } from '@kinetic/shared/time'
 import type { BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, TrainingOverview } from '@kinetic/shared/types'
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
@@ -214,8 +216,8 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
 
 
 /**
- * Lengths to choose from for a new campaign (when `active`) towards `main`, from the training so
- * far; loading while the training of a dated running race is fetched.
+ * Lengths to choose from for a campaign (when `active`) towards `main`, from the training so far;
+ * loading while the training of a dated running race or PR is fetched.
  */
 function useCampaignLength(active: boolean, main: Goal | null): { length: CampaignLength | null; loading: boolean } {
   const tailored = active && !!main?.date && canSuggest(main)
@@ -252,6 +254,8 @@ export function CampaignSheet({ visible, campaign, goal = null, onClose, onSaved
   const [saving, setSaving] = useState(false)
   // The length picked from the suggestions
   const [pick, setPick] = useState<Pick<LengthChoice, 'key' | 'weeks'> | null>(null)
+  // The first day picked by hand instead
+  const [own, setOwn] = useState(false)
 
   useEffect(() => {
     if (!visible) return
@@ -261,10 +265,11 @@ export function CampaignSheet({ visible, campaign, goal = null, onClose, onSaved
     setForm(goalDay ? { ...f, end: formatDate(goalDay) } : f)
     setDatesTouched(!!campaign)
     setPick(null)
+    setOwn(false)
   }, [visible, campaign, goal])
 
   const main = campaign ? mainGoal(campaign.goals) : goal
-  const { length, loading: lengthLoading } = useCampaignLength(visible && !campaign, main)
+  const { length, loading: lengthLoading } = useCampaignLength(visible, main)
   // Until the dates are changed by hand, they follow the length picked
   const pickedChoice = length ? pickedLength(length, pick) : null
   const pickedStart = pickedChoice ? formatDate(pickedChoice.start) : null
@@ -275,9 +280,21 @@ export function CampaignSheet({ visible, campaign, goal = null, onClose, onSaved
   const chooseLength = (choice: LengthChoice) => {
     setPick({ key: choice.key, weeks: choice.weeks })
     setDatesTouched(false)
+    setOwn(false)
   }
-  const shown = length?.choices.find((x) => formatDate(x.start) === form.start && formatDate(x.end) === form.end) ?? null
-  const verdictColor = (v: LengthChoice['verdict']) => (v === 'on_track' ? c.positive : v === 'stretch' ? '#d97706' : c.negative)
+  const chooseOwn = () => {
+    setOwn(true)
+    setDatesTouched(true)
+  }
+  const matching = length?.choices.find((x) => formatDate(x.start) === form.start && formatDate(x.end) === form.end) ?? null
+  // Dates of none of the lengths (an existing campaign's, or typed in) are the own pick
+  const ownOn = own || (!!length && !matching)
+  const shown = ownOn ? null : matching
+  const ownWeeks = formWeeks(form.start, form.end)
+  // The date fields, while picking by hand or without lengths to pick from
+  const showDates = !lengthLoading && (ownOn || !length)
+  const cardStyle = (on: boolean) => ({ width: '48%' as const, flexGrow: 1, gap: 2, padding: 8, borderRadius: 8, borderWidth: on ? 2 : 1, borderColor: on ? c.primary : c.cardBorder })
+  const verdictColor = (v: ProjectionVerdict | null) => (v === 'on_track' ? c.positive : v === 'stretch' ? '#d97706' : c.negative)
 
   const setDate = (key: 'start' | 'end') => (value: string) => {
     setDatesTouched(true)
@@ -326,54 +343,54 @@ export function CampaignSheet({ visible, campaign, goal = null, onClose, onSaved
         onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
       />
       {!form.name.trim() && main && <Caption>Leave empty for “{roadToName(main)}”.</Caption>}
-      {!campaign && (
-        <View style={{ gap: 6 }}>
-          <T muted style={{ fontWeight: '600' }}>How long?</T>
-          {lengthLoading || !length ? (
-            <Caption>{lengthLoading ? 'Working out how long to train…' : `Race day of ${main?.name ?? 'this goal'} has passed.`}</Caption>
+      <View style={{ gap: 6 }}>
+        <T muted style={{ fontWeight: '600' }}>How long?</T>
+        {lengthLoading || !length ? (
+          <Caption>{lengthLoading ? 'Working out how long to train…' : `${main?.kind === 'pr' ? 'The deadline' : 'Race day'} of ${main?.name ?? 'this goal'} has passed.`}</Caption>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {length.choices.map((x) => {
+                const on = shown?.weeks === x.weeks
+                return (
+                  <Pressable
+                    key={x.weeks}
+                    onPress={() => chooseLength(x)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    style={cardStyle(on)}
+                  >
+                    <T style={{ fontSize: 11, fontWeight: '700' }}>{x.label}</T>
+                    <T style={{ fontWeight: '700' }}>{x.weeks} weeks</T>
+                    <Caption>{formatDate(x.start).slice(0, 5)} – {formatDate(x.end).slice(0, 5)}</Caption>
+                    {x.schemes && main?.target_seconds ? (
+                      <T style={{ fontSize: 11, color: verdictColor(x.schemes.committed.verdict) }}>{chanceRangeText(x.schemes)} chance</T>
+                    ) : null}
+                  </Pressable>
+                )
+              })}
+              <Pressable onPress={chooseOwn} accessibilityRole="button" accessibilityState={{ selected: ownOn }} style={cardStyle(ownOn)}>
+                <T style={{ fontSize: 11, fontWeight: '700' }}>{OWN_LENGTH_LABEL}</T>
+                <T style={{ fontWeight: '700' }}>{ownOn && ownWeeks ? `${ownWeeks} weeks` : 'Pick a day'}</T>
+                <Caption>Choose the first day</Caption>
+              </Pressable>
+            </View>
+            {!ownOn && <Caption>{shown && shown.key !== 'suggested' ? shown.text : length.reason}</Caption>}
+          </>
+        )}
+      </View>
+      {showDates && (
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <DateField label="First day" value={form.start} onChange={setDate('start')} style={{ flex: 1 }} />
+          {main?.date ? (
+            <View style={{ flex: 1 }}>
+              <Caption>Until {goalDayText(main)}, {formatDate(main.date)}</Caption>
+            </View>
           ) : (
-            <>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                {length.choices.map((x) => {
-                  const on = shown?.weeks === x.weeks
-                  return (
-                    <Pressable
-                      key={x.weeks}
-                      onPress={() => chooseLength(x)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: on }}
-                      style={{ flex: 1, gap: 2, padding: 8, borderRadius: 8, borderWidth: on ? 2 : 1, borderColor: on ? c.primary : c.cardBorder }}
-                    >
-                      <T style={{ fontSize: 11, fontWeight: '700' }}>{x.label}</T>
-                      <T style={{ fontWeight: '700' }}>{x.weeks} weeks</T>
-                      <Caption>{formatDate(x.start).slice(0, 5)} – {formatDate(x.end).slice(0, 5)}</Caption>
-                      {x.seconds !== null && (
-                        <T style={{ fontSize: 11, color: verdictColor(x.verdict) }}>
-                          {formatTimeInput(Math.round(x.seconds))}
-                          {x.chance !== null && main?.target_seconds ? ` · ${chanceText(x.chance)}` : ''}
-                        </T>
-                      )}
-                    </Pressable>
-                  )
-                })}
-              </View>
-              <Caption>{shown && shown.key !== 'suggested' ? shown.text : length.reason}</Caption>
-            </>
+            <DateField label="Last day" value={form.end} onChange={setDate('end')} style={{ flex: 1 }} />
           )}
         </View>
       )}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <DateField label="First day" value={form.start} onChange={setDate('start')} style={{ flex: 1 }} />
-        {main?.date ? (
-          <View style={{ flex: 1, justifyContent: 'center' }}>
-            <Caption>Last day</Caption>
-            <T>{formatDate(main.date)}, race day</T>
-            <Caption>Moves with the goal's date</Caption>
-          </View>
-        ) : (
-          <DateField label="Last day" value={form.end} onChange={setDate('end')} style={{ flex: 1 }} />
-        )}
-      </View>
       <Field label="Notes" value={form.notes} onChangeText={(v) => setForm((f) => ({ ...f, notes: v }))} multiline />
     </FormSheet>
   )

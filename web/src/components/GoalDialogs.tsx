@@ -3,7 +3,7 @@ import { Button, Chip, Dialog, DialogContent, InputAdornment, List, ListItemButt
 import { api, qs } from '../lib/api'
 import { DateField } from './DateField'
 import { SPORTS, distanceLabel, formatDate, parseDateInput, sportLabel } from '@kinetic/shared/format'
-import { chanceText, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
+import { OWN_LENGTH_LABEL, chanceRangeText, formWeeks, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
 import { methodFor } from '@kinetic/shared/predictionMethods'
 import { usePredictionChoice, useTandaEffect } from './MethodPicker'
 import type { CampaignLength, LengthChoice } from '@kinetic/shared/campaignSchemes'
@@ -22,6 +22,7 @@ import {
   distanceUnit,
   goalForm,
   goalPayload,
+  goalDayText,
   goalSummary,
   mainGoal,
   paceUnit,
@@ -31,7 +32,7 @@ import {
 } from '@kinetic/shared/goals'
 import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
 import { invalidTime } from '@kinetic/shared/forms'
-import { formatTimeInput, TIME_RULE } from '@kinetic/shared/time'
+import { TIME_RULE } from '@kinetic/shared/time'
 import type { BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, TrainingOverview } from '@kinetic/shared/types'
 import { Toggle } from './ChartCard'
 import { useNotify } from './Notify'
@@ -279,8 +280,8 @@ interface CampaignDialogProps {
 }
 
 /**
- * Lengths to choose from for a new campaign (when `active`) towards `main`, from the training so
- * far; loading while the training of a dated running race is fetched.
+ * Lengths to choose from for a campaign (when `active`) towards `main`, from the training so far;
+ * loading while the training of a dated running race or PR is fetched.
  */
 function useCampaignLength(active: boolean, main: Goal | null): { length: CampaignLength | null; loading: boolean } {
   const tailored = active && !!main?.date && canSuggest(main)
@@ -322,6 +323,8 @@ export function CampaignDialog({ open, campaign, goal = null, onClose, onSaved }
   const [saving, setSaving] = useState(false)
   // The length picked from the suggestions
   const [pick, setPick] = useState<Pick<LengthChoice, 'key' | 'weeks'> | null>(null)
+  // The first day picked by hand instead
+  const [own, setOwn] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -331,10 +334,11 @@ export function CampaignDialog({ open, campaign, goal = null, onClose, onSaved }
     setForm(goalDay ? { ...f, end: formatDate(goalDay) } : f)
     setDatesTouched(!!campaign)
     setPick(null)
+    setOwn(false)
   }, [open, campaign, goal])
 
   const main = campaign ? mainGoal(campaign.goals) : goal
-  const { length, loading: lengthLoading } = useCampaignLength(open && !campaign, main)
+  const { length, loading: lengthLoading } = useCampaignLength(open, main)
   // The length picked; until the dates are changed by hand, they follow it
   const pickedChoice = length ? pickedLength(length, pick) : null
   const pickedStart = pickedChoice ? formatDate(pickedChoice.start) : null
@@ -345,8 +349,19 @@ export function CampaignDialog({ open, campaign, goal = null, onClose, onSaved }
   const chooseLength = (choice: LengthChoice) => {
     setPick({ key: choice.key, weeks: choice.weeks })
     setDatesTouched(false)
+    setOwn(false)
   }
-  const shown = length?.choices.find((c) => formatDate(c.start) === form.start && formatDate(c.end) === form.end) ?? null
+  const chooseOwn = () => {
+    setOwn(true)
+    setDatesTouched(true)
+  }
+  const matching = length?.choices.find((c) => formatDate(c.start) === form.start && formatDate(c.end) === form.end) ?? null
+  // Dates of none of the lengths (an existing campaign's, or typed in) are the own pick
+  const ownOn = own || (!!length && !matching)
+  const shown = ownOn ? null : matching
+  const ownWeeks = formWeeks(form.start, form.end)
+  // The date fields, while picking by hand or without lengths to pick from
+  const showDates = !lengthLoading && (ownOn || !length)
 
   const setDate = (key: 'start' | 'end') => (value: string) => {
     setDatesTouched(true)
@@ -394,56 +409,64 @@ export function CampaignDialog({ open, campaign, goal = null, onClose, onSaved }
           className="w-full"
           slotProps={{ inputLabel: { shrink: true } }}
         />
-        {!campaign && (
-          <div className="column gap-1 w-full">
-            <div className="text-caption text-grey-6">How long?</div>
-            {lengthLoading || !length ? (
-              <div className="text-body2 text-grey-6">{lengthLoading ? 'Working out how long to train…' : `Race day of ${main?.name ?? 'this goal'} has passed.`}</div>
-            ) : (
-              <>
-                <div className="campaign-lengths">
-                  {length.choices.map((c) => {
-                    const on = shown?.weeks === c.weeks
-                    return (
-                      <button
-                        key={c.weeks}
-                        type="button"
-                        className={`campaign-length ${on ? 'campaign-length--on' : ''}`}
-                        aria-pressed={on}
-                        onClick={() => chooseLength(c)}
-                      >
-                        <span className="text-caption text-weight-bold">{c.label}</span>
-                        <span className="text-weight-bold">{c.weeks} weeks</span>
-                        <span className="text-caption text-grey-6">
-                          {formatDate(c.start)} – {formatDate(c.end)}
+        <div className="column gap-1 w-full">
+          <div className="text-caption text-grey-6">How long?</div>
+          {lengthLoading || !length ? (
+            <div className="text-body2 text-grey-6">{lengthLoading ? 'Working out how long to train…' : `${main?.kind === 'pr' ? 'The deadline' : 'Race day'} of ${main?.name ?? 'this goal'} has passed.`}</div>
+          ) : (
+            <>
+              <div className="campaign-lengths">
+                {length.choices.map((c) => {
+                  const on = shown?.weeks === c.weeks
+                  return (
+                    <button
+                      key={c.weeks}
+                      type="button"
+                      className={`campaign-length ${on ? 'campaign-length--on' : ''}`}
+                      aria-pressed={on}
+                      onClick={() => chooseLength(c)}
+                    >
+                      <span className="text-caption text-weight-bold">{c.label}</span>
+                      <span className="text-weight-bold">{c.weeks} weeks</span>
+                      <span className="text-caption text-grey-6">
+                        {formatDate(c.start).slice(0, 5)} – {formatDate(c.end).slice(0, 5)}
+                      </span>
+                      {c.schemes && main?.target_seconds ? (
+                        <span
+                          className={`text-caption campaign-length-verdict--${c.schemes.committed.verdict}`}
+                          title="Chance of the target, from the Steady to the Ambitious scheme"
+                        >
+                          {chanceRangeText(c.schemes)} chance
                         </span>
-                        {c.seconds !== null && (
-                          <span className={`text-caption campaign-length-verdict--${c.verdict}`}>
-                            {formatTimeInput(Math.round(c.seconds))}
-                            {c.chance !== null && main?.target_seconds ? ` · ${chanceText(c.chance)} chance` : ''}
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-                <div className="text-caption text-grey-6">{shown ? (shown.key === 'suggested' ? length.reason : shown.text) : length.reason}</div>
-              </>
+                      ) : null}
+                    </button>
+                  )
+                })}
+                <button
+                  type="button"
+                  className={`campaign-length ${ownOn ? 'campaign-length--on' : ''}`}
+                  aria-pressed={ownOn}
+                  onClick={chooseOwn}
+                >
+                  <span className="text-caption text-weight-bold">{OWN_LENGTH_LABEL}</span>
+                  <span className="text-weight-bold">{ownOn && ownWeeks ? `${ownWeeks} weeks` : 'Pick a day'}</span>
+                  <span className="text-caption text-grey-6">Choose the first day</span>
+                </button>
+              </div>
+              {!ownOn && <div className="text-caption text-grey-6">{shown && shown.key !== 'suggested' ? shown.text : length.reason}</div>}
+            </>
+          )}
+        </div>
+        {showDates && (
+          <div className="row no-wrap w-full gap-3 items-center">
+            <DateField label="First day" value={form.start} onChange={setDate('start')} className="flex-1" />
+            {main?.date ? (
+              <div className="text-body2 text-grey-6 flex-1">Until {goalDayText(main)}, {formatDate(main.date)}</div>
+            ) : (
+              <DateField label="Last day" value={form.end} onChange={setDate('end')} className="flex-1" />
             )}
           </div>
         )}
-        <div className="row no-wrap w-full gap-3 items-center">
-          <DateField label="First day" value={form.start} onChange={setDate('start')} className="flex-1" />
-          {main?.date ? (
-            <div className="column gap-0 flex-1">
-              <span className="text-caption text-grey-6">Last day</span>
-              <span className="text-body1">{formatDate(main.date)}, race day</span>
-              <span className="text-caption text-grey-6">Moves with the goal&apos;s date</span>
-            </div>
-          ) : (
-            <DateField label="Last day" value={form.end} onChange={setDate('end')} className="flex-1" />
-          )}
-        </div>
         <TextField label="Notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} multiline minRows={2} className="w-full" />
         <div className="row justify-end gap-2 w-full">
           <Button color="inherit" onClick={onClose}>

@@ -447,6 +447,15 @@ export function joinableCampaigns<C extends Pick<Campaign, 'id' | 'start_date' |
 }
 
 /**
+ * The day a campaign builds up to, in words: race day for a race, the deadline for a PR (the
+ * campaign's last day without one).
+ */
+export function goalDayText(goal: Pick<Goal, 'kind' | 'date'> | null): string {
+  if (goal?.kind !== 'pr') return 'race day'
+  return goal.date ? 'the deadline' : "the campaign's last day"
+}
+
+/**
  * The priorities a goal may have, `campaignId` the campaign it is set to join: a campaign's A
  * goal stays A (every campaign has one); a goal joining a campaign is B or C; any other may be
  * any.

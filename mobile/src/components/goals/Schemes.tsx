@@ -10,7 +10,7 @@ import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, hardText, sameScheme, S
 import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import type { ProjectionVerdict } from '@kinetic/shared/fitnessProjection'
-import { mainGoal } from '@kinetic/shared/goals'
+import { goalDayText, mainGoal } from '@kinetic/shared/goals'
 import { methodAvailability } from '@kinetic/shared/predictionMethods'
 import { canSuggest, kmText } from '@kinetic/shared/suggestedWeek'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/types'
@@ -58,8 +58,10 @@ function WeekBars({ weeks, scale }: { weeks: SchemeWeek[]; scale: number }) {
 }
 
 /** One scheme: its projection against the target, its weeks and what it asks. */
-function SchemeCard({ s, target, chosen, saving, onChoose, scale }: {
+function SchemeCard({ s, target, chosen, saving, onChoose, scale, day }: {
   s: SuggestedScheme
+  /** The day trained for, in words: race day or the deadline. */
+  day: string
   target: number | null
   chosen: boolean
   saving: boolean
@@ -92,7 +94,7 @@ function SchemeCard({ s, target, chosen, saving, onChoose, scale }: {
             <T style={{ fontSize: 22, fontWeight: '800' }}>{formatTimeInput(Math.round(p.seconds))}</T>
             <Caption>{rangeText(p)}</Caption>
           </View>
-          <Caption>Projected on race day</Caption>
+          <Caption>Projected on {day}</Caption>
           {target && s.chance !== null && (
             <T style={{ fontSize: 14, marginTop: 2 }}>
               <T style={{ fontSize: 14, fontWeight: '700' }}>{chanceText(s.chance)}</T> chance of {formatTimeInput(target)}
@@ -105,7 +107,7 @@ function SchemeCard({ s, target, chosen, saving, onChoose, scale }: {
       <WeekBars weeks={s.weeks} scale={scale} />
       <T style={{ fontSize: 13 }}>
         {s.scheme.runs_per_week} runs a week · up to {kmText(s.peakMeters)} a week · long runs up to {kmText(s.longestRun)} · {hardText(s.scheme)} ·
-        up to {Math.round(s.scheme.ramp * 100)}% more a week · {kmText(s.totalMeters)} in total to race day
+        up to {Math.round(s.scheme.ramp * 100)}% more a week · {kmText(s.totalMeters)} in total to {day}
       </T>
       {s.notes.length > 0 && <T style={{ fontSize: 12, color: AMBER }}>{s.notes.join(' ')}</T>}
       {onChoose && <Button title={chosen ? 'Your scheme' : 'Use this scheme'} variant={chosen ? 'outlined' : 'contained'} disabled={chosen || saving} onPress={onChoose} />}
@@ -168,6 +170,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   }
 
   const target = main!.target_seconds
+  const day = goalDayText(main)
   // The bars of all schemes on one scale, so their weekly distances compare
   const scale = Math.max(1, ...(suggestions?.schemes ?? []).flatMap((x) => x.weeks.map((w) => w.meters)))
   const { chosen } = suggestions
@@ -176,7 +179,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
       <>
         <SectionHeading icon="alt_route" title="Scheme" />
         {picker}
-        <SchemeCard s={chosen} target={target} chosen saving={saving} scale={scale} />
+        <SchemeCard day={day} s={chosen} target={target} chosen saving={saving} scale={scale} />
         <Caption>
           The weekly suggestions follow this scheme. It was played out from your running of the last weeks ({kmText(suggestions.baselineMeters)} a
           week) to {main!.name}
@@ -196,17 +199,17 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
       <SectionHeading
         icon="alt_route"
         title={campaign.scheme ? 'Change scheme' : 'Choose a scheme'}
-        caption={`Played out week by week from your running lately (${kmText(suggestions.baselineMeters)} a week) to race day: a guide, not a promise.`}
+        caption={`Played out week by week from your running lately (${kmText(suggestions.baselineMeters)} a week) to ${day}: a guide, not a promise.`}
       />
       {picker}
       {target && !reachable && (
         <T style={{ color: c.negative }}>
-          No scheme is on track for {formatTimeInput(target)} by race day.
+          No scheme is on track for {formatTimeInput(target)} by {day}.
           {suggestions.realisticSeconds ? ` A realistic target for this campaign is about ${formatTimeInput(Math.round(suggestions.realisticSeconds))}.` : ''}
         </T>
       )}
       {suggestions.schemes.map((s) => (
-        <SchemeCard key={s.scheme.key} s={s} target={target} chosen={sameScheme(s.scheme, campaign.scheme)} saving={saving} onChoose={() => save(s.scheme)} scale={scale} />
+        <SchemeCard day={day} key={s.scheme.key} s={s} target={target} chosen={sameScheme(s.scheme, campaign.scheme)} saving={saving} onChoose={() => save(s.scheme)} scale={scale} />
       ))}
       <Caption>
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}

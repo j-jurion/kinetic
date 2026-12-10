@@ -11,7 +11,7 @@ import { effortSport, PHASE_COLORS } from '@kinetic/shared/campaignTools'
 import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
 import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
-import { mainGoal } from '@kinetic/shared/goals'
+import { goalDayText, mainGoal } from '@kinetic/shared/goals'
 import { methodAvailability } from '@kinetic/shared/predictionMethods'
 import { canSuggest, kmText } from '@kinetic/shared/suggestedWeek'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/types'
@@ -48,8 +48,11 @@ function SchemeCard({
   saving,
   onChoose,
   scale,
+  day,
 }: {
   s: SuggestedScheme
+  /** The day trained for, in words: race day or the deadline. */
+  day: string
   target: number | null
   chosen: boolean
   saving: boolean
@@ -78,7 +81,7 @@ function SchemeCard({
               {rangeText(p)}
             </span>
           </span>
-          <span className="text-caption text-grey-6">Projected on race day</span>
+          <span className="text-caption text-grey-6">Projected on {day}</span>
           {target && s.chance !== null && (
             <span className="text-body2 q-mt-xs">
               <b>{chanceText(s.chance)}</b> chance of {formatTimeInput(target)}
@@ -97,7 +100,7 @@ function SchemeCard({
           {s.scheme.hard_build} hard session{s.scheme.hard_build === 1 ? '' : 's'} a week in the build, {s.scheme.hard_peak} at the peak
         </li>
         <li>Up to {Math.round(s.scheme.ramp * 100)}% more a week</li>
-        <li>{kmText(s.totalMeters)} in total to race day</li>
+        <li>{kmText(s.totalMeters)} in total to {day}</li>
       </ul>
       {s.notes.length > 0 && <div className="text-caption scheme-notes">{s.notes.join(' ')}</div>}
       {onChoose && (
@@ -169,6 +172,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   }
 
   const target = main!.target_seconds
+  const day = goalDayText(main)
   // The bars of all schemes on one scale, so their weekly distances compare
   const scale = Math.max(1, ...(suggestions?.schemes ?? []).flatMap((x) => x.weeks.map((w) => w.meters)))
   const { chosen } = suggestions
@@ -178,7 +182,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         <SectionHeading icon="alt_route">Scheme</SectionHeading>
         {picker}
         <div className="w-full scheme-chosen">
-          <SchemeCard s={chosen} target={target} chosen saving={saving} scale={scale} />
+          <SchemeCard day={day} s={chosen} target={target} chosen saving={saving} scale={scale} />
           <div className="column gap-2 scheme-chosen-side">
             <span className="text-body2">
               The weekly suggestions follow this scheme: {chosen.summary}. It was played out from your running of the last weeks (
@@ -208,11 +212,11 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
       <div className="column gap-1 w-full">
         <span className="text-body2">
           Ways to train towards {main!.name}, each played out week by week from your running lately ({kmText(suggestions.baselineMeters)}{' '}
-          a week) to race day. The finish times are projections from how your fitness would grow: a guide, not a promise.
+          a week) to {day}. The finish times are projections from how your fitness would grow: a guide, not a promise.
         </span>
         {target && !reachable && (
           <span className="text-body2 scheme-warning">
-            No scheme is on track for {formatTimeInput(target)} by race day.
+            No scheme is on track for {formatTimeInput(target)} by {day}.
             {suggestions.realisticSeconds && <> A realistic target for this campaign is about {formatTimeInput(Math.round(suggestions.realisticSeconds))}.</>}
           </span>
         )}
@@ -220,6 +224,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
       <div className="w-full schemes-grid">
         {suggestions.schemes.map((s) => (
           <SchemeCard
+            day={day}
             key={s.scheme.key}
             s={s}
             target={target}

@@ -469,9 +469,9 @@ export function effortSport(sport: string): string {
   return sport === 'running' || sport === 'trail_running' ? ALL_RUNNING : sport
 }
 
-/** Whether a predicted finish time makes sense for a goal: a running race over a distance. */
+/** Whether a predicted finish time makes sense for a goal: a running race or PR over a distance. */
 export const canPredict = (goal: Pick<Goal, 'kind' | 'sport' | 'distance_meters'>) =>
-  goal.kind === 'race' && (goal.sport === 'running' || goal.sport === 'trail_running') && !!goal.distance_meters
+  (goal.sport === 'running' || goal.sport === 'trail_running') && !!goal.distance_meters
 
 /** A predicted finish time, by any method. */
 export interface MethodPrediction {

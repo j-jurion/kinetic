@@ -49,8 +49,13 @@ describe('suggestedWeek', () => {
     expect(suggestedWeek(CAMPAIGN, goal(), HISTORY, { today: day(2026, 4, 20) })).toBeNull()
   })
 
-  it('says what is missing without a running race goal', () => {
-    for (const main of [null, goal({ sport: 'cycling' }), goal({ distance_meters: null }), goal({ kind: 'pr' })]) {
+  it('suggests sessions towards a running PR as towards a race', () => {
+    const pr = week(day(2026, 1, 14), before(day(2026, 1, 14)), goal({ kind: 'pr' }))
+    expect(pr.sessions.length).toBeGreaterThan(0)
+  })
+
+  it('says what is missing without a running race or PR goal', () => {
+    for (const main of [null, goal({ sport: 'cycling' }), goal({ distance_meters: null })]) {
       expect(suggestedWeek(CAMPAIGN, main, HISTORY, { today: day(2026, 1, 14) })).toMatchObject({ kind: 'none' })
     }
   })

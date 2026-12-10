@@ -3,7 +3,7 @@
 
 import { useState } from 'react'
 import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router'
-import { goalsLoadError, goalSummary } from '@kinetic/shared/goals'
+import { goalDayText, goalsLoadError, goalSummary } from '@kinetic/shared/goals'
 import type { Campaign, Goal } from '@kinetic/shared/types'
 import { useNotify } from '../../components/Notify'
 import { GoalCard } from '../../components/goals/GoalCard'
@@ -69,7 +69,7 @@ function GoalWithoutCampaign({ goal, onChanged }: { goal: Goal; onChanged: () =>
         {!open
           ? 'This goal had no training campaign.'
           : main
-            ? 'No training campaign towards this goal yet. A campaign plans the weeks up to it: phases, a scheme to train by, suggestions for every week and a projected finish. It ends on race day.'
+            ? `No training campaign towards this goal yet. A campaign plans the weeks up to it: phases, a scheme to train by, suggestions for every week and a projected finish. It ends on ${goalDayText(goal)}.`
             : `A ${goal.priority} goal has no campaign of its own: it joins the campaign of an A goal whose period holds its date. Edit the goal to pick one.`}
       </Empty>
       {open && main && <Button title="Start a campaign" icon="route" onPress={() => setStarting(true)} />}
