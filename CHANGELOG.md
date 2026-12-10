@@ -6,6 +6,7 @@ Each entry links to its pull request.
 ## 2026-12-10
 
 ### Added
+- A race goal at a proposed distance suggests target times from your best effort there ([#127](https://github.com/j-jurion/kinetic/pull/127))
 - Training schemes on the campaign page, each played out week by week and projected to race day ([#112](https://github.com/j-jurion/kinetic/pull/112))
 - Race predictions switch between Personal Riegel, VDOT and Marathon volume (Tanda), with an optional Tanda effect and a 52-week prediction chart on Best Efforts ([#117](https://github.com/j-jurion/kinetic/pull/117))
 - A new campaign suggests how long it should run ([#117](https://github.com/j-jurion/kinetic/pull/117)); the length cards show the chance of the target from Steady to Ambitious, and a "Your own" card picks the first day ([#120](https://github.com/j-jurion/kinetic/pull/120))
@@ -33,6 +34,7 @@ Each entry links to its pull request.
 - The timeline colours campaigns and their A goals by sport ([#125](https://github.com/j-jurion/kinetic/pull/125))
 - A B or C goal can only join a campaign of its own sport ([#125](https://github.com/j-jurion/kinetic/pull/125))
 
+- On the timeline, B and C goals are plain grey ([#127](https://github.com/j-jurion/kinetic/pull/127))
 ### Removed
 - The activity recordings in `uploads/` are no longer tracked in the repository ([#118](https://github.com/j-jurion/kinetic/pull/118))
 
