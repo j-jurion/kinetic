@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { RouteLeg } from '../../src/performance'
-import { routeLegs } from '../../src/performance'
-import { MAX_STORED_LEG_POINTS, storedLegsDrawing } from '../../src/routeMap'
-import type { LatLng } from '../../src/routeMap'
+import type { RouteLeg } from '../../src/training/performance'
+import { routeLegs } from '../../src/training/performance'
+import { MAX_STORED_LEG_POINTS, storedLegsDrawing } from '../../src/maps/routeMap'
+import type { LatLng } from '../../src/maps/routeMap'
 
 const leg = (label: string, color: string): RouteLeg => ({ label, color, start: 0, end: 0 })
 const line = (n: number, lon = 4): LatLng[] => Array.from({ length: n }, (_, i) => [51 + i / 1000, lon])

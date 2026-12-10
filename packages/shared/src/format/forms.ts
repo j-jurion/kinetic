@@ -2,7 +2,7 @@
 // both send the backend exactly the same data.
 import { formatDateTime, parseDateInput } from './format'
 import { TIME_RULE, formatTimeInput, isValidTime, parseTimeInput } from './time'
-import type { Activity, RaceResult } from './types'
+import type { Activity, RaceResult } from '../core/types'
 
 // ── Activity ──
 

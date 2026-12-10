@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NAV_SECTIONS } from '@kinetic/shared/navigation'
+import { NAV_SECTIONS } from '@kinetic/shared/core/navigation'
 import { NavList } from '../../components/NavList'
 import { useNotify } from '../../components/Notify'
 import { Button, Caption, Card, CardTitle, Field, PageHeader, Screen, T, useColors } from '../../components/ui'

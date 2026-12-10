@@ -4,8 +4,8 @@
 // changes the page in both. The apps only supply the UI around each chart: the card, the
 // controls and the Plotly renderer.
 import type { Data } from 'plotly.js-dist-min'
-import { activityUrl, withLinks } from '../chartLinks'
-import { qs } from '../api'
+import { activityUrl, withLinks } from './chartLinks'
+import { qs } from '../core/api'
 import {
   ALL_RUNNING,
   GOLD,
@@ -18,7 +18,7 @@ import {
   sportColor,
   sportLabel,
   toIsoLocal,
-} from '../format'
+} from '../format/format'
 import {
   KIND_COLORS,
   cumulativeByYear,
@@ -32,10 +32,10 @@ import {
   totalsBy,
   weeklyTotals,
   yearlyTotals,
-} from '../graphs'
-import type { Metric, MetricConfig } from '../graphs'
-import { formatClock, heartRateAxis, paceAxis } from '../speed'
-import type { BestEffortRow, GraphPoint, GraphStats } from '../types'
+} from './graphs'
+import type { Metric, MetricConfig } from './graphs'
+import { formatClock, heartRateAxis, paceAxis } from '../format/speed'
+import type { BestEffortRow, GraphPoint, GraphStats } from '../core/types'
 import { noDataLayout } from './theme'
 import type { ChartSpec } from './theme'
 

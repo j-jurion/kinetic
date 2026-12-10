@@ -1,9 +1,9 @@
 // The numbers on the dashboard (home page), shared by the web and mobile apps.
 import { totals } from './activityList'
 import type { Totals } from './activityList'
-import { parseDate } from './format'
-import { weekStart } from './graphs'
-import type { ActivityRow, BestEffortRow } from './types'
+import { parseDate } from '../format/format'
+import { weekStart } from '../charts/graphs'
+import type { ActivityRow, BestEffortRow } from '../core/types'
 
 export interface Period {
   current: Totals

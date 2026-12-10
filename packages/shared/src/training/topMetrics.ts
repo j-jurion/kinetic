@@ -1,4 +1,4 @@
-import { filteredUrl, formatDistance, isSwimming } from './format'
+import { filteredUrl, formatDistance, isSwimming } from '../format/format'
 
 export type TopMetric = 'elevation' | 'distance'
 

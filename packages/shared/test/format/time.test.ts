@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatTimeInput, isValidTime, parseTimeInput } from '../../src/time'
+import { formatTimeInput, isValidTime, parseTimeInput } from '../../src/format/time'
 
 describe('race time input', () => {
   it('formats seconds as M:SS or H:MM:SS', () => {

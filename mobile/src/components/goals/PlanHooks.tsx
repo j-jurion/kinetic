@@ -2,7 +2,7 @@
 // web/src/components/goals/ActivityPlanChips.tsx and NextGoalCard.tsx.
 import { router } from 'expo-router'
 import { Pressable, View } from 'react-native'
-import { formatDuration } from '@kinetic/shared/format'
+import { formatDuration } from '@kinetic/shared/format/format'
 import {
   campaignPeriod,
   campaignStateText,
@@ -13,8 +13,8 @@ import {
   goalTargetText,
   targetMargin,
   targetPace,
-} from '@kinetic/shared/goals'
-import type { ActivityPlan, Campaign, Goal } from '@kinetic/shared/types'
+} from '@kinetic/shared/goals/goals'
+import type { ActivityPlan, Campaign, Goal } from '@kinetic/shared/core/types'
 import { useApi } from '../../lib/useApi'
 import { Icon } from '../Icon'
 import { Caption, Card, T, useColors } from '../ui'

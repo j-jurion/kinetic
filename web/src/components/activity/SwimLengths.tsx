@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { lengthStats, lengthsChart } from '@kinetic/shared/charts/activity'
-import type { SwimLength } from '@kinetic/shared/types'
+import type { SwimLength } from '@kinetic/shared/core/types'
 import { Plot } from '../Plot'
 
 /** Per-length analysis of a pool swim; renders nothing without lengths. */

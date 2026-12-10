@@ -1,7 +1,7 @@
 // Pure performance calculations for the Best Efforts and Races pages (race predictions are in
 // predictionMethods.ts): personal-record progressions, power curves, FTP estimates and race split breakdowns.
-import { parseDate } from './format'
-import type { BestEffortRow, MultisportEvent, RaceRow, TrainingActivity } from './types'
+import { parseDate } from '../format/format'
+import type { BestEffortRow, MultisportEvent, RaceRow, TrainingActivity } from '../core/types'
 
 const DAY_MS = 86_400_000
 

@@ -1,13 +1,13 @@
 // Plotly figures for the campaign page, shared by the web and mobile apps.
 
 import type { Data, Layout, Shape } from 'plotly.js-dist-min'
-import { weekUrl, withLinks } from '../chartLinks'
-import { distanceLabel, formatDate, formatDuration, parseDate } from '../format'
-import type { CampaignWeek } from '../goals'
-import { PHASE_COLORS, alignedWeeks } from '../campaignTools'
-import type { CampaignPhase, PredictionPoint } from '../campaignTools'
-import type { Campaign, Goal } from '../types'
-import { DISCIPLINES, DISCIPLINE_COLORS, addDays, dayKey } from '../training'
+import { weekUrl, withLinks } from './chartLinks'
+import { distanceLabel, formatDate, formatDuration, parseDate } from '../format/format'
+import type { CampaignWeek } from '../goals/goals'
+import { PHASE_COLORS, alignedWeeks } from '../goals/campaignTools'
+import type { CampaignPhase, PredictionPoint } from '../goals/campaignTools'
+import type { Campaign, Goal } from '../core/types'
+import { DISCIPLINES, DISCIPLINE_COLORS, addDays, dayKey } from '../training/training'
 import { noDataLayout } from './theme'
 import type { Chart } from './theme'
 

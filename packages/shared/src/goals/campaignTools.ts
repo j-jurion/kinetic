@@ -2,13 +2,13 @@
 // campaign, a pace band, comparing campaigns, tune-up races, a predicted finish time and a
 // calendar file of the goals.
 
-import { formatDuration, isSwimming, parseDate } from './format'
+import { formatDuration, isSwimming, parseDate } from '../format/format'
 import { campaignPeriod, goalSummary, paceFromTime, paceUnit, targetPace } from './goals'
 import type { CampaignWeek } from './goals'
-import { addDays, dayKey, startOfDay } from './training'
+import { addDays, dayKey, startOfDay } from '../training/training'
 import { PREDICTION_WINDOW_WEEKS } from './predictionMethods'
 import type { MethodPrediction, PredictionMethod } from './predictionMethods'
-import type { Campaign, CampaignActivity, Goal } from './types'
+import type { Campaign, CampaignActivity, Goal } from '../core/types'
 
 // ── Phases ───────────────────────────────────────────────────────────────────
 

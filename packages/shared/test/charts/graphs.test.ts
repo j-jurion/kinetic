@@ -12,8 +12,8 @@ import {
   weekStart,
   weeklyTotals,
   yearlyTotals,
-} from '../../src/graphs'
-import { dayKey } from '../../src/training'
+} from '../../src/charts/graphs'
+import { dayKey } from '../../src/training/training'
 import { at, graphPoint as gp } from '../factories'
 
 describe('weeks', () => {

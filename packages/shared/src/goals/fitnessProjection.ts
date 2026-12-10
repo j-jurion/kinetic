@@ -12,15 +12,15 @@
 //
 // Nothing is stored: everything follows from the activities, best efforts and maximum heart rate.
 
-import { parseDate } from './format'
+import { parseDate } from '../format/format'
 import { canPredict, predictFrom, PREDICTION_WINDOW_WEEKS, SOURCE_WEEKS, sourceSports, weeklyRunning } from './predictionMethods'
 import { DEFAULT_GAIN, fitnessBenefit, fitnessFactor } from './fitnessGain'
 import { personalExponent, predictVdot, recentTraining, tandaSeconds, volumeCorrection, VOLUME_WEEKS } from './predictionMethods'
 import type { PredictionMethod } from './predictionMethods'
 
 export { DEFAULT_GAIN, FITNESS_SATURATION, fitnessBenefit, fitnessFactor, MAX_CHANGE } from './fitnessGain'
-import { addDays, dayKey, FITNESS_DAYS, fitnessSeries, speedOf, startOfDay, topLevel } from './training'
-import type { BestEffortRow, Goal, TrainingActivity } from './types'
+import { addDays, dayKey, FITNESS_DAYS, fitnessSeries, speedOf, startOfDay, topLevel } from '../training/training'
+import type { BestEffortRow, Goal, TrainingActivity } from '../core/types'
 
 /** Weeks of runs behind one point of performance. */
 export const PERFORMANCE_WINDOW_WEEKS = 8

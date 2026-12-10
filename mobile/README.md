@@ -48,7 +48,7 @@ The Strava archive can be gigabytes (photos), so `src/lib/stravaExport.ts` never
 `expo-file-system` reads only the zip directory and each activity file's bytes, `fflate`
 inflates them (Hermes has no `DecompressionStream`), and each file is written to the cache and
 uploaded by uri. The zip directory and `activities.csv` logic is shared with the web app
-(`packages/shared/src/zip.ts`, `stravaImport.ts`).
+(`packages/shared/src/imports/zip.ts`, `stravaImport.ts`).
 
 A local backend on `http://localhost:5173` is not reachable from a phone, and the backend
 accepts plain HTTP only for localhost origins. For testing, point `EXPO_PUBLIC_KINETIC_URL` at a

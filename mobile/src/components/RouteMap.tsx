@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { RouteLeg } from '@kinetic/shared/performance'
-import { PLAIN_ROUTE_COLOR, legendHtml, routeDrawing, storedLegsDrawing } from '@kinetic/shared/routeMap'
-import type { LatLng, RouteDrawing } from '@kinetic/shared/routeMap'
-import type { ActivityStreams } from '@kinetic/shared/types'
+import type { RouteLeg } from '@kinetic/shared/training/performance'
+import { PLAIN_ROUTE_COLOR, legendHtml, routeDrawing, storedLegsDrawing } from '@kinetic/shared/maps/routeMap'
+import type { LatLng, RouteDrawing } from '@kinetic/shared/maps/routeMap'
+import type { ActivityStreams } from '@kinetic/shared/core/types'
 import { api } from '../lib/api'
 import { LeafletView } from './LeafletView'
 import type { MapSpec } from './LeafletView'
@@ -12,7 +12,7 @@ const FINISH = '#ef4444'
 
 /**
  * The GPS route of one activity with start and finish, coloured like on the web
- * (packages/shared/src/routeMap.ts): per leg for a multisport event, otherwise by speed.
+ * (packages/shared/src/maps/routeMap.ts): per leg for a multisport event, otherwise by speed.
  */
 export function RouteMap({ activityId, sport, streams, legs }: {
   activityId: number

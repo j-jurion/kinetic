@@ -31,10 +31,10 @@ import {
   targetPace,
   timeFromPace,
   timelineLayout,
-} from '../../src/goals'
-import type { GoalForm } from '../../src/goals'
-import type { BestEffortRow, Campaign, Goal } from '../../src/types'
-import { formatDuration } from '../../src/format'
+} from '../../src/goals/goals'
+import type { GoalForm } from '../../src/goals/goals'
+import type { BestEffortRow, Campaign, Goal } from '../../src/core/types'
+import { formatDuration } from '../../src/format/format'
 import { at } from '../factories'
 
 let nextId = 1

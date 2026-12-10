@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Badge, Button, IconButton, ListItemIcon, Menu, MenuItem, Tooltip } from '@mui/material'
-import { NAV_SECTIONS, pageTitle } from '@kinetic/shared/navigation'
+import { NAV_SECTIONS, pageTitle } from '@kinetic/shared/core/navigation'
 import { api } from '../lib/api'
 import { useIncomingFriendRequests } from '../lib/friendRequests'
 import { jobStatuses, useBackgroundJobs } from '../lib/backgroundJobs'

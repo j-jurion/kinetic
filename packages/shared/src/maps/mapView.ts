@@ -1,6 +1,6 @@
 // The all-activities map: where it opens, and its filters kept in the page address. Shared by
 // the web and mobile maps.
-import { SPORTS } from './format'
+import { SPORTS } from '../format/format'
 import type { LatLng } from './routeMap'
 
 /** Routes this far from the latest one are left out of the opening view. */

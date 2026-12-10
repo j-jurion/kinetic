@@ -1,6 +1,6 @@
 // Gear (shoes, bikes, other equipment): labels and the wear figures both apps show.
-import { formatDate, sportLabel } from './format'
-import type { Gear, GearKind } from './types'
+import { formatDate, sportLabel } from '../format/format'
+import type { Gear, GearKind } from '../core/types'
 
 export const GEAR_KINDS: [GearKind, string, string][] = [
   // [kind, label, Material icon]

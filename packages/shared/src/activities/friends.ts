@@ -1,6 +1,6 @@
 // Friend helpers shared by the web and mobile apps.
-import { formatDate } from './format'
-import type { ActivityRow, Friend } from './types'
+import { formatDate } from '../format/format'
+import type { ActivityRow, Friend } from '../core/types'
 
 /** Avatar colours; the web app draws each as a gradient ending in this colour. */
 export const AVATAR_COLORS = ['#ea580c', '#2563eb', '#059669', '#7c3aed', '#db2777', '#0f766e']

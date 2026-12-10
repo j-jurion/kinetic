@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { HARD_SESSIONS, MATCH_SHARE, campaignSuggestedWeek, dashboardCampaign, matchRuns, runPace, paceRange, paceSourceText, runningHistory, suggestedWeek, trainingPaces } from '../../src/suggestedWeek'
-import type { SessionType, SuggestedWeek } from '../../src/suggestedWeek'
-import { addDays, dayKey } from '../../src/training'
-import type { Campaign, Goal, TrainingActivity } from '../../src/types'
+import { HARD_SESSIONS, MATCH_SHARE, campaignSuggestedWeek, dashboardCampaign, matchRuns, runPace, paceRange, paceSourceText, runningHistory, suggestedWeek, trainingPaces } from '../../src/goals/suggestedWeek'
+import type { SessionType, SuggestedWeek } from '../../src/goals/suggestedWeek'
+import { addDays, dayKey } from '../../src/training/training'
+import type { Campaign, Goal, TrainingActivity } from '../../src/core/types'
 import { bestEffort, trainingActivity } from '../factories'
 
 const MARATHON = 42195

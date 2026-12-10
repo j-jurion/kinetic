@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import type { Friend } from '@kinetic/shared/types'
+import type { Friend } from '@kinetic/shared/core/types'
 import { api } from '../lib/api'
 import { Icon } from './Icon'
 import { useNotify } from './Notify'

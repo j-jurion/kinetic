@@ -1,7 +1,7 @@
 import { LinearProgress } from '@mui/material'
 import { Link } from 'react-router-dom'
-import { campaignPeriod, campaignStateText, countdownText, daysUntil, goalSummary, goalTargetText, targetPace } from '@kinetic/shared/goals'
-import type { Campaign, Goal } from '@kinetic/shared/types'
+import { campaignPeriod, campaignStateText, countdownText, daysUntil, goalSummary, goalTargetText, targetPace } from '@kinetic/shared/goals/goals'
+import type { Campaign, Goal } from '@kinetic/shared/core/types'
 import { GoalIcon } from './GoalCard'
 import '../../styles/goals.css'
 

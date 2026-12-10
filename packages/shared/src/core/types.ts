@@ -1,4 +1,4 @@
-import type { ActivityBadge } from './badges'
+import type { ActivityBadge } from '../activities/badges'
 
 export interface Activity {
   id: number

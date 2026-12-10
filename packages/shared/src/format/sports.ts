@@ -12,9 +12,9 @@ import {
   isRun,
   paceOf,
   speedOf,
-} from './training'
-import type { Discipline, RunValue, Week } from './training'
-import type { TrainingActivity } from './types'
+} from '../training/training'
+import type { Discipline, RunValue, Week } from '../training/training'
+import type { TrainingActivity } from '../core/types'
 
 export const isRide = (a: TrainingActivity) => a.sport === 'cycling'
 export const isSwim = (a: TrainingActivity) => a.sport === 'swimming'

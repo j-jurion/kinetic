@@ -22,12 +22,12 @@ import {
   suggestCampaignLength,
   suggestSchemes,
   usualCampaignWeeks,
-} from '../../src/campaignSchemes'
-import { ON_TRACK_CHANCE } from '../../src/fitnessProjection'
-import { campaignSuggestedWeek, LIGHT_WEEK_FACTOR, MIN_WEEK_METERS, phaseRamp, rampedVolume, TAPER_FACTORS } from '../../src/suggestedWeek'
-import { addDays, dayKey } from '../../src/training'
-import type { SchemeWeek, SuggestedScheme } from '../../src/campaignSchemes'
-import type { BestEffortRow, CampaignScheme, Goal, TrainingActivity } from '../../src/types'
+} from '../../src/goals/campaignSchemes'
+import { ON_TRACK_CHANCE } from '../../src/goals/fitnessProjection'
+import { campaignSuggestedWeek, LIGHT_WEEK_FACTOR, MIN_WEEK_METERS, phaseRamp, rampedVolume, TAPER_FACTORS } from '../../src/goals/suggestedWeek'
+import { addDays, dayKey } from '../../src/training/training'
+import type { SchemeWeek, SuggestedScheme } from '../../src/goals/campaignSchemes'
+import type { BestEffortRow, CampaignScheme, Goal, TrainingActivity } from '../../src/core/types'
 import { trainingActivity } from '../factories'
 
 const day = (s: string) => new Date(`${s}T00:00:00`)

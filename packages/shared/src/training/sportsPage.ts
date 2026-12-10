@@ -1,8 +1,8 @@
 // The Sports page's calculations, shared by the web and mobile apps: both render the same view,
 // charts and captions per discipline (multisport, running, cycling, swimming); only the cards
 // and controls around them differ.
-import { formatDate, sportColor, sportLabel } from './format'
-import { formatClock, formatSpeed } from './speed'
+import { formatDate, sportColor, sportLabel } from '../format/format'
+import { formatClock, formatSpeed } from '../format/speed'
 import {
   aerobicEfficiency,
   disciplineActivities,
@@ -31,17 +31,17 @@ import {
   sportSummary,
   swimValues,
   weeklyVolume,
-} from './sports'
-import type { LegDiscipline, MultisportEvent, RideMetric, SportKey, SportSummary, SwimMetric } from './sports'
-import type { MultisportEvent as RecordedEvent, RaceRow, TrainingActivity, TrainingOverview } from './types'
+} from '../format/sports'
+import type { LegDiscipline, MultisportEvent, RideMetric, SportKey, SportSummary, SwimMetric } from '../format/sports'
+import type { MultisportEvent as RecordedEvent, RaceRow, TrainingActivity, TrainingOverview } from '../core/types'
 import { breakdownEvents } from './performance'
 import type { BreakdownEvent } from './performance'
-import { gradeAdjustedChart, heatChart, trendChart } from './charts/training'
-import type { Chart } from './charts/training'
-import { eventsPerYearChart, legHeartRateChart, legTrendChart, volumeChart } from './charts/sports'
+import { gradeAdjustedChart, heatChart, trendChart } from '../charts/training'
+import type { Chart } from '../charts/training'
+import { eventsPerYearChart, legHeartRateChart, legTrendChart, volumeChart } from '../charts/sports'
 
 export type { LegDiscipline, RideMetric, SportKey, SportSummary, SwimMetric }
-export { SPORT_TABS, isSportKey, summaryStats } from './sports'
+export { SPORT_TABS, isSportKey, summaryStats } from '../format/sports'
 export type Dynamics = 'avg_step_length' | 'avg_ground_contact' | 'avg_vertical_oscillation' | 'avg_cadence'
 
 export const DYNAMICS: Record<Dynamics, { label: string; title: string; format: string; unit: string }> = {

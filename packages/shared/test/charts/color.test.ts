@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MIN_TEXT_CONTRAST, contrastRatio, readableColor } from '../../src/color'
-import { SPORT_COLORS } from '../../src/format'
+import { MIN_TEXT_CONTRAST, contrastRatio, readableColor } from '../../src/charts/color'
+import { SPORT_COLORS } from '../../src/format/format'
 
 describe('colour contrast', () => {
   it('matches the WCAG formula', () => {

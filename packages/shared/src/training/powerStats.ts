@@ -8,7 +8,7 @@ import {
   withPowerCurve,
 } from './performance'
 import type { PowerSport } from './performance'
-import type { TrainingOverview } from './types'
+import type { TrainingOverview } from '../core/types'
 
 export const POWER_SPORT_NAMES: Record<PowerSport, string> = { running: 'Running', cycling: 'Cycling' }
 

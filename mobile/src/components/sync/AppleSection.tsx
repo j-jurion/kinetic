@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Share, View } from 'react-native'
-import { formatDate } from '@kinetic/shared/format'
+import { formatDate } from '@kinetic/shared/format/format'
 import { Icon } from '../Icon'
 import { useNotify } from '../Notify'
 import { Button, Caption, Card, CardTitle, IconButton, T, useColors } from '../ui'

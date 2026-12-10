@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { activityForm, activityPayload, formatRank, raceForm, racePayload, rankItems } from '../../src/forms'
-import type { RaceResult } from '../../src/types'
+import { activityForm, activityPayload, formatRank, raceForm, racePayload, rankItems } from '../../src/format/forms'
+import type { RaceResult } from '../../src/core/types'
 import { activity } from '../factories'
 
 const raceResult = (fields: Partial<RaceResult> = {}): RaceResult => ({

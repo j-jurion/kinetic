@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { WebView } from 'react-native-webview'
 import type { WebViewMessageEvent } from 'react-native-webview'
-import type { LatLng } from '@kinetic/shared/routeMap'
+import type { LatLng } from '@kinetic/shared/maps/routeMap'
 import { ORIGIN } from '../lib/api'
 
 // Same Leaflet and marker-cluster versions as web/package.json

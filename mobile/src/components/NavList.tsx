@@ -1,7 +1,7 @@
 import { router } from 'expo-router'
 import type { Href } from 'expo-router'
 import { Pressable, View } from 'react-native'
-import type { NavItem } from '@kinetic/shared/navigation'
+import type { NavItem } from '@kinetic/shared/core/navigation'
 import { Icon } from './Icon'
 import { Card, T, useColors } from './ui'
 

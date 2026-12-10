@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Friend, UserSearchResult } from '@kinetic/shared/types'
+import type { Friend, UserSearchResult } from '@kinetic/shared/core/types'
 import { api } from '../lib/api'
 import { FriendAvatar } from './FriendAvatar'
 import { useNotify } from './Notify'

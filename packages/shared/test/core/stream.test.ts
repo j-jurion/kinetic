@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ndjsonParser, type StreamMessage } from '../../src/stream'
+import { ndjsonParser, type StreamMessage } from '../../src/core/stream'
 
 describe('ndjson progress stream', () => {
   it('emits complete lines and waits for the rest of a split line', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { defaultForLabel, gearChoices, gearForm, gearKm, gearPayload, gearUseLabel, wear, wearLabel } from '../../src/gear'
-import { readGearCsv, readActivitiesCsv } from '../../src/stravaImport'
-import type { Gear } from '../../src/types'
+import { defaultForLabel, gearChoices, gearForm, gearKm, gearPayload, gearUseLabel, wear, wearLabel } from '../../src/activities/gear'
+import { readGearCsv, readActivitiesCsv } from '../../src/imports/stravaImport'
+import type { Gear } from '../../src/core/types'
 
 const gear = (fields: Partial<Gear> = {}): Gear => ({
   id: 1, name: 'Pegasus', kind: 'shoes', brand: null, model: null, sports: [], start_distance_meters: 0,

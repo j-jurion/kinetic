@@ -11,7 +11,7 @@ import {
   TextField,
 } from '@mui/material'
 import { api } from '../../lib/api'
-import { formatDate, parseDateInput } from '@kinetic/shared/format'
+import { formatDate, parseDateInput } from '@kinetic/shared/format/format'
 import { Stat } from '../fields'
 import { DateField } from '../DateField'
 import { Icon } from '../icons'

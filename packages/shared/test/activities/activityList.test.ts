@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { activityPagePath, activityTotalsPath, appendPage, byMonth, filterRaces, hours, km, monthSummary, monthTitle, nextPageCursor, totals } from '../../src/activityList'
-import { dashboardSince } from '../../src/dashboard'
+import { activityPagePath, activityTotalsPath, appendPage, byMonth, filterRaces, hours, km, monthSummary, monthTitle, nextPageCursor, totals } from '../../src/activities/activityList'
+import { dashboardSince } from '../../src/activities/dashboard'
 import { activity } from '../factories'
-import type { RaceRow } from '../../src/types'
+import type { RaceRow } from '../../src/core/types'
 
 describe('activity list', () => {
   it('counts a multisport leg only when its event is not listed', () => {

@@ -1,11 +1,11 @@
 // Goals and campaigns: forms, labels, countdowns, weekly totals and the campaigns timeline,
 // shared by the web and mobile apps. The API is in app/routes/campaigns.py.
 
-import { distanceLabel, formatDate, formatDuration, formatPace, isSwimming, parseDate, parseDateInput } from './format'
-import { formatTimeInput, isValidTime, parseTimeInput, TIME_RULE } from './time'
-import { DISCIPLINES, addDays, discipline, startOfDay } from './training'
-import type { Discipline } from './training'
-import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalRecord, GoalStatus } from './types'
+import { distanceLabel, formatDate, formatDuration, formatPace, isSwimming, parseDate, parseDateInput } from '../format/format'
+import { formatTimeInput, isValidTime, parseTimeInput, TIME_RULE } from '../format/time'
+import { DISCIPLINES, addDays, discipline, startOfDay } from '../training/training'
+import type { Discipline } from '../training/training'
+import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalRecord, GoalStatus } from '../core/types'
 
 // ── Labels ───────────────────────────────────────────────────────────────────
 

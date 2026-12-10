@@ -83,7 +83,7 @@ class GoalActivityIn(BaseModel):
 
 
 class SchemeIn(BaseModel):
-    """A campaign's chosen scheme (packages/shared/src/campaignSchemes.ts)."""
+    """A campaign's chosen scheme (packages/shared/src/goals/campaignSchemes.ts)."""
 
     key: Literal["just_enough", "balanced", "with_margin"]
     runs_per_week: int = Field(ge=1, le=14)

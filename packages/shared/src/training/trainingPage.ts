@@ -23,7 +23,7 @@ import {
   weeklyZones,
 } from './training'
 import type { Range } from './training'
-import type { TrainingActivity, TrainingOverview } from './types'
+import type { TrainingActivity, TrainingOverview } from '../core/types'
 import {
   balanceChart,
   balanceDonut,
@@ -31,7 +31,7 @@ import {
   decouplingChart,
   fitnessChart,
   weeklyLoadChart,
-} from './charts/training'
+} from '../charts/training'
 
 export type ZoneMode = 'hours' | 'pct'
 export interface AnalyseProgress {

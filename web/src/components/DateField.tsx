@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { IconButton, InputAdornment, TextField } from '@mui/material'
-import { formatDate, formatDateTime, parseDateInput } from '@kinetic/shared/format'
+import { formatDate, formatDateTime, parseDateInput } from '@kinetic/shared/format/format'
 import { Icon } from './icons'
 
 /**

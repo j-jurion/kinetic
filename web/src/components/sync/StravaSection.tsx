@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Alert, Button, CircularProgress, LinearProgress } from '@mui/material'
-import { parseDateRange } from '@kinetic/shared/format'
+import { parseDateRange } from '@kinetic/shared/format/format'
 import { useBackgroundJobs, type StravaSource } from '../../lib/backgroundJobs'
 import { DateField } from '../DateField'
 import { Stat } from '../fields'

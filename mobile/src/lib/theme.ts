@@ -1,7 +1,7 @@
 // Colours of the web app (web/src/index.css), for light and dark mode.
 import { useCallback } from 'react'
 import { useColorScheme } from 'react-native'
-import { readableColor } from '@kinetic/shared/color'
+import { readableColor } from '@kinetic/shared/charts/color'
 
 const LIGHT = {
   dark: false,

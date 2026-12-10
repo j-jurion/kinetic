@@ -1,10 +1,10 @@
 // Calculations behind the Training page: fitness and form, weekly totals, streaks and the
 // running, swimming and decoupling trends. Pure functions so they are easy to test.
 
-import { parseDate, stepsPerMinute } from './format'
-import { weekStart } from './graphs'
+import { parseDate, stepsPerMinute } from '../format/format'
+import { weekStart } from '../charts/graphs'
 import { monthsBefore } from './performance'
-import type { TrainingActivity } from './types'
+import type { TrainingActivity } from '../core/types'
 
 /** Days over which fitness (chronic training load) is averaged. */
 export const FITNESS_DAYS = 42

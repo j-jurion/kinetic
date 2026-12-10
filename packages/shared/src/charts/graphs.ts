@@ -1,7 +1,7 @@
 // Calculations behind the Graphs page charts that are built in the browser.
 
-import { isSwimming, parseDate, toIsoLocal } from './format'
-import type { GraphPoint, GraphTotals } from './types'
+import { isSwimming, parseDate, toIsoLocal } from '../format/format'
+import type { GraphPoint, GraphTotals } from '../core/types'
 
 export type Metric = 'distance' | 'count' | 'time' | 'elevation'
 

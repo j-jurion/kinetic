@@ -10,11 +10,11 @@
 // - Marathon volume (Tanda 2011): the marathon from the weekly distance and the average
 //   training pace of the 8 weeks before, no race needed: the scheme's weeks set the distance.
 
-import { fastestPerDistance, MIN_PREDICTION_SOURCE, PREDICTION_TARGETS, RIEGEL_EXPONENT, sameDistance } from './performance'
+import { fastestPerDistance, MIN_PREDICTION_SOURCE, PREDICTION_TARGETS, RIEGEL_EXPONENT, sameDistance } from '../training/performance'
 import { DEFAULT_GAIN, fitnessFactor, morningFitness } from './fitnessGain'
-import { ALL_RUNNING, parseDate } from './format'
-import { addDays, dayKey, startOfDay } from './training'
-import type { BestEffortRow, Campaign, Goal, TrainingActivity } from './types'
+import { ALL_RUNNING, parseDate } from '../format/format'
+import { addDays, dayKey, startOfDay } from '../training/training'
+import type { BestEffortRow, Campaign, Goal, TrainingActivity } from '../core/types'
 
 export type PredictionMethod = 'personal' | 'vdot' | 'volume'
 

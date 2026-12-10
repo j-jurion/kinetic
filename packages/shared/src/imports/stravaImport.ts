@@ -2,7 +2,7 @@
 // (see zip.ts) and uploads files its own way; this module knows which files to send, what
 // activities.csv says about them, and runs the uploads a few at a time with progress.
 
-import { inDateRange, type DateRange } from './format'
+import { inDateRange, type DateRange } from '../format/format'
 
 export interface ImportProgress {
   /** 0..1 */

@@ -2,7 +2,7 @@
 // (web/src/components/goals/GoalCard.tsx), with the same shared helpers.
 import { router } from 'expo-router'
 import { View } from 'react-native'
-import { formatDate, sportColor } from '@kinetic/shared/format'
+import { formatDate, sportColor } from '@kinetic/shared/format/format'
 import {
   GOAL_STATUS_LABELS,
   countdownText,
@@ -17,8 +17,8 @@ import {
   signedDuration,
   targetMargin,
   targetPace,
-} from '@kinetic/shared/goals'
-import type { Activity, Goal, GoalStatus } from '@kinetic/shared/types'
+} from '@kinetic/shared/goals/goals'
+import type { Activity, Goal, GoalStatus } from '@kinetic/shared/core/types'
 import type { Colors } from '../../lib/theme'
 import { Icon } from '../Icon'
 import { Button, Caption, Card, IconButton, Select, T, useColors } from '../ui'

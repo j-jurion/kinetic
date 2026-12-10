@@ -13,8 +13,8 @@ import {
   runImports,
   type ImportFileResult,
   type ImportProgress,
-} from '../../src/stravaImport'
-import { parseDateRange } from '../../src/format'
+} from '../../src/imports/stravaImport'
+import { parseDateRange } from '../../src/format/format'
 
 describe('activities.csv', () => {
   it('parses quoted fields with commas, quotes and newlines', () => {

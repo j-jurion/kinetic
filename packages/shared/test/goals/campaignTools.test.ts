@@ -21,9 +21,9 @@ import {
   volumeExponent,
   volumeText,
   weeklyRunning,
-} from '../../src/campaignTools'
-import { campaignWeeks } from '../../src/goals'
-import type { BestEffortRow, CampaignActivity, Goal } from '../../src/types'
+} from '../../src/goals/campaignTools'
+import { campaignWeeks } from '../../src/goals/goals'
+import type { BestEffortRow, CampaignActivity, Goal } from '../../src/core/types'
 import { at } from '../factories'
 
 const MARATHON = 42195

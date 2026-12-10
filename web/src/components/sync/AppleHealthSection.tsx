@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Button, CircularProgress, IconButton, LinearProgress, Tooltip } from '@mui/material'
 import { api } from '../../lib/api'
-import { formatDate, parseDateRange } from '@kinetic/shared/format'
+import { formatDate, parseDateRange } from '@kinetic/shared/format/format'
 import { useBackgroundJobs } from '../../lib/backgroundJobs'
 import { DateField } from '../DateField'
 import { Stat } from '../fields'

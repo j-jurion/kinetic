@@ -26,7 +26,7 @@ import {
   weeklyLoad,
   weeklyStreak,
   weeklyZones,
-} from '../../src/training'
+} from '../../src/training/training'
 import { at, trainingActivity as ta } from '../factories'
 
 const days = (...keys: string[]) => new Set(keys)

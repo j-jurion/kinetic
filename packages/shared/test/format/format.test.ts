@@ -23,7 +23,7 @@ import {
   sportLabel,
   stepsPerMinute,
   toIsoLocal,
-} from '../../src/format'
+} from '../../src/format/format'
 import { at } from '../factories'
 
 describe('dates', () => {

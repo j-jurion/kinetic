@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { suggestSchemes } from '../../src/campaignSchemes'
-import { projectFinish } from '../../src/fitnessProjection'
-import { predictionChoice, setPredictionChoice, setTandaEffect, subscribePredictionChoice, tandaEffect } from '../../src/predictionChoice'
+import { suggestSchemes } from '../../src/goals/campaignSchemes'
+import { projectFinish } from '../../src/goals/fitnessProjection'
+import { predictionChoice, setPredictionChoice, setTandaEffect, subscribePredictionChoice, tandaEffect } from '../../src/goals/predictionChoice'
 import {
   fitExponent,
   methodAvailability,
@@ -20,10 +20,10 @@ import {
   tandaPace,
   vdot,
   vdotTime,
-} from '../../src/predictionMethods'
-import type { MethodAvailability, PredictionMethod } from '../../src/predictionMethods'
-import { addDays, dayKey } from '../../src/training'
-import type { Goal, TrainingActivity } from '../../src/types'
+} from '../../src/goals/predictionMethods'
+import type { MethodAvailability, PredictionMethod } from '../../src/goals/predictionMethods'
+import { addDays, dayKey } from '../../src/training/training'
+import type { Goal, TrainingActivity } from '../../src/core/types'
 import { bestEffort, trainingActivity } from '../factories'
 
 const day = (s: string) => new Date(`${s}T00:00:00`)

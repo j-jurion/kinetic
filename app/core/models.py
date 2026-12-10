@@ -330,7 +330,8 @@ class Campaign(SQLModel, table=True):
     end_date: Date
     notes: Optional[str] = None
     # The chosen scheme (runs a week, peak volume, ramp, hard sessions) the weekly suggestions
-    # follow; see packages/shared/src/campaignSchemes.ts. None: they follow the recent training.
+    # follow; see packages/shared/src/goals/campaignSchemes.ts. None: they follow the recent
+    # training.
     scheme: Optional[dict] = Field(default=None, sa_column=Column(JSON))
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

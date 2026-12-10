@@ -1,8 +1,8 @@
 // Totals and month groups for the activity list, shared by the web and mobile apps.
-import { qs } from './api'
-import { formatDate, resolveSports } from './format'
-import { dayKey } from './training'
-import type { ActivityRow, RaceRow } from './types'
+import { qs } from '../core/api'
+import { formatDate, resolveSports } from '../format/format'
+import { dayKey } from '../training/training'
+import type { ActivityRow, RaceRow } from '../core/types'
 
 export interface Totals {
   count: number

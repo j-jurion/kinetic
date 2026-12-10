@@ -2,7 +2,7 @@
  * Badges of an activity (see app/training/badges.py), shown as small icons next to its name: one icon
  * per kind of badge, with what it stands for in its tooltip.
  */
-import { BRONZE, GOLD, SILVER, distanceLabel, formatDistance, formatDuration, ordinal, sportLabel } from './format'
+import { BRONZE, GOLD, SILVER, distanceLabel, formatDistance, formatDuration, ordinal, sportLabel } from '../format/format'
 
 export type ActivityBadge =
   | { type: 'pr'; sport: string; distance_meters: number; seconds: number }

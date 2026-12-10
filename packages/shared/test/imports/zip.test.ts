@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entryDataRange, listZip, type ReadRange } from '../../src/zip'
+import { entryDataRange, listZip, type ReadRange } from '../../src/imports/zip'
 
 const encoder = new TextEncoder()
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)

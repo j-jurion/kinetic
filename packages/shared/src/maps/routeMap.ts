@@ -1,9 +1,9 @@
 // How an activity's route is coloured, shared by the web and mobile maps: per leg for a
 // multisport event, otherwise by speed when the per-second data has it.
-import { KIND_COLORS } from './performance'
-import type { RouteLeg } from './performance'
-import { SPEED_GRADIENT, formatSpeed, speedColor, speedScale } from './speed'
-import type { ActivityStreams } from './types'
+import { KIND_COLORS } from '../training/performance'
+import type { RouteLeg } from '../training/performance'
+import { SPEED_GRADIENT, formatSpeed, speedColor, speedScale } from '../format/speed'
+import type { ActivityStreams } from '../core/types'
 
 export type LatLng = [number, number]
 

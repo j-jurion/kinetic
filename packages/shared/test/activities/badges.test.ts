@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { badgeIcons, badgeTitle, type ActivityBadge } from '../../src/badges'
-import { BRONZE, GOLD } from '../../src/format'
+import { badgeIcons, badgeTitle, type ActivityBadge } from '../../src/activities/badges'
+import { BRONZE, GOLD } from '../../src/format/format'
 
 const pr = (distance: number): ActivityBadge => ({ type: 'pr', sport: 'running', distance_meters: distance, seconds: 1200 })
 

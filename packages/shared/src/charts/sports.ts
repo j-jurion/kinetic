@@ -2,14 +2,14 @@
 // prepared data from ../sports.ts.
 
 import type { Data, Layout } from 'plotly.js-dist-min'
-import { activityUrl, weekUrl, withLinks } from '../chartLinks'
-import { formatDate, formatDuration, sportColor, sportLabel } from '../format'
-import { formatClock, paceAxis } from '../speed'
-import { DISCIPLINE_COLORS, dayKey } from '../training'
-import type { Week } from '../training'
-import { LEG_DISCIPLINES } from '../sports'
-import type { LegDiscipline, LegHeartRate, LegPoint, Volume } from '../sports'
-import type { TrainingActivity } from '../types'
+import { activityUrl, weekUrl, withLinks } from './chartLinks'
+import { formatDate, formatDuration, sportColor, sportLabel } from '../format/format'
+import { formatClock, paceAxis } from '../format/speed'
+import { DISCIPLINE_COLORS, dayKey } from '../training/training'
+import type { Week } from '../training/training'
+import { LEG_DISCIPLINES } from '../format/sports'
+import type { LegDiscipline, LegHeartRate, LegPoint, Volume } from '../format/sports'
+import type { TrainingActivity } from '../core/types'
 import { noDataLayout } from './theme'
 import type { Chart } from './theme'
 

@@ -21,9 +21,9 @@ import {
   segmentSeconds,
   splitKind,
   withPowerCurve,
-} from '../../src/performance'
-import { availablePowerSports, pickPowerSport, wattsPerKg } from '../../src/powerStats'
-import type { MultisportEvent, RaceRow } from '../../src/types'
+} from '../../src/training/performance'
+import { availablePowerSports, pickPowerSport, wattsPerKg } from '../../src/training/powerStats'
+import type { MultisportEvent, RaceRow } from '../../src/core/types'
 import { activity, at, bestEffort as be, trainingActivity as ta } from '../factories'
 
 describe('months before a date', () => {

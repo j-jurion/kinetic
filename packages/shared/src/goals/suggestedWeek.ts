@@ -3,16 +3,16 @@
 // goal's race pace, the recent running and the form), so nothing is stored: the suggestions
 // follow the training as it happens, and runs done this week tick their session off.
 
-import { formatTimeInput } from './time'
-import { formatDuration, parseDate } from './format'
+import { formatTimeInput } from '../format/time'
+import { formatDuration, parseDate } from '../format/format'
 import { campaignPeriod, mainGoal } from './goals'
 import { campaignPhases, phaseOn, predictToday } from './campaignTools'
 import { methodFor } from './predictionMethods'
 import type { PredictionMethod } from './predictionMethods'
 import type { PhaseName } from './campaignTools'
-import { RIEGEL_EXPONENT } from './performance'
-import { addDays, dayKey, fitnessSeries, formBand, startOfDay } from './training'
-import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } from './types'
+import { RIEGEL_EXPONENT } from '../training/performance'
+import { addDays, dayKey, fitnessSeries, formBand, startOfDay } from '../training/training'
+import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } from '../core/types'
 
 /** Weeks of running before this one that the volume and the number of runs come from. */
 export const HISTORY_WEEKS = 4

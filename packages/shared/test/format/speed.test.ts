@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, formatSpeed, heartRateAxis, niceStep, paceAxis, speedColor, speedScale } from '../../src/speed'
+import { formatClock, formatSpeed, heartRateAxis, niceStep, paceAxis, speedColor, speedScale } from '../../src/format/speed'
 
 describe('speed display', () => {
   it('shows pace for sports on foot and swimming, km/h otherwise', () => {

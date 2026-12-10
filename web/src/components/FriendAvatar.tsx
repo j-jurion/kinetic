@@ -1,4 +1,4 @@
-import { AVATAR_COLORS, avatarIndex, initial } from '@kinetic/shared/friends'
+import { AVATAR_COLORS, avatarIndex, initial } from '@kinetic/shared/activities/friends'
 
 const LIGHTER = ['#fb923c', '#60a5fa', '#34d399', '#a78bfa', '#f472b6', '#2dd4bf']
 

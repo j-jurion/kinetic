@@ -19,10 +19,10 @@ import {
   projectionVerdict,
   recentLoads,
   targetChance,
-} from '../../src/fitnessProjection'
-import type { PerformancePoint } from '../../src/fitnessProjection'
-import { addDays, dayKey } from '../../src/training'
-import type { BestEffortRow, TrainingActivity } from '../../src/types'
+} from '../../src/goals/fitnessProjection'
+import type { PerformancePoint } from '../../src/goals/fitnessProjection'
+import { addDays, dayKey } from '../../src/training/training'
+import type { BestEffortRow, TrainingActivity } from '../../src/core/types'
 import { trainingActivity } from '../factories'
 
 const day = (s: string) => new Date(`${s}T00:00:00`)

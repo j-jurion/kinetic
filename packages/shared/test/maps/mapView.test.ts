@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { distanceKm, mapStateParams, parseMapState, periodRange, recentArea } from '../../src/mapView'
-import type { MapState } from '../../src/mapView'
-import type { LatLng } from '../../src/routeMap'
+import { distanceKm, mapStateParams, parseMapState, periodRange, recentArea } from '../../src/maps/mapView'
+import type { MapState } from '../../src/maps/mapView'
+import type { LatLng } from '../../src/maps/routeMap'
 
 const LEUVEN: LatLng = [50.88, 4.7]
 const HERENT: LatLng = [50.907, 4.676]

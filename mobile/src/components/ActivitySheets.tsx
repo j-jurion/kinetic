@@ -1,13 +1,13 @@
 // Adding, editing, deleting and uploading activities: the mobile versions of the web dialogs,
-// sending the same payloads (packages/shared/src/forms.ts).
+// sending the same payloads (packages/shared/src/format/forms.ts).
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, View } from 'react-native'
 import * as DocumentPicker from 'expo-document-picker'
-import { INTENSITIES, KINDS, SPORTS, kindLabel, sportLabel } from '@kinetic/shared/format'
-import { DEFAULT_GEAR, activityForm, activityPayload } from '@kinetic/shared/forms'
-import type { ActivityForm } from '@kinetic/shared/forms'
-import type { Activity, Friend, Gear } from '@kinetic/shared/types'
-import { ApiError } from '@kinetic/shared/api'
+import { INTENSITIES, KINDS, SPORTS, kindLabel, sportLabel } from '@kinetic/shared/format/format'
+import { DEFAULT_GEAR, activityForm, activityPayload } from '@kinetic/shared/format/forms'
+import type { ActivityForm } from '@kinetic/shared/format/forms'
+import type { Activity, Friend, Gear } from '@kinetic/shared/core/types'
+import { ApiError } from '@kinetic/shared/core/api'
 import { api } from '../lib/api'
 import { importStravaActivities, importStravaGear, openStravaZip, type PickedFile } from '../lib/stravaExport'
 import { FriendPicker } from './FriendPicker'

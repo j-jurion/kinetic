@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Tooltip } from '@mui/material'
 import { Link } from 'react-router-dom'
-import { formatDate, formatDuration } from '@kinetic/shared/format'
-import { GOAL_STATUS_LABELS, goalResultText, goalSummary, timelineLayout } from '@kinetic/shared/goals'
-import type { TimelineRange } from '@kinetic/shared/goals'
-import type { Campaign, Goal } from '@kinetic/shared/types'
+import { formatDate, formatDuration } from '@kinetic/shared/format/format'
+import { GOAL_STATUS_LABELS, goalResultText, goalSummary, timelineLayout } from '@kinetic/shared/goals/goals'
+import type { TimelineRange } from '@kinetic/shared/goals/goals'
+import type { Campaign, Goal } from '@kinetic/shared/core/types'
 import { Icon } from '../icons'
 
 const LANE_HEIGHT = 44

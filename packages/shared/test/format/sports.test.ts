@@ -13,8 +13,8 @@ import {
   summaryStats,
   swimValues,
   weeklyVolume,
-} from '../../src/sports'
-import { isRun } from '../../src/training'
+} from '../../src/format/sports'
+import { isRun } from '../../src/training/training'
 import { at, trainingActivity as ta } from '../factories'
 
 describe('weekly volume', () => {

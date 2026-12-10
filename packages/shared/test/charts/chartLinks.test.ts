@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { activityPagePath, activityTotalsPath, parseDayKey, periodActivitiesUrl, periodLabel } from '../../src/activityList'
-import { activityUrl, dayActivitiesUrl, dayUrl, pointLink, weekUrl, withLinks } from '../../src/chartLinks'
-import { activitiesByDay, dayActivityNames } from '../../src/training'
+import { activityPagePath, activityTotalsPath, parseDayKey, periodActivitiesUrl, periodLabel } from '../../src/activities/activityList'
+import { activityUrl, dayActivitiesUrl, dayUrl, pointLink, weekUrl, withLinks } from '../../src/charts/chartLinks'
+import { activitiesByDay, dayActivityNames } from '../../src/training/training'
 import { trainingActivity as ta } from '../factories'
 
 describe('chart point links', () => {

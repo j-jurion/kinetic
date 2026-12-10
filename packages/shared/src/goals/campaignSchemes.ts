@@ -32,8 +32,8 @@ import type { PhaseName } from './campaignTools'
 import { backtest, calibrate, performanceHistory, projectFinish, projectionVerdict, targetChance } from './fitnessProjection'
 import type { Backtest, Calibration, Projection, ProjectionVerdict } from './fitnessProjection'
 import type { PredictionMethod } from './predictionMethods'
-import { parseDate, parseDateInput } from './format'
-import { formatTimeInput } from './time'
+import { parseDate, parseDateInput } from '../format/format'
+import { formatTimeInput } from '../format/time'
 import {
   canSuggest,
   HISTORY_WEEKS,
@@ -49,8 +49,8 @@ import {
   runningHistory,
   TAPER_FACTORS,
 } from './suggestedWeek'
-import { addDays, dayKey, startOfDay } from './training'
-import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } from './types'
+import { addDays, dayKey, startOfDay } from '../training/training'
+import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } from '../core/types'
 
 export type SchemeKey = CampaignScheme['key']
 

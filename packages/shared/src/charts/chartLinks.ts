@@ -3,7 +3,7 @@
 // for a heatmap), so the chart specs stay plain data the web and mobile apps can both draw.
 // No Plotly import, so the shared tests can type-check it.
 
-import { periodActivitiesUrl } from './activityList'
+import { periodActivitiesUrl } from '../activities/activityList'
 
 /** One link per point (null: the point opens nothing); rows of them for a heatmap. */
 export type PointLinks = (string | null)[] | (string | null)[][]

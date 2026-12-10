@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { router } from 'expo-router'
 import { View } from 'react-native'
-import { filterRaces } from '@kinetic/shared/activityList'
-import { activityTag, formatDate, formatDistance, formatDuration, kindLabel } from '@kinetic/shared/format'
-import { formatRank } from '@kinetic/shared/forms'
-import { signedDuration } from '@kinetic/shared/goals'
-import type { RaceRow } from '@kinetic/shared/types'
+import { filterRaces } from '@kinetic/shared/activities/activityList'
+import { activityTag, formatDate, formatDistance, formatDuration, kindLabel } from '@kinetic/shared/format/format'
+import { formatRank } from '@kinetic/shared/format/forms'
+import { signedDuration } from '@kinetic/shared/goals/goals'
+import type { RaceRow } from '@kinetic/shared/core/types'
 import { Icon, SportIcon } from '../components/Icon'
 import {
   Card,
