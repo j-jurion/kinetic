@@ -33,7 +33,7 @@ Each entry links to its pull request.
 - The campaign page shows the goal's sport ([#125](https://github.com/j-jurion/kinetic/pull/125))
 - The timeline colours campaigns and their A goals by sport ([#125](https://github.com/j-jurion/kinetic/pull/125))
 - A B or C goal can only join a campaign of its own sport ([#125](https://github.com/j-jurion/kinetic/pull/125))
-- On the timeline, B and C goals are plain grey ([#127](https://github.com/j-jurion/kinetic/pull/127))
+- On the timeline and on upcoming goal cards, B and C goals are plain grey ([#127](https://github.com/j-jurion/kinetic/pull/127))
 
 ### Removed
 - The activity recordings in `uploads/` are no longer tracked in the repository ([#118](https://github.com/j-jurion/kinetic/pull/118))

@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import { formatDate, sportColor } from '@kinetic/shared/format/format'
-import { GOAL_STATUS_LABELS, mainGoal, timelineLayout } from '@kinetic/shared/goals/goals'
+import { GOAL_STATUS_LABELS, MINOR_GOAL_COLOR, mainGoal, timelineLayout } from '@kinetic/shared/goals/goals'
 import type { TimelineBar, TimelineRange } from '@kinetic/shared/goals/goals'
 import type { ScrollViewInstance } from 'react-native'
 import type { Campaign, Goal } from '@kinetic/shared/core/types'
@@ -17,8 +17,8 @@ const AXIS_HEIGHT = 22
 /** Wide enough for bar labels to read; it scrolls sideways. */
 const WIDTH = 720
 
-/** B and C goals: plain grey, so only the A goals carry their sport's colour (as --timeline-minor on web). */
-const MINOR = '#9ca3af'
+/** B and C goals: plain grey, so only the A goals carry their sport's colour. */
+const MINOR = MINOR_GOAL_COLOR
 
 const pct = (n: number) => `${n}%` as const
 

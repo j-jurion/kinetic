@@ -13,6 +13,7 @@ import {
   namesText,
   recordAmountText,
   recordMargin,
+  MINOR_GOAL_COLOR,
   PRIORITY_COLORS,
   signedDuration,
   targetMargin,
@@ -127,7 +128,8 @@ export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onUnlink,
   const days = goal.date ? daysUntil(goal.date) : null
   const open = goal.status === 'upcoming' || goal.status === 'awaiting'
   const summary = goalSummary(goal)
-  const accent = statusColors(goal.status, c).color
+  // Upcoming B and C goals are grey, as on the timeline
+  const accent = goal.status === 'upcoming' && goal.priority !== 'A' ? MINOR_GOAL_COLOR : statusColors(goal.status, c).color
 
   return (
     <Card

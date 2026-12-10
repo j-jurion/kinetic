@@ -4,6 +4,8 @@
 .goals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; }
 .goal-card { gap: 12px; border-left: 3px solid var(--border); }
 .goal-card--upcoming { border-left-color: var(--primary); }
+/* Upcoming B and C goals: grey, as on the timeline */
+.goal-card--upcoming.goal-card--minor { border-left-color: var(--timeline-minor); }
 .goal-card--awaiting { border-left-color: #f59e0b; }
 .goal-card--achieved { border-left-color: var(--positive); }
 .goal-card--missed { border-left-color: var(--negative); }
@@ -20,7 +22,7 @@
 }
 /* As PRIORITY_COLORS in packages/shared/src/goals.ts */
 :root { --goal-silver: #8e99a6; --goal-bronze: #b07a4a; }
-/* B and C goals on the timeline: plain grey, so only the A goals carry their sport's colour */
+/* B and C goals on the timeline and upcoming goal cards: plain grey (MINOR_GOAL_COLOR in packages/shared/src/goals/goals.ts) */
 :root { --timeline-minor: #9ca3af; }
 .goal-priority--B { color: var(--goal-silver); border-color: var(--goal-silver); background: color-mix(in srgb, var(--goal-silver) 14%, transparent); }
 .goal-priority--C { color: var(--goal-bronze); border-color: var(--goal-bronze); background: color-mix(in srgb, var(--goal-bronze) 14%, transparent); }
