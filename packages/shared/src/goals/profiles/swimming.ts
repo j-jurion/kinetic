@@ -18,17 +18,20 @@ import { MATCH_SHARE } from './sessions'
 import type { PlannedSession, SessionType, SuggestedSession } from './sessions'
 import type { FitActivity, SafetyLimits, SchemeKey, SchemePreset, SportProfile, WeekContext } from './types'
 
-/** Weekly distance suggested without any swimming in the weeks before. */
-export const MIN_SWIM_WEEK_METERS = 4000
+/** Weekly distance suggested without any swimming in the weeks before: the shortest long and easy swims. */
+export const MIN_SWIM_WEEK_METERS = 1800
 /** Swims per week, whatever the history says. */
 export const MIN_SWIMS = 2
 export const MAX_SWIMS = 6
 /** An easy swim takes at most this much: more distance needs more swims. */
 const MAX_SWIM_METERS = 5000
-/** Warm-up and cool-down around a set. */
-const WARM_UP = 400
-const COOL_DOWN = 200
-const MIN_EASY = 1500
+/** The shortest easy and long swims: many swimmers do about 1000 m a time. */
+const MIN_EASY = 800
+const MIN_LONG = 1000
+/** Weeks from this distance get the full warm-up and cool-down around a set; lighter weeks half. */
+const FULL_WARM_UP_WEEK = 4000
+/** Share of the week's distance in the main part of a set: threshold, race pace, speed. */
+const SET_SHARE = { threshold: 0.15, race: 0.25, speed: 0.1 } as const
 /** Races up to this distance get speed sets; longer ones race-pace sets. */
 const SHORT_SWIM = 1500
 /** Share of the week's distance that goes to the long swim. */
@@ -72,10 +75,10 @@ export function swimDistanceText(meters: number): string {
 const hundred = (meters: number) => Math.round(meters / 100) * 100
 const m = swimDistanceText
 
-/** The long swim of a week: a share of its distance, at least 1500 m, at most the race (3 to 8 km). */
+/** The long swim of a week: a share of its distance, at least 1000 m, at most the race (3 to 8 km). */
 export function longSwimMeters(weekMeters: number, phase: PhaseName, raceMeters: number): number {
   const cap = Math.min(8000, Math.max(3000, raceMeters))
-  return hundred(Math.min(cap, Math.max(MIN_EASY, weekMeters * LONG_SHARE[phase])))
+  return hundred(Math.min(cap, Math.max(MIN_LONG, weekMeters * LONG_SHARE[phase])))
 }
 
 // ── Paces ────────────────────────────────────────────────────────────────────
@@ -115,6 +118,9 @@ export function swimPaces(css: Pace, raceMeters: number, racePace: Pace = css + 
 
 type Paces = ReturnType<typeof swimPaces>
 
+/** The threshold pace is at most this much slower than the 400 m pace, in s/100 m. */
+export const MAX_CSS_BEHIND_400 = 8
+
 /** Weeks of best efforts that say what the threshold pace is now. */
 export const CSS_WEEKS = 12
 
@@ -123,6 +129,10 @@ export const CSS_WEEKS = 12
  * CSS_WEEKS: the speed between them, (400 − 200) / (t400 − t200). Pool swims only (and swims not
  * known to be in open water), as open-water distances are rough. Null without both, or when
  * they make no sense (the 400 m not slower per 100 m than the 200 m).
+ *
+ * At most 8 s/100 m slower than the 400 m pace (it is never faster: that is the 400 m slower
+ * than the 200 m above): best efforts in the pool include the rest at the wall and often come
+ * from different swims, so the formula alone can land far slower than the pace held over 400 m.
  */
 export function thresholdPace(efforts: BestEffortRow[], today: Date): Pace | null {
   const from = new Date(today.getTime() - CSS_WEEKS * 7 * 86400000)
@@ -139,7 +149,7 @@ export function thresholdPace(efforts: BestEffortRow[], today: Date): Pace | nul
   const t200 = best(200)
   const t400 = best(400)
   if (t200 === null || t400 === null || t400 <= 2 * t200) return null
-  return (t400 - t200) / 2
+  return Math.min(t400 / 4 + MAX_CSS_BEHIND_400, (t400 - t200) / 2)
 }
 
 // ── The week ─────────────────────────────────────────────────────────────────
@@ -179,13 +189,19 @@ function buildSwimWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: s
       maxPace: null,
     })
   const short = raceMeters <= SHORT_SWIM
-  const around = `${WARM_UP} m easy, then`
-  const after = `${COOL_DOWN} m easy`
+  // Warm-up and cool-down around a set: half in light weeks, where a swim is about 1000 m
+  const [warmUp, coolDown] = target >= FULL_WARM_UP_WEEK ? [400, 200] : [200, 100]
+  const around = `${warmUp} m easy, then`
+  const after = `${coolDown} m easy`
+  /** Repeats for a set: its share of the week in reps of `rep` metres, within the bounds. */
+  const repsFor = (share: number, rep: number, least: number, most: number) =>
+    Math.max(least, Math.min(most, Math.round((target * share) / rep)))
 
   if (raceWeek) {
-    add('shakeout', 1000, `1000 m easy (${pace('easy', 'relaxed')}) with 4 × 25 m fast, a day or two before the race`)
+    const shakeout = target >= FULL_WARM_UP_WEEK ? 1000 : 600
+    add('shakeout', shakeout, `${shakeout} m easy (${pace('easy', 'relaxed')}) with 4 × 25 m fast, a day or two before the race`)
     const easySwims = Math.max(1, swims - 2)
-    const easyMeters = hundred(Math.max(MIN_EASY, (target - 1000) / easySwims))
+    const easyMeters = hundred(Math.max(MIN_EASY, (target - shakeout) / easySwims))
     for (let i = 0; i < easySwims; i++) add('easy', easyMeters, `${m(easyMeters)} at ${pace('easy', 'an easy, relaxed effort')}`)
     const targetText = goal.target_seconds ? `, target ${formatTimeInput(goal.target_seconds)}` : ''
     add('race', raceMeters, `${m(raceMeters)} at ${pace('race', 'race effort')}${targetText}`, goal.name)
@@ -194,21 +210,25 @@ function buildSwimWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: s
   }
 
   const hard: [SessionType, number, string][] = []
-  const threshold = (reps: number): [SessionType, number, string] => [
-    'tempo',
-    WARM_UP + reps * 100 + COOL_DOWN,
-    `${around} ${reps} × 100 m at ${pace('threshold', 'a hard but even effort')} with 15 s rest, ${after}`,
-  ]
+  const threshold = (most: number): [SessionType, number, string] => {
+    const reps = repsFor(SET_SHARE.threshold, 100, 6, most)
+    return [
+      'tempo',
+      warmUp + reps * 100 + coolDown,
+      `${around} ${reps} × 100 m at ${pace('threshold', 'a hard but even effort')} with 15 s rest, ${after}`,
+    ]
+  }
   // The race-specific set: speed for short races, race pace for longer ones
   const repMeters = Math.min(1000, Math.max(200, hundred(raceMeters / 5)))
-  const specific = (reps: number): [SessionType, number, string] =>
-    short
-      ? ['intervals', WARM_UP + reps * 50 + COOL_DOWN, `${around} ${reps} × 50 m at ${pace('interval', 'a fast effort')} with 20 s rest, ${after}`]
-      : [
-          'race_pace',
-          WARM_UP + reps * repMeters + COOL_DOWN,
-          `${around} ${reps} × ${m(repMeters)} at ${pace('race', 'race effort')} with 30 s rest, ${after}`,
-        ]
+  // Each set takes its share of the week, growing through the phase up to `most` repeats
+  const specific = (most: number): [SessionType, number, string] => {
+    if (short) {
+      const reps = repsFor(SET_SHARE.speed, 50, 6, most)
+      return ['intervals', warmUp + reps * 50 + coolDown, `${around} ${reps} × 50 m at ${pace('interval', 'a fast effort')} with 20 s rest, ${after}`]
+    }
+    const reps = repsFor(SET_SHARE.race, repMeters, 2, most)
+    return ['race_pace', warmUp + reps * repMeters + coolDown, `${around} ${reps} × ${m(repMeters)} at ${pace('race', 'race effort')} with 30 s rest, ${after}`]
+  }
   if (phase === 'Build') {
     hard.push(threshold(Math.min(20, 8 + 2 * weekInPhase)))
     if ((scheme?.hard_build ?? 1) >= 2 && swims >= 4) hard.push(specific(short ? 10 : 3))
@@ -216,16 +236,19 @@ function buildSwimWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: s
     hard.push(specific(short ? Math.min(16, 10 + 2 * weekInPhase) : Math.min(5, 3 + weekInPhase)))
     if ((scheme?.hard_peak ?? 2) >= 2 && swims >= 4) hard.push(threshold(16))
   } else if (phase === 'Taper') {
-    const [reps, rep] = short ? [6, 100] : [4, 200]
-    hard.push(['race_pace', WARM_UP + reps * rep + COOL_DOWN, `${around} ${reps} × ${rep} m at ${pace('race', 'race effort')} with 30 s rest, ${after}`])
+    const rep = short ? 100 : 200
+    const reps = repsFor(SET_SHARE.threshold, rep, short ? 4 : 2, short ? 6 : 4)
+    hard.push(['race_pace', warmUp + reps * rep + coolDown, `${around} ${reps} × ${rep} m at ${pace('race', 'race effort')} with 30 s rest, ${after}`])
   }
 
   // Long swim, in open water towards an open-water race once the build starts: its share of
   // the week, and at least as long as the other swims would be when the week is shared evenly
+  // and as the longest set
   const hardMeters = overreaching ? hard.length * MIN_EASY : hard.reduce((sum, [, meters]) => sum + hundred(meters), 0)
   const even = (target - hardMeters) / Math.max(1, swims - hard.length)
+  const longestSet = overreaching ? 0 : Math.max(0, ...hard.map(([, meters]) => hundred(meters)))
   const longCap = Math.min(8000, Math.max(3000, raceMeters))
-  const longMeters = hundred(Math.min(longCap, Math.max(longSwimMeters(target, phase, raceMeters), even)))
+  const longMeters = hundred(Math.min(longCap, Math.max(longSwimMeters(target, phase, raceMeters), even, longestSet)))
   const outside = openWater && phase !== 'Base'
   add(
     'long',
