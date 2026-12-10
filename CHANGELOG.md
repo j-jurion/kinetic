@@ -21,6 +21,7 @@ Each entry links to its pull request.
 - Personal record goals are now "New best effort" goals ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - Once a scheme is chosen, all three stay visible, the other two dimmed ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - "Link a goal" is now "Add an existing goal", and the line under the campaign heading is gone ([#120](https://github.com/j-jurion/kinetic/pull/120))
+- "Stop following" sits on the chosen scheme's card instead of under the cards ([#122](https://github.com/j-jurion/kinetic/pull/122))
 
 ### Removed
 - The activity recordings in `uploads/` are no longer tracked in the repository ([#118](https://github.com/j-jurion/kinetic/pull/118))
