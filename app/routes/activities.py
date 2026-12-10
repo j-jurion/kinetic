@@ -3,11 +3,11 @@ imports, and an activity's laps, route, per-second streams, detail and friends."
 
 import json
 from datetime import date, datetime, time, timedelta, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Form, HTTPException, Query, UploadFile
 from loguru import logger
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlmodel import col, select
 
@@ -98,6 +98,9 @@ class ActivityUpdate(BaseModel):
     notes: Optional[str] = None
     friend_ids: Optional[list[int]] = None
     gear_id: Optional[int] = None
+    # A swim's place, when the file did not say (or said it wrong), and its pool length
+    swim_location: Optional[Literal["pool", "open_water", "unknown"]] = None
+    pool_length_meters: Optional[float] = Field(default=None, gt=0, le=100)
 
 
 # ── Activities ────────────────────────────────────────────────────────────────

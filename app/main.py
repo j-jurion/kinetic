@@ -21,6 +21,7 @@ from app.admin.repair import (
     repair_impossible_best_efforts,
     repair_race_results_without_race,
     repair_single_leg_events,
+    repair_swim_locations,
 )
 from app.core.database import create_db_and_tables, lock_down_postgres_tables
 from app.routes import router
@@ -63,6 +64,10 @@ async def lifespan(_app: FastAPI):
         repair_race_results_without_race()
     except Exception:
         logger.exception("Tagging activities with a race result as races failed")
+    try:
+        repair_swim_locations()
+    except Exception:
+        logger.exception("Filling in where swims were failed")
     warn_if_unconfigured()
     yield
 

@@ -20,6 +20,10 @@ export interface Activity {
   avg_power: number | null
   calories: number | null
   notes: string | null
+  /** Swims only: pool, open_water or unknown; null for other sports (and swims not looked at yet). */
+  swim_location: 'pool' | 'open_water' | 'unknown' | null
+  /** The pool's length in metres, for a pool swim whose file gives it. */
+  pool_length_meters: number | null
   parent_id: number | null
   garmin_activity_id: number | null
   has_route: boolean
@@ -337,6 +341,9 @@ export interface TrainingActivity {
   avg_vertical_ratio: number | null
   avg_swolf: number | null
   avg_stroke_rate: number | null
+  /** Swims only: pool, open_water or unknown (see Activity). */
+  swim_location: 'pool' | 'open_water' | 'unknown' | null
+  pool_length_meters: number | null
   /** The watch's running VO2max estimate in ml/kg/min (Garmin; runs only). */
   vo2max: number | null
   /** The watch's training effect, 0–5. */

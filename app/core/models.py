@@ -30,6 +30,14 @@ class ActivityKind(str, Enum):
     race = "race"
 
 
+class SwimLocation(str, Enum):
+    """Where a swim was: in a pool or in open water; unknown when the file does not say."""
+
+    pool = "pool"
+    open_water = "open_water"
+    unknown = "unknown"
+
+
 class ActivityIntensity(str, Enum):
     """How hard an activity was, when known. Independent of its kind: a race can be easy."""
 
@@ -161,6 +169,11 @@ class Activity(SQLModel, table=True):
     avg_power: Optional[int] = None  # watts
     calories: Optional[int] = None
     notes: Optional[str] = None
+    # Swims only: a SwimLocation value, and the pool's length in a pool. Stored as plain text,
+    # so adding the column needs no database enum type. None: not looked at yet (swims
+    # imported before these columns are filled in at startup, see repair_swim_locations).
+    swim_location: Optional[str] = Field(default=None, max_length=10)
+    pool_length_meters: Optional[float] = None
 
     # Raw fit file path if uploaded
     fit_file_path: Optional[str] = None
