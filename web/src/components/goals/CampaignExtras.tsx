@@ -66,7 +66,7 @@ export function PhaseProgress({ phases, totalWeeks }: { phases: CampaignPhase[];
       </div>
       <div className="text-caption text-grey-6">
         {current ? PHASE_ADVICE[current.name] : `${totalWeeks} weeks, from base building to a taper before race day.`} Phases follow
-        from the campaign&apos;s length and the main goal&apos;s distance.
+        from the campaign&apos;s length and how long the main goal&apos;s race takes.
       </div>
     </div>
   )

@@ -154,7 +154,7 @@ export function cappedHistory(history: number[], profile: Pick<SportProfile, 'mi
 export function schemeWeeks(
   scheme: CampaignScheme,
   campaign: Pick<Campaign, 'start_date' | 'end_date'>,
-  main: Pick<Goal, 'distance_meters'>,
+  main: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'>,
   level: number,
   fromWeek = 1,
   history: number[] | null = null,

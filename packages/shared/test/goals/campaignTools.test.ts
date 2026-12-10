@@ -18,6 +18,7 @@ import {
   tuneUpGoal,
   tuneUpRaces,
   predictionSummary,
+  raceSeconds,
   volumeExponent,
   volumeText,
   weeklyRunning,
@@ -50,8 +51,27 @@ function activity(fields: Partial<CampaignActivity>): CampaignActivity {
 
 describe('phases', () => {
   const campaign = { start_date: '2025-12-22', end_date: '2026-04-12' } // 16 weeks
-  it('counts back from race day: taper by distance, three peak weeks, then build and base', () => {
-    expect([taperWeeks(MARATHON), taperWeeks(21097.5), taperWeeks(5000), taperWeeks(null)]).toEqual([3, 2, 1, 2])
+  it('tapers by how long the race takes: over 2½ hours 3 weeks, over 75 minutes 2, else 1', () => {
+    expect([taperWeeks(4 * 3600), taperWeeks(2.5 * 3600 + 1), taperWeeks(2.5 * 3600), taperWeeks(75 * 60 + 1), taperWeeks(75 * 60), taperWeeks(null)]).toEqual([
+      3, 3, 2, 2, 1, 2,
+    ])
+    const weeks = (fields: Partial<Goal>) => taperWeeks(raceSeconds(goal(fields)))
+    // Running: the target time when there is one, else the distance at 6:00 /km
+    expect(weeks({})).toBe(3)
+    expect(weeks({ target_seconds: null })).toBe(3)
+    expect(weeks({ distance_meters: 21097.5, target_seconds: null })).toBe(2)
+    expect(weeks({ distance_meters: 21097.5, target_seconds: 70 * 60 })).toBe(1)
+    expect(weeks({ distance_meters: 10000, target_seconds: null })).toBe(1)
+    // Swimming at 2:00 /100 m without a target
+    expect(weeks({ sport: 'swimming', distance_meters: 1500, target_seconds: null })).toBe(1)
+    expect(weeks({ sport: 'swimming', distance_meters: 3800, target_seconds: null })).toBe(2)
+    expect(weeks({ sport: 'swimming', distance_meters: 10000, target_seconds: null })).toBe(3)
+    // An Olympic triathlon at 18 km/h, and a goal without distance or target
+    expect(weeks({ sport: 'triathlon', distance_meters: 51500, target_seconds: null })).toBe(3)
+    expect(raceSeconds(goal({ sport: 'strength', distance_meters: null, target_seconds: null }))).toBeNull()
+    expect(raceSeconds(null)).toBeNull()
+  })
+  it('counts back from race day: the taper, three peak weeks, then build and base', () => {
     const phases = campaignPhases(campaign, goal())
     expect(phases.map((p) => [p.name, p.firstWeek, p.lastWeek])).toEqual([
       ['Base', 1, 5],
