@@ -17,6 +17,7 @@ Each entry links to its pull request.
 - The schemes are Steady, Committed and Ambitious, found by a search over build-ups within safety limits ([#117](https://github.com/j-jurion/kinetic/pull/117))
 - Every campaign trains for exactly one A goal: it starts from that goal, and B and C goals are added on its page ([#117](https://github.com/j-jurion/kinetic/pull/117))
 - On the timeline, B goals are silver and C goals bronze ([#117](https://github.com/j-jurion/kinetic/pull/117))
+- The changelog has an entry for every pull request, and `CLAUDE.md` asks each new one to add its own ([#121](https://github.com/j-jurion/kinetic/pull/121))
 - Personal record goals are now "New best effort" goals ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - Once a scheme is chosen, all three stay visible, the other two dimmed ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - "Link a goal" is now "Add an existing goal", and the line under the campaign heading is gone ([#120](https://github.com/j-jurion/kinetic/pull/120))
