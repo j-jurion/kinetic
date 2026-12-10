@@ -15,6 +15,7 @@ Each entry links to its pull request.
 - `docs/prediction-models.md` on the prediction and scheme models ([#117](https://github.com/j-jurion/kinetic/pull/117))
 
 ### Changed
+- The backend code in `app/` is grouped into folders by area; the `python -m app.…` maintenance commands have new paths (see DEPLOYMENT.md) ([#124](https://github.com/j-jurion/kinetic/pull/124))
 - The schemes are Steady, Committed and Ambitious, found by a search over build-ups within safety limits ([#117](https://github.com/j-jurion/kinetic/pull/117))
 - Every campaign trains for exactly one A goal: it starts from that goal, and B and C goals are added on its page ([#117](https://github.com/j-jurion/kinetic/pull/117))
 - On the timeline, B goals are silver and C goals bronze ([#117](https://github.com/j-jurion/kinetic/pull/117))
