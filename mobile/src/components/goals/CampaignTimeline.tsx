@@ -3,8 +3,8 @@
 import { useMemo, useRef } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
-import { formatDate } from '@kinetic/shared/format'
-import { GOAL_STATUS_LABELS, PRIORITY_COLORS, timelineLayout } from '@kinetic/shared/goals'
+import { formatDate, sportColor } from '@kinetic/shared/format'
+import { GOAL_STATUS_LABELS, PRIORITY_COLORS, mainGoal, timelineLayout } from '@kinetic/shared/goals'
 import type { TimelineBar, TimelineRange } from '@kinetic/shared/goals'
 import type { ScrollViewInstance } from 'react-native'
 import type { Campaign, Goal } from '@kinetic/shared/types'
@@ -16,13 +16,13 @@ const LANE_HEIGHT = 44
 const AXIS_HEIGHT = 22
 /** Wide enough for bar labels to read; it scrolls sideways. */
 const WIDTH = 720
-const BAND = '#8b5cf6'
 
 const pct = (n: number) => `${n}%` as const
 
-function barColors(bar: TimelineBar, c: Colors): { backgroundColor: string; borderColor: string; borderStyle: 'solid' | 'dashed' } {
-  if (bar.state === 'upcoming') return { backgroundColor: 'transparent', borderColor: c.primary, borderStyle: 'dashed' }
-  if (bar.state === 'active') return { backgroundColor: c.primarySoft, borderColor: c.primary, borderStyle: 'solid' }
+/** A bar's colours: the sport of its A goal while it runs or is still to come, its outcome once finished. */
+function barColors(bar: TimelineBar, c: Colors, color: string): { backgroundColor: string; borderColor: string; borderStyle: 'solid' | 'dashed' } {
+  if (bar.state === 'upcoming') return { backgroundColor: 'transparent', borderColor: color, borderStyle: 'dashed' }
+  if (bar.state === 'active') return { backgroundColor: `${color}38`, borderColor: color, borderStyle: 'solid' }
   if (bar.status === 'achieved') return { backgroundColor: 'rgba(34, 197, 94, 0.2)', borderColor: 'rgba(34, 197, 94, 0.45)', borderStyle: 'solid' }
   if (bar.status === 'missed') return { backgroundColor: 'rgba(245, 158, 11, 0.2)', borderColor: 'rgba(245, 158, 11, 0.45)', borderStyle: 'solid' }
   return { backgroundColor: c.soft, borderColor: c.border, borderStyle: 'solid' }
@@ -70,7 +70,8 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
           ))}
           {layout.bars.map((bar) => {
             const cp = bar.campaign
-            const colors = barColors(bar, c)
+            const color = sportColor(mainGoal(cp.goals)?.sport, c.primary)
+            const colors = barColors(bar, c, color)
             return (
               <Pressable
                 key={cp.id}
@@ -83,7 +84,7 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
                 }}
               >
                 {bar.state === 'active' && (
-                  <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: pct(bar.fraction * 100), backgroundColor: `${c.primary}55` }} />
+                  <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: pct(bar.fraction * 100), backgroundColor: `${color}55` }} />
                 )}
                 <T numberOfLines={1} style={{ paddingHorizontal: 8, fontSize: 12, fontWeight: '700' }}>{cp.name}</T>
               </Pressable>
@@ -92,9 +93,9 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
           {layout.markers.map((m) => {
             const g = m.goal
             const main = g.priority === 'A'
-            // Priority as medals: A the app's colour, B silver, C bronze, each smaller; the outcome fills the marker
+            // Priority as medals: A in its sport's colour, B silver, C bronze, each smaller; the outcome fills the marker
             const size = main ? 26 : g.priority === 'B' ? 21 : 17
-            const color = main ? BAND : PRIORITY_COLORS[g.priority as 'B' | 'C']
+            const color = main ? sportColor(g.sport, c.primary) : PRIORITY_COLORS[g.priority as 'B' | 'C']
             const fill = g.status === 'achieved' ? 'rgba(34, 197, 94, 0.3)' : g.status === 'missed' ? 'rgba(239, 68, 68, 0.25)' : c.card
             return (
               <Pressable

@@ -114,10 +114,7 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale,
       </T>
       {s.notes.length > 0 && <T style={{ fontSize: 12, color: AMBER }}>{s.notes.join(' ')}</T>}
       {chosen ? (
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <Button title="Your scheme" variant="outlined" disabled onPress={() => {}} />
-          {onStop && <Button title="Stop following" variant="text" disabled={saving} onPress={onStop} />}
-        </View>
+        onStop && <Button title="Stop following" variant="outlined" disabled={saving} onPress={onStop} />
       ) : (
         onChoose && <Button title="Use this scheme" variant="contained" disabled={saving} onPress={onChoose} />
       )}
