@@ -56,7 +56,7 @@ configured on the watch, as recorded in the FIT files, and fall back to estimate
 
 Apple has no web API for workouts; they live in HealthKit on the iPhone. Kinetic accepts them
 in two ways, both on the **Sync** page, and converts each workout into a FIT file
-(`app/fit_writer.py`), so it goes through the same import, charts and metrics as a Garmin
+(`app/fit/fit_writer.py`), so it goes through the same import, charts and metrics as a Garmin
 activity:
 
 - **Automatic** — the Health Auto Export iOS app posts new
@@ -85,7 +85,7 @@ archive are never uploaded, and sends each file from its `activities/` folder to
 `POST /api/activities/import-file` with the activity's name, type and description from
 `activities.csv`. Loose `.fit`, `.gpx` and `.tcx` files (gzipped or not) can be chosen
 instead, many at once. FIT files are imported as they are; GPX and TCX files are converted into
-a FIT file (`app/strava.py`) like Apple Watch workouts. As with Apple Health, a file is skipped
+a FIT file (`app/integrations/strava.py`) like Apple Watch workouts. As with Apple Health, a file is skipped
 when an activity of the same sport already starts within a minute of it, so importing an export
 again, or activities that also came in from Garmin, adds nothing.
 
@@ -102,7 +102,7 @@ record gear, so it comes from:
   sports, and the *Activity Gear* column of `activities.csv` gives each activity its gear, also an
   activity already imported from Garmin that the file duplicates (if it has no gear yet).
 - **Garmin Connect**: every sync copies the account's gear and which activities use it
-  (`app/gear.py`). Gear already in Kinetic keeps your edits, and activities that have gear keep
+  (`app/training/gear.py`). Gear already in Kinetic keeps your edits, and activities that have gear keep
   it, except the ones the sync just imported.
 
 ## Setup
@@ -174,7 +174,7 @@ connections between accounts; activity sharing is not implemented.
 Each account connects its own Garmin account on the **Sync** page. Garmin tokens and the
 Garmin email are stored per account under `garmin_tokens/<account id>/` in the working
 directory, encrypted with the key in `KINETIC_GARMIN_TOKEN_KEY` (generate one with
-`uv run python -m app.token_crypto`; see `DEPLOYMENT.md` for rotation). Without that key Garmin
+`uv run python -m app.accounts.token_crypto`; see `DEPLOYMENT.md` for rotation). Without that key Garmin
 sync is refused, except in local development (`KINETIC_ALLOW_INSECURE_HTTP=1`), where a key is
 generated next to the tokens. Synced activities are imported only into that account. Tokens
 from earlier versions in `~/.garminconnect` are not reused; authenticate again once.
@@ -187,7 +187,7 @@ There is no self-service password recovery. To reset a forgotten password, run t
 on the server; it prints a new generated password and signs the account out everywhere:
 
 ```bash
-uv run python -m app.reset_password <username>
+uv run python -m app.admin.reset_password <username>
 ```
 
 Accounts created by earlier email-based versions are converted automatically at startup:
@@ -199,7 +199,7 @@ single-user SQLite database into an empty `app.db`, back up both databases, assi
 activities and friends to a test account named `test`, and print a generated password once:
 
 ```bash
-uv run python -m app.bootstrap_test_account --source kinetic.db --backup-dir /secure/backup
+uv run python -m app.admin.bootstrap_test_account --source kinetic.db --backup-dir /secure/backup
 ```
 
 The backup directory must exist. The source remains unchanged and the command refuses to
@@ -212,13 +212,13 @@ tokens; other accounts keep their own friend record for it, unlinked. It is refu
 Garmin sync of the account is running.
 
 Login and registration are rate-limited per client address and per username (see
-`app/rate_limit.py`): after 10 failed logins for a username, or 20 from one address, within
+`app/accounts/rate_limit.py`): after 10 failed logins for a username, or 20 from one address, within
 15 minutes, further attempts get a `429` response until the window passes; one address
 can register at most 10 accounts an hour. The counters live in memory, which suits the single
 API machine; restarting the API clears them.
 
 Errors shown to users carry only messages written for them; unexpected errors (parsers,
-database, Garmin) are logged and replaced by a generic message (`app/errors.py`).
+database, Garmin) are logged and replaced by a generic message (`app/core/errors.py`).
 
 Account export and a public-deployment security review are not implemented yet. Do not
 expose this test configuration publicly.

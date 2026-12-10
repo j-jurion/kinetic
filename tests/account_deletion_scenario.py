@@ -6,11 +6,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import garmin_sync, streams
-from app.auth import COOKIE_NAME, AccessToken, IntegrationToken, User, password_hash
-from app.database import engine
-from app.main import fastapi_app
-from app.models import (
+from app.accounts.auth import COOKIE_NAME, AccessToken, IntegrationToken, User, password_hash
+from app.core.database import engine
+from app.core.models import (
     Activity,
     ActivityFriend,
     Campaign,
@@ -22,7 +20,10 @@ from app.models import (
     Lap,
     RaceResult,
 )
-from app.ownership import current_owner
+from app.core.ownership import current_owner
+from app.fit import streams
+from app.integrations import garmin_sync
+from app.main import fastapi_app
 
 origin = {"Origin": "http://localhost:5173"}
 PASSWORD = "correct-horse-battery"

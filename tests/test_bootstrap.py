@@ -10,8 +10,8 @@ from pathlib import Path
 
 from sqlmodel import Session, SQLModel, create_engine
 
-from app.auth import password_hash
-from app.models import Activity, Friend
+from app.accounts.auth import password_hash
+from app.core.models import Activity, Friend
 
 
 class BootstrapTests(unittest.TestCase):
@@ -34,7 +34,7 @@ class BootstrapTests(unittest.TestCase):
             command = [
                 sys.executable,
                 "-m",
-                "app.bootstrap_test_account",
+                "app.admin.bootstrap_test_account",
                 "--source",
                 str(source),
                 "--backup-dir",

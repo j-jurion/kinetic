@@ -8,11 +8,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from sqlmodel import select
 
-from app.account import delete_account_data
-from app.auth import COOKIE_NAME, User, password_hash
-from app.database import engine
+from app.accounts.account import delete_account_data
+from app.accounts.auth import COOKIE_NAME, User, password_hash
+from app.core.database import engine
+from app.core.models import Activity, SportType, TogetherDismissal
 from app.main import fastapi_app
-from app.models import Activity, SportType, TogetherDismissal
 
 origin = {"Origin": "http://localhost:5173"}
 # Recent days, within the period suggestions look back over

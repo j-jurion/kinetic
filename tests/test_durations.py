@@ -7,9 +7,9 @@ from unittest.mock import patch
 
 from sqlmodel import Session, select
 
-from app import maintenance
-from app.fit_parser import activity_duration, moving_duration, parse_fit_file
-from app.models import Activity, Lap, SportType
+from app.admin import maintenance
+from app.core.models import Activity, Lap, SportType
+from app.fit.fit_parser import activity_duration, moving_duration, parse_fit_file
 from tests.fit_samples import write_sessions_fit
 from tests.test_maintenance import OWNER, MaintenanceTestCase
 

@@ -7,7 +7,7 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
-from app.auth import password_hash
+from app.accounts.auth import password_hash
 
 LEGACY_SCHEMA = """
 CREATE TABLE user (
@@ -38,7 +38,7 @@ class AuthMigrationTests(unittest.TestCase):
 
             def reset(username):
                 return subprocess.run(
-                    [sys.executable, "-m", "app.reset_password", username],
+                    [sys.executable, "-m", "app.admin.reset_password", username],
                     cwd=workdir, env=env, text=True, capture_output=True, timeout=60,
                 )
 

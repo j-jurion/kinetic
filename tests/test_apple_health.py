@@ -11,10 +11,12 @@ from unittest.mock import patch
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app import apple_health, garmin_sync, metrics, streams
-from app.fit_parser import parse_fit_file
-from app.models import Activity, SportType
-from app.ownership import current_owner
+from app.core.models import Activity, SportType
+from app.core.ownership import current_owner
+from app.fit import streams
+from app.fit.fit_parser import parse_fit_file
+from app.integrations import apple_health, garmin_sync
+from app.training import metrics
 from tests.apple_health_samples import START, fmt, outdoor_run, swim_bike_run, treadmill_run
 
 ALICE, BOB = str(uuid.uuid4()), str(uuid.uuid4())
@@ -205,7 +207,7 @@ class ImportTests(unittest.TestCase):
             patch.object(garmin_sync, "engine", self.engine),
             patch.object(apple_health, "engine", self.engine),
             patch.object(garmin_sync, "UPLOAD_DIR", Path(workdir.name)),
-            patch("app.metrics.store_quietly"),
+            patch("app.training.metrics.store_quietly"),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)

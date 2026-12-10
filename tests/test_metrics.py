@@ -9,9 +9,10 @@ from sqlalchemy import event
 from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel, create_engine
 
-from app import metrics, streams
-from app.models import Activity, ActivityMetrics, SportType
-from app.ownership import UserSession, current_owner
+from app.core.models import Activity, ActivityMetrics, SportType
+from app.core.ownership import UserSession, current_owner
+from app.fit import streams
+from app.training import metrics
 from tests.fit_samples import write_sample_run
 
 ALICE, BOB = str(uuid.uuid4()), str(uuid.uuid4())

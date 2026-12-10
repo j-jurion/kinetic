@@ -2,7 +2,7 @@
 
 import math
 
-from app.route_shapes import MAP_POINTS, simplify
+from app.core.route_shapes import MAP_POINTS, simplify
 
 # About a metre in degrees of latitude
 M = 1 / 111_000

@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 from starlette.requests import Request
 
-from app import rate_limit
-from app.rate_limit import SlidingWindow
+from app.accounts import rate_limit
+from app.accounts.rate_limit import SlidingWindow
 
 
 def request(headers=None, client=("203.0.113.9", 1234)):

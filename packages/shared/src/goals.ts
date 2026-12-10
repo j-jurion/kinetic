@@ -37,7 +37,7 @@ export const PRIORITY_LABELS: Record<GoalPriority, string> = {
   C: 'C — tune-up',
 }
 
-/** Standard distances of PR goals: the best-effort distances (app/fit_parser.py). */
+/** Standard distances of PR goals: the best-effort distances (app/fit/fit_parser.py). */
 const RUNNING_PR_DISTANCES = [1000, 5000, 10000, 15000, 21097.5, 30000, 42195]
 export const PR_DISTANCES: Record<string, number[]> = {
   running: RUNNING_PR_DISTANCES,

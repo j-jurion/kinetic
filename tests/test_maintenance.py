@@ -11,9 +11,11 @@ from unittest.mock import patch
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app import maintenance, metrics, streams
-from app.fit_parser import parse_fit_file
-from app.models import Activity, ActivityKind, BestEffort, SportType
+from app.admin import maintenance
+from app.core.models import Activity, ActivityKind, BestEffort, SportType
+from app.fit import streams
+from app.fit.fit_parser import parse_fit_file
+from app.training import metrics
 from tests.fit_samples import write_sample_run, write_sessions_fit
 
 OWNER = str(uuid.uuid4())
@@ -204,7 +206,7 @@ if __name__ == "__main__":
 class MarkRacesTests(MaintenanceTestCase):
     def setUp(self):
         super().setUp()
-        from app.auth import AuthBase, User
+        from app.accounts.auth import AuthBase, User
 
         AuthBase.metadata.create_all(self.engine)
         with Session(self.engine) as session:

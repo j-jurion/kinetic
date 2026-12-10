@@ -1,6 +1,6 @@
 import unittest
 
-from app import analysis
+from app.training import analysis
 
 
 def rows_from(**series):

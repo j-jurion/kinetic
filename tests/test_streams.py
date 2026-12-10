@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from app import streams
+from app.fit import streams
 from tests.fit_samples import write_sample_run
 
 

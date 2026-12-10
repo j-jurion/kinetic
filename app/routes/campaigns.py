@@ -9,20 +9,8 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session as AnyAccountSession
 from sqlmodel import col, select
 
-from app.badges import with_badges
-from app.campaigns import (
-    campaign_activities,
-    excluded_ids,
-    goal_status,
-    link_race,
-    road_to_name,
-    same_sport,
-    sync_race_links,
-    unlink_race,
-)
-from app.database import engine, require_id
-from app.fit_parser import BEST_EFFORT_DISTANCES
-from app.models import (
+from app.core.database import engine, require_id
+from app.core.models import (
     Activity,
     Campaign,
     CampaignExclusion,
@@ -33,9 +21,21 @@ from app.models import (
     GoalPriority,
     SportType,
 )
-from app.ownership import UserSession as Session
-from app.ownership import current_owner
+from app.core.ownership import UserSession as Session
+from app.core.ownership import current_owner
+from app.fit.fit_parser import BEST_EFFORT_DISTANCES
 from app.routes.common import activity_dump, dump, fetch_activity
+from app.training.badges import with_badges
+from app.training.campaigns import (
+    campaign_activities,
+    excluded_ids,
+    goal_status,
+    link_race,
+    road_to_name,
+    same_sport,
+    sync_race_links,
+    unlink_race,
+)
 
 router = APIRouter()
 
@@ -315,7 +315,7 @@ def goals_with_friends() -> list[dict]:
     """Race goals that friends have too: the same race day, sport and distance.
 
     Only friends linked to their own account count, and only while the friendship is mutual
-    (as for activities done together, see app/together.py). Their goals are read only to find
+    (as for activities done together, see app/social/together.py). Their goals are read only to find
     these matches: the answer names the friend, nothing of the friend's goal.
     """
     owner_id = current_owner.get()

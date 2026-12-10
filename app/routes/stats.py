@@ -7,13 +7,13 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from sqlmodel import col, select
 
-from app.database import engine
-from app.formatting import SPORTS
-from app.models import (
+from app.core.database import engine
+from app.core.formatting import SPORTS
+from app.core.models import (
     Activity,
     SportType,
 )
-from app.ownership import UserSession as Session
+from app.core.ownership import UserSession as Session
 from app.routes.common import (
     activity_dump,
     sport_filter,

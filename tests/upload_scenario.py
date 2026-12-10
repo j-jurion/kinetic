@@ -7,8 +7,8 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.auth import User, password_hash
-from app.database import engine
+from app.accounts.auth import User, password_hash
+from app.core.database import engine
 from app.main import fastapi_app
 from tests.fit_samples import write_sample_run
 from tests.test_strava import gpx, tcx

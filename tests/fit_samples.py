@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 from unittest.mock import patch
 
-from app import fit_writer
+from app.fit import fit_writer
 
 START = datetime(2025, 3, 18, 17, 53, tzinfo=timezone.utc)
 DURATION_SECONDS = 1800
@@ -15,7 +15,7 @@ ORIGIN_LAT, ORIGIN_LON = 50.123456, 3.654321
 
 
 # What a Garmin watch adds that Kinetic's own writer leaves out: the training effects in the
-# session, and the undocumented message 140 whose field 7 holds the VO2max (see app/streams.py)
+# session, and the undocumented message 140 whose field 7 holds the VO2max (see app/fit/streams.py)
 _SESSION_FIELDS = fit_writer._MESSAGES["session"]
 _GARMIN_MESSAGES = {
     "session": (_SESSION_FIELDS[0], _SESSION_FIELDS[1] + [

@@ -3,8 +3,8 @@
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.auth import COOKIE_NAME, User, password_hash, reset_password
-from app.database import engine
+from app.accounts.auth import COOKIE_NAME, User, password_hash, reset_password
+from app.core.database import engine
 from app.main import fastapi_app
 
 
@@ -151,7 +151,7 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
 
     # Password guessing is cut off: after too many failures even the right password is refused
     # until the window passes, and the refusal comes before any password hashing.
-    from app import rate_limit
+    from app.accounts import rate_limit
 
     client.cookies.clear()
 

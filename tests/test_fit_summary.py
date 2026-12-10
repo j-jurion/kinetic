@@ -6,8 +6,8 @@ from pathlib import Path
 
 import fitparse
 
-from app import apple_health
-from app.fit_summary import FitSummaryError, read_summaries
+from app.fit.fit_summary import FitSummaryError, read_summaries
+from app.integrations import apple_health
 from tests.apple_health_samples import outdoor_run, swim_bike_run
 from tests.fit_samples import sample_run_bytes, write_sessions_fit
 

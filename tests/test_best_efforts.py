@@ -10,9 +10,11 @@ from unittest.mock import patch
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app import apple_health, repair, streams
-from app.fit_parser import _extract_best_efforts, _remove_distance_jumps, parse_fit_file
-from app.models import Activity, BestEffort, SportType
+from app.admin import repair
+from app.core.models import Activity, BestEffort, SportType
+from app.fit import streams
+from app.fit.fit_parser import _extract_best_efforts, _remove_distance_jumps, parse_fit_file
+from app.integrations import apple_health
 from tests.apple_health_samples import outdoor_run
 from tests.fit_samples import write_sample_run
 

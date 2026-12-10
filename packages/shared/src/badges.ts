@@ -1,5 +1,5 @@
 /**
- * Badges of an activity (see app/badges.py), shown as small icons next to its name: one icon
+ * Badges of an activity (see app/training/badges.py), shown as small icons next to its name: one icon
  * per kind of badge, with what it stands for in its tooltip.
  */
 import { BRONZE, GOLD, SILVER, distanceLabel, formatDistance, formatDuration, ordinal, sportLabel } from './format'

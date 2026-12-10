@@ -6,10 +6,10 @@ from datetime import datetime
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from app.auth import User, password_hash
-from app.database import engine
+from app.accounts.auth import User, password_hash
+from app.core.database import engine
+from app.core.models import Activity, ActivityKind, BestEffort, SportType
 from app.main import fastapi_app
-from app.models import Activity, ActivityKind, BestEffort, SportType
 
 origin = {"Origin": "http://localhost:5173"}
 MARATHON, TEN_K = 42195, 10000

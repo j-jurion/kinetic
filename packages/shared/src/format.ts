@@ -1,4 +1,4 @@
-// Sport metadata and value formatting. Mirrors app/formatting.py on the backend.
+// Sport metadata and value formatting. Mirrors app/core/formatting.py on the backend.
 
 export const SPORTS = [
   'running',

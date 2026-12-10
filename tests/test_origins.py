@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from app.auth import allowed_origin, preview_origin_patterns
+from app.accounts.auth import allowed_origin, preview_origin_patterns
 
 PUBLIC = "https://kinetic.vercel.app"
 

@@ -13,13 +13,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlmodel import col, select
 
-from app import garmin_sync
-from app.database import engine
-from app.errors import public_message
-from app.models import (
+from app.core.database import engine
+from app.core.errors import public_message
+from app.core.models import (
     Activity,
 )
-from app.ownership import UserSession as Session
+from app.core.ownership import UserSession as Session
+from app.integrations import garmin_sync
 from app.routes.common import (
     current_owner_id,
 )

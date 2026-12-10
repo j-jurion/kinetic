@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import patch
 
-from app import apple_health, strava
-from app.errors import UserError, public_message
+from app.core.errors import UserError, public_message
+from app.integrations import apple_health, strava
 
 
 class PublicMessageTests(unittest.TestCase):

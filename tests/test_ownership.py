@@ -5,7 +5,7 @@ from sqlalchemy import func, update
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app.models import (
+from app.core.models import (
     Activity,
     ActivityFriend,
     BestEffort,
@@ -20,7 +20,7 @@ from app.models import (
     RaceResultSplit,
     SportType,
 )
-from app.ownership import UserSession, current_owner
+from app.core.ownership import UserSession, current_owner
 
 
 class OwnershipTests(unittest.TestCase):

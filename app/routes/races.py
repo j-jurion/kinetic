@@ -6,9 +6,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from sqlmodel import col, select
 
-from app.badges import activity_badges
-from app.database import engine, require_id
-from app.models import (
+from app.core.database import engine, require_id
+from app.core.models import (
     Activity,
     ActivityKind,
     Goal,
@@ -16,13 +15,14 @@ from app.models import (
     RaceResultSplit,
     SportType,
 )
-from app.ownership import UserSession as Session
-from app.queries import multisport_parent_sports
+from app.core.ownership import UserSession as Session
+from app.core.queries import multisport_parent_sports
 from app.routes.common import (
     activity_dump,
     dump,
     fetch_activity,
 )
+from app.training.badges import activity_badges
 
 router = APIRouter()
 

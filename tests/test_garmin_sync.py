@@ -14,9 +14,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app import garmin_sync, gear, metrics, token_crypto
-from app.models import Activity, Gear, GearKind
-from app.ownership import current_owner
+from app.accounts import token_crypto
+from app.core.models import Activity, Gear, GearKind
+from app.core.ownership import current_owner
+from app.integrations import garmin_sync
+from app.training import gear, metrics
 
 ALICE, BOB = str(uuid.uuid4()), str(uuid.uuid4())
 

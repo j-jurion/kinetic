@@ -1,8 +1,8 @@
-"""The split of the old activity kinds into a kind and an intensity (app/database.py)."""
+"""The split of the old activity kinds into a kind and an intensity (app/core/database.py)."""
 
 import sqlalchemy
 
-from app.database import _split_activity_kinds
+from app.core.database import _split_activity_kinds
 
 
 def test_old_kinds_become_training_with_an_intensity():

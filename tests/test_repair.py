@@ -9,9 +9,8 @@ from unittest.mock import patch
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app import metrics, repair, streams
-from app.fit_parser import parse_fit_file
-from app.models import (
+from app.admin import repair
+from app.core.models import (
     Activity,
     ActivityFriend,
     ActivityKind,
@@ -22,6 +21,9 @@ from app.models import (
     RaceResult,
     SportType,
 )
+from app.fit import streams
+from app.fit.fit_parser import parse_fit_file
+from app.training import metrics
 from tests.fit_samples import write_sample_run, write_sessions_fit
 
 OWNER = str(uuid.uuid4())

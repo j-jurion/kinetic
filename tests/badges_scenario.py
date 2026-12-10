@@ -6,10 +6,9 @@ from datetime import datetime
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from app.auth import User, password_hash
-from app.database import engine
-from app.main import fastapi_app
-from app.models import (
+from app.accounts.auth import User, password_hash
+from app.core.database import engine
+from app.core.models import (
     Activity,
     ActivityFriend,
     ActivityKind,
@@ -20,6 +19,7 @@ from app.models import (
     RaceResult,
     SportType,
 )
+from app.main import fastapi_app
 
 origin = {"Origin": "http://localhost:5173"}
 FIVE_K = 5000
