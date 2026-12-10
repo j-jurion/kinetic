@@ -20,6 +20,8 @@
 }
 /* As PRIORITY_COLORS in packages/shared/src/goals.ts */
 :root { --goal-silver: #8e99a6; --goal-bronze: #b07a4a; }
+/* B and C goals on the timeline: plain grey, so only the A goals carry their sport's colour */
+:root { --timeline-minor: #9ca3af; }
 .goal-priority--B { color: var(--goal-silver); border-color: var(--goal-silver); background: color-mix(in srgb, var(--goal-silver) 14%, transparent); }
 .goal-priority--C { color: var(--goal-bronze); border-color: var(--goal-bronze); background: color-mix(in srgb, var(--goal-bronze) 14%, transparent); }
 .goal-priority--A { color: var(--primary-text); border-color: var(--primary); background: var(--primary-soft); }
@@ -83,9 +85,9 @@
   width: 26px; height: 26px; border-radius: 50%; background: var(--surface); color: var(--primary);
   border: 2px solid currentColor; box-shadow: var(--card-shadow); text-decoration: none; cursor: pointer;
 }
-/* Priority as medals: A the app's colour, B silver, C bronze, each smaller */
-.timeline-marker--B { width: 21px; height: 21px; border-width: 2px; color: var(--goal-silver); }
-.timeline-marker--C { width: 17px; height: 17px; border-width: 1.5px; color: var(--goal-bronze); }
+/* A goals in their sport's colour (set on the marker), B and C plain grey, each smaller */
+.timeline-marker--B { width: 21px; height: 21px; border-width: 2px; color: var(--timeline-minor); }
+.timeline-marker--C { width: 17px; height: 17px; border-width: 1.5px; color: var(--timeline-minor); }
 /* The outcome fills the marker, so its priority colour stays */
 .timeline-marker--achieved { background: color-mix(in srgb, var(--positive) 30%, var(--surface)); }
 .timeline-marker--missed { background: color-mix(in srgb, var(--negative) 25%, var(--surface)); }

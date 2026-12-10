@@ -30,6 +30,7 @@ import {
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
   PR_DISTANCES,
+  isPrDistance,
   RACE_PRESETS,
   campaignForm,
   campaignPayload,
@@ -94,9 +95,12 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
   const sports = campaignSport ? goalSportsFor(campaignSport, SPORTS) : SPORTS
   const record = isPr ? form.record : null
   const meters = record ? null : parseDistanceInput(form.distance, form.sport)
-  // A new best effort: the bests to beat (as on the Best Efforts screen), and targets faster than the one picked
+  // A new best effort: the bests to beat (as on the Best Efforts screen), and targets faster than the one picked.
+  // A race at one of the proposed distances gets the same suggestions, from the best effort there.
+  const racePreset = !isPr && meters !== null && (RACE_PRESETS[form.sport] ?? []).some(([, d]) => d === meters) && isPrDistance(meters, form.sport)
+  const suggestsTime = isPr || racePreset
   const { data: efforts, error: effortsError } = useApi<BestEffortRow[]>(
-    visible && isPr ? `/best-efforts?sport=${encodeURIComponent(effortSport(form.sport))}` : null,
+    visible && suggestsTime ? `/best-efforts?sport=${encodeURIComponent(effortSport(form.sport))}` : null,
   )
   const bests = useMemo(() => (efforts ? bestPerDistance(efforts, form.sport) : effortsError ? new Map() : null), [efforts, effortsError, form.sport])
   const best = meters !== null ? (bests?.get(meters) ?? null) : null
@@ -272,7 +276,7 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
         />
       </View>
       )}
-      {isPr && meters !== null && bests && (
+      {suggestsTime && meters !== null && bests && (
         best ? (
           <View style={{ gap: 6 }}>
             <Caption>
@@ -291,7 +295,7 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
             </View>
           </View>
         ) : (
-          <Caption>No {distanceLabel(meters, form.sport)} best effort yet: any time you set is a new best.</Caption>
+          <Caption>No {distanceLabel(meters, form.sport)} best effort yet{isPr ? ': any time you set is a new best' : ' to suggest a time from'}.</Caption>
         )
       )}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
