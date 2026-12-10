@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, IconButton, ListItemIcon, Menu, MenuItem } from '@mui/material'
-import type { Gear } from '@kinetic/shared/types'
+import type { Gear } from '@kinetic/shared/core/types'
 import { api } from '../lib/api'
 import { EmptyCard, LoadFailed } from '../components/fields'
 import { EditGearDialog, RemoveGearDialog } from '../components/GearDialogs'

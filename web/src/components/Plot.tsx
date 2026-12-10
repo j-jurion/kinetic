@@ -4,8 +4,8 @@ import type { CSSProperties } from 'react'
 import Plotly from 'plotly.js-dist-min'
 import type { Data, Layout, PlotHoverEvent, PlotlyHTMLElement } from 'plotly.js-dist-min'
 import { noDataLayout, themedChart } from '@kinetic/shared/charts/theme'
-import { pointLink } from '@kinetic/shared/chartLinks'
-import type { ClickedPoint } from '@kinetic/shared/chartLinks'
+import { pointLink } from '@kinetic/shared/charts/chartLinks'
+import type { ClickedPoint } from '@kinetic/shared/charts/chartLinks'
 import { useDarkMode } from '../theme'
 
 interface PlotProps {

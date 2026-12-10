@@ -1,15 +1,15 @@
 // Set or edit a goal, start or edit a campaign: the mobile versions of the web dialogs
-// (web/src/components/GoalDialogs.tsx), with the same form logic (packages/shared/src/goals.ts).
+// (web/src/components/GoalDialogs.tsx), with the same form logic (packages/shared/src/goals/goals.ts).
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Pressable, View } from 'react-native'
-import { SPORTS, distanceLabel, formatDate, formatPace, parseDateInput, sportColor, sportLabel } from '@kinetic/shared/format'
-import { OWN_LENGTH_LABEL, chanceRangeText, formWeeks, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
-import { methodFor } from '@kinetic/shared/predictionMethods'
+import { SPORTS, distanceLabel, formatDate, formatPace, parseDateInput, sportColor, sportLabel } from '@kinetic/shared/format/format'
+import { OWN_LENGTH_LABEL, chanceRangeText, formWeeks, pickedLength, suggestCampaignLength } from '@kinetic/shared/goals/campaignSchemes'
+import { methodFor } from '@kinetic/shared/goals/predictionMethods'
 import { usePredictionChoice, useTandaEffect } from '../MethodPicker'
-import type { CampaignLength, LengthChoice } from '@kinetic/shared/campaignSchemes'
-import type { ProjectionVerdict } from '@kinetic/shared/fitnessProjection'
-import { effortSport } from '@kinetic/shared/campaignTools'
-import { canSuggest } from '@kinetic/shared/suggestedWeek'
+import type { CampaignLength, LengthChoice } from '@kinetic/shared/goals/campaignSchemes'
+import type { ProjectionVerdict } from '@kinetic/shared/goals/fitnessProjection'
+import { effortSport } from '@kinetic/shared/goals/campaignTools'
+import { canSuggest } from '@kinetic/shared/goals/suggestedWeek'
 import {
   allowedPriorities,
   bestEffortName,
@@ -44,11 +44,11 @@ import {
   parseDistanceInput,
   roadToName,
   switchTargetMode,
-} from '@kinetic/shared/goals'
-import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
-import { invalidTime } from '@kinetic/shared/forms'
-import { formatTimeInput, parseTimeInput, TIME_RULE } from '@kinetic/shared/time'
-import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalRecord, TrainingOverview } from '@kinetic/shared/types'
+} from '@kinetic/shared/goals/goals'
+import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals/goals'
+import { invalidTime } from '@kinetic/shared/format/forms'
+import { formatTimeInput, parseTimeInput, TIME_RULE } from '@kinetic/shared/format/time'
+import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalRecord, TrainingOverview } from '@kinetic/shared/core/types'
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
 import { useNotify } from '../Notify'

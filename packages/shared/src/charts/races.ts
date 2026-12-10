@@ -1,11 +1,11 @@
 // Multisport race charts, shared by the web and mobile apps: the stacked breakdown per event
 // and the transition times over time.
 import type { Data, Layout } from 'plotly.js-dist-min'
-import { activityUrl, withLinks } from '../chartLinks'
-import { formatDate, formatDuration } from '../format'
-import { KIND_COLORS, OTHER_COLORS, isTransition, segmentColors, segmentLabels, segmentSeconds, splitKind } from '../performance'
-import type { BreakdownEvent } from '../performance'
-import { formatClock } from '../speed'
+import { activityUrl, withLinks } from './chartLinks'
+import { formatDate, formatDuration } from '../format/format'
+import { KIND_COLORS, OTHER_COLORS, isTransition, segmentColors, segmentLabels, segmentSeconds, splitKind } from '../training/performance'
+import type { BreakdownEvent } from '../training/performance'
+import { formatClock } from '../format/speed'
 import type { Chart } from './theme'
 
 const legendBelow: Partial<Layout['legend']> = { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.12, yanchor: 'top' }

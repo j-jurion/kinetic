@@ -9,8 +9,8 @@ from typing import Optional
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
-from app import metrics
-from app.errors import public_message
+from app.core.errors import public_message
+from app.training import metrics
 
 router = APIRouter()
 

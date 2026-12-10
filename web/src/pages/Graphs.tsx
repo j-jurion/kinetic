@@ -7,8 +7,8 @@ import {
   resolveControls,
 } from '@kinetic/shared/charts/graphsPage'
 import type { GraphDefinition, GraphsData, GraphsFilters } from '@kinetic/shared/charts/graphsPage'
-import type { Metric } from '@kinetic/shared/graphs'
-import type { BestEffortRow, GraphStats } from '@kinetic/shared/types'
+import type { Metric } from '@kinetic/shared/charts/graphs'
+import type { BestEffortRow, GraphStats } from '@kinetic/shared/core/types'
 import { api } from '../lib/api'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { ChartCard, Toggle } from '../components/ChartCard'

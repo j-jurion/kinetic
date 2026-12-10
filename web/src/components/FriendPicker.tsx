@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Autocomplete, TextField, createFilterOptions } from '@mui/material'
-import type { Friend } from '@kinetic/shared/types'
+import type { Friend } from '@kinetic/shared/core/types'
 import { api } from '../lib/api'
 import { Icon } from './icons'
 import { useNotify } from './Notify'

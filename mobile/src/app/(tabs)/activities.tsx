@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
-import { byMonth, hours, km, monthSummary, monthTitle, parseDayKey, periodLabel } from '@kinetic/shared/activityList'
-import type { Activity } from '@kinetic/shared/types'
+import { byMonth, hours, km, monthSummary, monthTitle, parseDayKey, periodLabel } from '@kinetic/shared/activities/activityList'
+import type { Activity } from '@kinetic/shared/core/types'
 import { ActivityEditSheet, UploadSheet } from '../../components/ActivitySheets'
 import { ActivityCard } from '../../components/ActivityCard'
 import {

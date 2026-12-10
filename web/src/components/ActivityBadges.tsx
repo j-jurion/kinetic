@@ -1,5 +1,5 @@
 import { Tooltip } from '@mui/material'
-import { badgeIcons, type ActivityBadge } from '@kinetic/shared/badges'
+import { badgeIcons, type ActivityBadge } from '@kinetic/shared/activities/badges'
 import { Icon } from './icons'
 
 /** A medal with the place on it, for podium places: a ribbon above a disc with the number. */

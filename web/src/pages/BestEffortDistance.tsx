@@ -11,9 +11,9 @@ import {
   markYearBests,
   measuredShortNote,
   sportLabel,
-} from '@kinetic/shared/format'
+} from '@kinetic/shared/format/format'
 import { attemptsChart } from '@kinetic/shared/charts/records'
-import type { BestEffortRow } from '@kinetic/shared/types'
+import type { BestEffortRow } from '@kinetic/shared/core/types'
 import { useFilters } from '../lib/useFilters'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { DataTable } from '../components/DataTable'

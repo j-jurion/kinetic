@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { readableColor } from '@kinetic/shared/color'
+import { readableColor } from '@kinetic/shared/charts/color'
 import { useDarkMode } from '../theme'
 
 /** The light page background; data colours used as text must be readable on it. */

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { breakdownChart, breakdownHeight, transitionChart, withTransitions } from '@kinetic/shared/charts/races'
-import type { BreakdownEvent } from '@kinetic/shared/performance'
+import type { BreakdownEvent } from '@kinetic/shared/training/performance'
 import { Plot } from '../Plot'
 
 interface Props {

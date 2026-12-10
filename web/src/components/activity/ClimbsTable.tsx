@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from 'react'
-import { formatDuration } from '@kinetic/shared/format'
-import type { HoverBus } from '@kinetic/shared/hoverBus'
-import type { Climb } from '@kinetic/shared/types'
+import { formatDuration } from '@kinetic/shared/format/format'
+import type { HoverBus } from '@kinetic/shared/activities/hoverBus'
+import type { Climb } from '@kinetic/shared/core/types'
 import { DataTable } from '../DataTable'
 import type { Column } from '../DataTable'
-import { indexAtDistance } from '@kinetic/shared/streamIndex'
+import { indexAtDistance } from '@kinetic/shared/activities/streamIndex'
 
 type Row = Climb & { number: number }
 

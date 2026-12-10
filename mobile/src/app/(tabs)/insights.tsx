@@ -1,4 +1,4 @@
-import { NAV_ITEMS, NAV_SECTIONS } from '@kinetic/shared/navigation'
+import { NAV_ITEMS, NAV_SECTIONS } from '@kinetic/shared/core/navigation'
 import { NavList } from '../../components/NavList'
 import { PageHeader, Screen } from '../../components/ui'
 

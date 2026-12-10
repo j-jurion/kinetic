@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { activityPagePath, activityTotalsPath, appendPage, nextPageCursor } from '@kinetic/shared/activityList'
-import type { ActivityFilters, Totals } from '@kinetic/shared/activityList'
-import type { ActivityRow } from '@kinetic/shared/types'
+import { activityPagePath, activityTotalsPath, appendPage, nextPageCursor } from '@kinetic/shared/activities/activityList'
+import type { ActivityFilters, Totals } from '@kinetic/shared/activities/activityList'
+import type { ActivityRow } from '@kinetic/shared/core/types'
 import { api } from './api'
 
 export interface PagedActivities {

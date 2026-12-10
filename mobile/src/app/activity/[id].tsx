@@ -13,11 +13,11 @@ import {
   sportColor,
   sportLabel,
   stepsPerMinute,
-} from '@kinetic/shared/format'
-import { rankItems } from '@kinetic/shared/forms'
-import { routeLegs } from '@kinetic/shared/performance'
-import { accountLabel } from '@kinetic/shared/friends'
-import type { Activity, ActivityDetail, ActivityStreams, Friend, RaceResult } from '@kinetic/shared/types'
+} from '@kinetic/shared/format/format'
+import { rankItems } from '@kinetic/shared/format/forms'
+import { routeLegs } from '@kinetic/shared/training/performance'
+import { accountLabel } from '@kinetic/shared/activities/friends'
+import type { Activity, ActivityDetail, ActivityStreams, Friend, RaceResult } from '@kinetic/shared/core/types'
 import { ActivityCharts } from '../../components/ActivityCharts'
 import { ActivityEditSheet, confirmDelete } from '../../components/ActivitySheets'
 import { FriendAvatar } from '../../components/FriendAvatar'

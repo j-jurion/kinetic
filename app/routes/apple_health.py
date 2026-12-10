@@ -6,7 +6,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from loguru import logger
 
-from app import apple_health, auth
+from app.accounts import auth
+from app.integrations import apple_health
 from app.routes.common import (
     current_owner_id,
     run_in_thread,

@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Button, IconButton, InputAdornment, MenuItem, TextField } from '@mui/material'
-import { sportFilterOptions, yearOptions } from '@kinetic/shared/format'
+import { sportFilterOptions, yearOptions } from '@kinetic/shared/format/format'
 import { Icon } from './icons'
 
 interface SelectFieldProps {

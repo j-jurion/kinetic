@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, CircularProgress, Dialog, DialogContent, InputAdornment, MenuItem, TextField } from '@mui/material'
-import type { Friend, FriendRequest, UserSearchResult } from '@kinetic/shared/types'
+import type { Friend, FriendRequest, UserSearchResult } from '@kinetic/shared/core/types'
 import { api } from '../lib/api'
 import { FriendAvatar } from './FriendAvatar'
 import { Icon } from './icons'

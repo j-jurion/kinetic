@@ -1,5 +1,5 @@
 import L from 'leaflet'
-import type { LatLng } from '@kinetic/shared/routeMap'
+import type { LatLng } from '@kinetic/shared/maps/routeMap'
 
 // Every route adds this much to a pixel it crosses, so a pixel's value counts the routes over it
 // (up to 255 / STEP of them). One route crossing itself counts once: it is one stroke.

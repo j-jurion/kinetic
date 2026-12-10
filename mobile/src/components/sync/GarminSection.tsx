@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { formatDate, parseDateInput } from '@kinetic/shared/format'
+import { formatDate, parseDateInput } from '@kinetic/shared/format/format'
 import { Icon } from '../Icon'
 import { useNotify } from '../Notify'
 import { Button, Caption, Card, CardTitle, ErrorNote, Field, FormSheet, Stat, StatGrid, T, useColors } from '../ui'

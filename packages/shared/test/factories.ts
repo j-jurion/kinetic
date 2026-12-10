@@ -1,5 +1,5 @@
 // Minimal objects of the API types for tests: every field has a neutral default.
-import type { Activity, ActivityRow, BestEffortRow, GraphPoint, TrainingActivity } from '../src/types'
+import type { Activity, ActivityRow, BestEffortRow, GraphPoint, TrainingActivity } from '../src/core/types'
 
 let nextId = 1
 

@@ -20,8 +20,8 @@ import {
   type ImportProgress,
   type ImportSummary,
   type StravaFileInfo,
-} from '@kinetic/shared/stravaImport'
-import type { DateRange } from '@kinetic/shared/format'
+} from '@kinetic/shared/imports/stravaImport'
+import type { DateRange } from '@kinetic/shared/format/format'
 import { api } from './api'
 import { listZip, openEntry, readEntryText } from './zip'
 

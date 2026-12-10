@@ -1,7 +1,7 @@
 import { Button, IconButton, MenuItem, TextField, Tooltip } from '@mui/material'
 import type { MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { formatDate, sportColor } from '@kinetic/shared/format'
+import { formatDate, sportColor } from '@kinetic/shared/format/format'
 import {
   GOAL_STATUS_LABELS,
   countdownText,
@@ -15,8 +15,8 @@ import {
   signedDuration,
   targetMargin,
   targetPace,
-} from '@kinetic/shared/goals'
-import type { Activity, Goal } from '@kinetic/shared/types'
+} from '@kinetic/shared/goals/goals'
+import type { Activity, Goal } from '@kinetic/shared/core/types'
 import { Icon } from '../icons'
 
 const STATUS_ICONS: Record<Goal['status'], string> = {

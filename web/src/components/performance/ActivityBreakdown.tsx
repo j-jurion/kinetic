@@ -2,9 +2,9 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 import { reloadIfStale } from '../../lib/staleVersion'
 import { api } from '../../lib/api'
 import { eventFromSplits } from '@kinetic/shared/charts/races'
-import { eventFromLegs } from '@kinetic/shared/performance'
-import type { BreakdownEvent } from '@kinetic/shared/performance'
-import type { Activity, MultisportEvent, RaceResult } from '@kinetic/shared/types'
+import { eventFromLegs } from '@kinetic/shared/training/performance'
+import type { BreakdownEvent } from '@kinetic/shared/training/performance'
+import type { Activity, MultisportEvent, RaceResult } from '@kinetic/shared/core/types'
 import { useLatestRequest } from '../../lib/useLatestRequest'
 
 // Plotly is large: the chart loads only on multisport activities

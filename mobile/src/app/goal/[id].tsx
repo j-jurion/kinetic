@@ -3,9 +3,9 @@
 
 import { useState } from 'react'
 import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router'
-import { sportLabel } from '@kinetic/shared/format'
-import { goalDayText, goalsLoadError, goalSummary } from '@kinetic/shared/goals'
-import type { Campaign, Goal } from '@kinetic/shared/types'
+import { sportLabel } from '@kinetic/shared/format/format'
+import { goalDayText, goalsLoadError, goalSummary } from '@kinetic/shared/goals/goals'
+import type { Campaign, Goal } from '@kinetic/shared/core/types'
 import { useNotify } from '../../components/Notify'
 import { GoalCard } from '../../components/goals/GoalCard'
 import { CampaignSheet, GoalSheet, confirmRemove } from '../../components/goals/GoalSheets'

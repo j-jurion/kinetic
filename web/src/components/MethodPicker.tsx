@@ -2,9 +2,9 @@
 // every prediction in the app (predictionChoice.ts), so switching here switches them all.
 import { useSyncExternalStore } from 'react'
 import { Checkbox, FormControlLabel, ToggleButton, ToggleButtonGroup } from '@mui/material'
-import { predictionChoice, setPredictionChoice, setTandaEffect, subscribePredictionChoice, tandaEffect } from '@kinetic/shared/predictionChoice'
-import { METHOD_DESCRIPTIONS, METHOD_LABELS, pickMethod } from '@kinetic/shared/predictionMethods'
-import type { MethodAvailability, PredictionMethod } from '@kinetic/shared/predictionMethods'
+import { predictionChoice, setPredictionChoice, setTandaEffect, subscribePredictionChoice, tandaEffect } from '@kinetic/shared/goals/predictionChoice'
+import { METHOD_DESCRIPTIONS, METHOD_LABELS, pickMethod } from '@kinetic/shared/goals/predictionMethods'
+import type { MethodAvailability, PredictionMethod } from '@kinetic/shared/goals/predictionMethods'
 import { Icon } from './icons'
 
 /** The method picked for every prediction, or null when none was picked yet. */

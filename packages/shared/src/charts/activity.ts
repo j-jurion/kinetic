@@ -2,10 +2,10 @@
 // profile over distance or time, heart-rate and power zones, laps, pool lengths and the
 // analysis tiles.
 import type { Data, Layout } from 'plotly.js-dist-min'
-import { formatDistance, formatDuration, formatPace, isSwimming, sportColor } from '../format'
-import { paceAsTime } from '../graphs'
-import { PACE_SPORTS, formatClock, formatSpeed, heartRateAxis, paceAxis } from '../speed'
-import type { Activity, ActivityStreams, Lap, SwimLength } from '../types'
+import { formatDistance, formatDuration, formatPace, isSwimming, sportColor } from '../format/format'
+import { paceAsTime } from './graphs'
+import { PACE_SPORTS, formatClock, formatSpeed, heartRateAxis, paceAxis } from '../format/speed'
+import type { Activity, ActivityStreams, Lap, SwimLength } from '../core/types'
 import type { Chart } from './theme'
 
 const ZONE_COLORS = ['#94a3b8', '#3b82f6', '#22c55e', '#f97316', '#ef4444']

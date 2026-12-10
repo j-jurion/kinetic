@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
-import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format'
+import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format/format'
 import {
   PHASE_ADVICE,
   PHASE_COLORS,
@@ -19,16 +19,16 @@ import {
   volumeText,
   splitTable,
   tuneUpGoal,
-} from '@kinetic/shared/campaignTools'
-import type { CampaignPhase, SplitStrategy } from '@kinetic/shared/campaignTools'
-import { campaignWeeks } from '@kinetic/shared/goals'
-import type { CampaignWeek } from '@kinetic/shared/goals'
+} from '@kinetic/shared/goals/campaignTools'
+import type { CampaignPhase, SplitStrategy } from '@kinetic/shared/goals/campaignTools'
+import { campaignWeeks } from '@kinetic/shared/goals/goals'
+import type { CampaignWeek } from '@kinetic/shared/goals/goals'
 import { campaignCompareChart, predictionChart } from '@kinetic/shared/charts/campaigns'
-import type { BestEffortRow, Campaign, CampaignActivity, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/types'
+import type { BestEffortRow, Campaign, CampaignActivity, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/core/types'
 import { ChartCard } from '../ChartCard'
 import { SportIcon } from '../Icon'
 import { MethodPicker, usePredictionMethod, useTandaEffect } from '../MethodPicker'
-import { methodAvailability } from '@kinetic/shared/predictionMethods'
+import { methodAvailability } from '@kinetic/shared/goals/predictionMethods'
 import { useNotify } from '../Notify'
 import { Button, Caption, Card, FormSheet, Select, Stat, StatGrid, T, Toggle, useColors } from '../ui'
 import { api } from '../../lib/api'

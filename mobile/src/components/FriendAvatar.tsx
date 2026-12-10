@@ -1,6 +1,6 @@
 import { View } from 'react-native'
-import { readableColor } from '@kinetic/shared/color'
-import { avatarColor, initial } from '@kinetic/shared/friends'
+import { readableColor } from '@kinetic/shared/charts/color'
+import { avatarColor, initial } from '@kinetic/shared/activities/friends'
 import { T } from './ui'
 
 /**

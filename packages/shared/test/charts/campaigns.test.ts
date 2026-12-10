@@ -1,11 +1,11 @@
 // Chart tests: run by vitest but left out of the shared typecheck, as the chart modules need
 // Plotly's types, which only the apps install (see tsconfig.json).
 import { describe, expect, it } from 'vitest'
-import { campaignPhases, predictionTrend } from '../../src/campaignTools'
+import { campaignPhases, predictionTrend } from '../../src/goals/campaignTools'
 import { campaignCompareChart, predictionChart, withCampaignBands, withPhaseBands } from '../../src/charts/campaigns'
 import type { Chart } from '../../src/charts/theme'
-import { campaignWeeks } from '../../src/goals'
-import type { BestEffortRow } from '../../src/types'
+import { campaignWeeks } from '../../src/goals/goals'
+import type { BestEffortRow } from '../../src/core/types'
 import { at } from '../factories'
 
 describe('campaign bands', () => {

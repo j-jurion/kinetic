@@ -7,12 +7,12 @@ from typing import Optional
 from fastapi import HTTPException
 from sqlmodel import col
 
-from app.formatting import resolve_sports
-from app.models import (
+from app.core.formatting import resolve_sports
+from app.core.models import (
     Activity,
     SportType,
 )
-from app.ownership import HEAVY_COLUMNS, current_owner
+from app.core.ownership import HEAVY_COLUMNS, current_owner
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 

@@ -1,10 +1,10 @@
 // Power curve and FTP history charts, shared by the web and mobile apps.
 import type { Data, Layout } from 'plotly.js-dist-min'
-import { activityUrl, withLinks } from '../chartLinks'
-import { GOLD, formatDate, toIsoLocal } from '../format'
-import { POWER_DURATIONS, bestCurve, durationLabel, monthsBefore } from '../performance'
-import type { CurvePoint, FtpPoint } from '../performance'
-import type { TrainingActivity } from '../types'
+import { activityUrl, withLinks } from './chartLinks'
+import { GOLD, formatDate, toIsoLocal } from '../format/format'
+import { POWER_DURATIONS, bestCurve, durationLabel, monthsBefore } from '../training/performance'
+import type { CurvePoint, FtpPoint } from '../training/performance'
+import type { TrainingActivity } from '../core/types'
 import { noDataLayout } from './theme'
 import type { Chart } from './theme'
 

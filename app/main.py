@@ -12,21 +12,21 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from loguru import logger
 
-from app.account import router as account_router
-from app.api import router
-from app.auth import create_auth_tables, preview_origin_patterns, public_origin
-from app.auth import router as auth_router
-from app.auth_guard import AuthGuard
-from app.database import create_db_and_tables, lock_down_postgres_tables
-from app.friends import router as friends_router
-from app.gear import router as gear_router
-from app.repair import (
+from app.accounts.account import router as account_router
+from app.accounts.auth import create_auth_tables, preview_origin_patterns, public_origin
+from app.accounts.auth import router as auth_router
+from app.accounts.auth_guard import AuthGuard
+from app.accounts.token_crypto import warn_if_unconfigured
+from app.admin.repair import (
     repair_impossible_best_efforts,
     repair_race_results_without_race,
     repair_single_leg_events,
 )
-from app.together import router as together_router
-from app.token_crypto import warn_if_unconfigured
+from app.core.database import create_db_and_tables, lock_down_postgres_tables
+from app.routes import router
+from app.social.friends import router as friends_router
+from app.social.together import router as together_router
+from app.training.gear import router as gear_router
 
 # Endpoints that stream progress as JSON lines while they work
 STREAMING_PATHS = {"/api/garmin/sync", "/api/training/analyse"}

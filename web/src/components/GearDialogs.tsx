@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, Dialog, DialogContent, FormControlLabel, InputAdornment, MenuItem, TextField } from '@mui/material'
-import { SPORTS, sportLabel } from '@kinetic/shared/format'
-import { GEAR_KINDS, gearForm, gearPayload, type GearFormValues } from '@kinetic/shared/gear'
-import type { Gear, GearKind } from '@kinetic/shared/types'
+import { SPORTS, sportLabel } from '@kinetic/shared/format/format'
+import { GEAR_KINDS, gearForm, gearPayload, type GearFormValues } from '@kinetic/shared/activities/gear'
+import type { Gear, GearKind } from '@kinetic/shared/core/types'
 import { api } from '../lib/api'
 import { useNotify } from './Notify'
 

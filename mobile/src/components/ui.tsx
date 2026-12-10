@@ -16,9 +16,9 @@ import {
 } from 'react-native'
 import type { StyleProp, TextInputProps, TextStyle, ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { activityTag, sportFilterOptions, yearOptions } from '@kinetic/shared/format'
+import { activityTag, sportFilterOptions, yearOptions } from '@kinetic/shared/format/format'
 import { kindChipColors, useColors, useTextColor } from '../lib/theme'
-import { readableColor } from '@kinetic/shared/color'
+import { readableColor } from '@kinetic/shared/charts/color'
 import { Icon } from './Icon'
 
 export { useColors }

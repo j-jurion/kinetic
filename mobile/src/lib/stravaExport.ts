@@ -6,7 +6,7 @@
 
 import { File, FileMode, Paths } from 'expo-file-system'
 import { inflateSync, strFromU8 } from 'fflate'
-import { entryDataRange, listZip, type ReadRange, type ZipEntry } from '@kinetic/shared/zip'
+import { entryDataRange, listZip, type ReadRange, type ZipEntry } from '@kinetic/shared/imports/zip'
 import {
   APPLE_EXPORT_ON_WEB,
   csvInfoFor,
@@ -26,8 +26,8 @@ import {
   type ImportSummary,
   type StravaFileInfo,
   type StravaGear,
-} from '@kinetic/shared/stravaImport'
-import type { DateRange } from '@kinetic/shared/format'
+} from '@kinetic/shared/imports/stravaImport'
+import type { DateRange } from '@kinetic/shared/format/format'
 import { api } from './api'
 
 export interface StravaActivity extends StravaFileInfo {

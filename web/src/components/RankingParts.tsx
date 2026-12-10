@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Tooltip } from '@mui/material'
-import { GOLD, filteredUrl } from '@kinetic/shared/format'
+import { GOLD, filteredUrl } from '@kinetic/shared/format/format'
 import { StickyFilters } from './StickyFilters'
 import { Icon, Medal, SportIcon } from './icons'
 

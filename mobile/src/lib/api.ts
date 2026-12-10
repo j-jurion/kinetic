@@ -1,7 +1,7 @@
 // The mobile app's client for the FastAPI backend, built on the shared client.
-import { createApiClient } from '@kinetic/shared/api'
-import { ndjsonParser } from '@kinetic/shared/stream'
-import type { StreamMessage } from '@kinetic/shared/stream'
+import { createApiClient } from '@kinetic/shared/core/api'
+import { ndjsonParser } from '@kinetic/shared/core/stream'
+import type { StreamMessage } from '@kinetic/shared/core/stream'
 
 /** The web app's public origin, e.g. https://kinetic.example.com (see README). */
 export const ORIGIN = (process.env.EXPO_PUBLIC_KINETIC_URL ?? '').replace(/\/$/, '')

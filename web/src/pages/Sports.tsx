@@ -1,10 +1,10 @@
 // The Sports page: a tab per sport (multisport, running, cycling, swimming), each at /sports/<sport>.
-// The view, charts and captions are shared with mobile (packages/shared/src/sportsPage.ts).
+// The view, charts and captions are shared with mobile (packages/shared/src/training/sportsPage.ts).
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Tab, Tabs } from '@mui/material'
 import { api } from '../lib/api'
-import type { Range } from '@kinetic/shared/training'
+import type { Range } from '@kinetic/shared/training/training'
 import {
   DYNAMICS,
   RIDE_METRICS,
@@ -22,10 +22,10 @@ import {
   sportsView,
   summaryStats,
   swimChart,
-} from '@kinetic/shared/sportsPage'
-import type { Dynamics, LegDiscipline, RideMetric, SportKey, SportsView, SwimMetric } from '@kinetic/shared/sportsPage'
+} from '@kinetic/shared/training/sportsPage'
+import type { Dynamics, LegDiscipline, RideMetric, SportKey, SportsView, SwimMetric } from '@kinetic/shared/training/sportsPage'
 import { breakdownChart, breakdownHeight, transitionChart, withTransitions } from '@kinetic/shared/charts/races'
-import type { MultisportEvent, RaceRow, TrainingOverview } from '@kinetic/shared/types'
+import type { MultisportEvent, RaceRow, TrainingOverview } from '@kinetic/shared/core/types'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { ChartCard, Toggle } from '../components/ChartCard'
 import { PageHeader } from '../components/PageHeader'

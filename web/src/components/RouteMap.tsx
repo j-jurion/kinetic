@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import { api } from '../lib/api'
-import type { HoverBus } from '@kinetic/shared/hoverBus'
-import type { RouteLeg } from '@kinetic/shared/performance'
-import { PLAIN_ROUTE_COLOR, legendHtml, routeDrawing, routePositions, storedLegsDrawing } from '@kinetic/shared/routeMap'
-import type { LatLng, RouteDrawing } from '@kinetic/shared/routeMap'
-import type { ActivityStreams } from '@kinetic/shared/types'
+import type { HoverBus } from '@kinetic/shared/activities/hoverBus'
+import type { RouteLeg } from '@kinetic/shared/training/performance'
+import { PLAIN_ROUTE_COLOR, legendHtml, routeDrawing, routePositions, storedLegsDrawing } from '@kinetic/shared/maps/routeMap'
+import type { LatLng, RouteDrawing } from '@kinetic/shared/maps/routeMap'
+import type { ActivityStreams } from '@kinetic/shared/core/types'
 
 // OpenStreetMap's standard tiles — free and keyless
 export const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'

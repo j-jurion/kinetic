@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { recordTimelineChart } from '@kinetic/shared/charts/records'
-import type { RecordHistory } from '@kinetic/shared/performance'
+import type { RecordHistory } from '@kinetic/shared/training/performance'
 import { Plot } from '../Plot'
 
 /** New personal records over time as pace per distance; faster is higher. */

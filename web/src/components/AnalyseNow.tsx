@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Alert, Button, LinearProgress } from '@mui/material'
 import { Link } from 'react-router-dom'
-import { analyseSummary } from '@kinetic/shared/analyse'
-import type { AnalyseFailure } from '@kinetic/shared/analyse'
-import type { AnalyseProgress } from '@kinetic/shared/trainingPage'
+import { analyseSummary } from '@kinetic/shared/training/analyse'
+import type { AnalyseFailure } from '@kinetic/shared/training/analyse'
+import type { AnalyseProgress } from '@kinetic/shared/training/trainingPage'
 import { Icon } from './icons'
 import { useNotify } from './Notify'
 

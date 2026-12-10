@@ -2,10 +2,10 @@
 // prepared data from ../training.ts.
 
 import type { Data, Layout, Shape } from 'plotly.js-dist-min'
-import { activityUrl, dayActivitiesUrl, weekUrl, withLinks } from '../chartLinks'
-import { formatDate, sportColor, sportLabel } from '../format'
-import { rollingAverage } from '../graphs'
-import { formatClock, paceAxis } from '../speed'
+import { activityUrl, dayActivitiesUrl, weekUrl, withLinks } from './chartLinks'
+import { formatDate, sportColor, sportLabel } from '../format/format'
+import { rollingAverage } from './graphs'
+import { formatClock, paceAxis } from '../format/speed'
 import {
   DISCIPLINES,
   DISCIPLINE_COLORS,
@@ -15,7 +15,7 @@ import {
   dayKey,
   inRange,
   linearFit,
-} from '../training'
+} from '../training/training'
 import type {
   CalendarGrid,
   Discipline,
@@ -25,8 +25,8 @@ import type {
   RunValue,
   Week,
   WeeklyLoad,
-} from '../training'
-import type { TrainingActivity } from '../types'
+} from '../training/training'
+import type { TrainingActivity } from '../core/types'
 import { noDataLayout } from './theme'
 import type { Chart } from './theme'
 

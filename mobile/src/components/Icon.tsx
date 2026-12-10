@@ -2,7 +2,7 @@ import { MaterialIcons, createIconSet } from '@expo/vector-icons'
 import type { ComponentProps } from 'react'
 import { Text, View } from 'react-native'
 import type { ColorValue } from 'react-native'
-import { GOLD, MEDAL_COLORS, MEDAL_LABELS, SPORT_GROUPS, sportColor } from '@kinetic/shared/format'
+import { GOLD, MEDAL_COLORS, MEDAL_LABELS, SPORT_GROUPS, sportColor } from '@kinetic/shared/format/format'
 import { useColors } from '../lib/theme'
 
 type GlyphName = ComponentProps<typeof MaterialIcons>['name']

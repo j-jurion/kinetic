@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { Alert, Pressable, View } from 'react-native'
 import { router } from 'expo-router'
-import { SPORTS, sportLabel } from '@kinetic/shared/format'
-import { DEFAULT_GEAR } from '@kinetic/shared/forms'
+import { SPORTS, sportLabel } from '@kinetic/shared/format/format'
+import { DEFAULT_GEAR } from '@kinetic/shared/format/forms'
 import {
   GEAR_KINDS,
   brandModel,
@@ -18,8 +18,8 @@ import {
   wear,
   wearLabel,
   type GearFormValues,
-} from '@kinetic/shared/gear'
-import type { Activity, Gear, GearKind } from '@kinetic/shared/types'
+} from '@kinetic/shared/activities/gear'
+import type { Activity, Gear, GearKind } from '@kinetic/shared/core/types'
 import { api } from '../lib/api'
 import { Icon } from './Icon'
 import { useNotify } from './Notify'

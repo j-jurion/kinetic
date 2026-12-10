@@ -5,23 +5,23 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from sqlmodel import col, select
 
-from app.badges import activity_badges, with_badges
-from app.database import engine
-from app.models import (
+from app.core.database import engine
+from app.core.models import (
     Activity,
     ActivityKind,
     BestEffort,
     RaceResult,
 )
-from app.ownership import UserSession as Session
-from app.queries import multisport_parent_sports, multisport_parents
-from app.race_efforts import effort_fields, with_race_efforts
+from app.core.ownership import UserSession as Session
+from app.core.queries import multisport_parent_sports, multisport_parents
 from app.routes.common import (
     activity_dump,
     dump,
     in_year,
     sport_filter,
 )
+from app.training.badges import activity_badges, with_badges
+from app.training.race_efforts import effort_fields, with_race_efforts
 
 router = APIRouter()
 
@@ -51,7 +51,7 @@ def _best_effort_rows(
         if year:
             stmt = stmt.where(BestEffort.year == year)
         # Races count their official time, or their whole time when measured just short of
-        # a distance (see app/race_efforts.py)
+        # a distance (see app/training/race_efforts.py)
         results = with_race_efforts(
             session, list(session.exec(stmt).all()), sports=sport_types, year=year,
             distance=distance,

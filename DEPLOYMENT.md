@@ -31,7 +31,7 @@ Generate the origin secret once (PowerShell):
 -join ((1..48) | ForEach-Object { '{0:x2}' -f (Get-Random -Max 256) })
 ```
 
-Generate the Garmin token key once with `uv run python -m app.token_crypto` (it prints a
+Generate the Garmin token key once with `uv run python -m app.accounts.token_crypto` (it prints a
 Fernet key). Without it, Garmin sync is refused and the API logs a warning at startup. Keep a
 copy somewhere safe: if it is lost, every account has to sign in to Garmin again (nothing else
 is lost). To rotate it, set `KINETIC_GARMIN_TOKEN_KEY="<new key>,<old key>"`; tokens are
@@ -75,7 +75,7 @@ ignored, and `fly logs` shows a warning naming it; the API keeps running either 
 
    ```powershell
    $env:DATABASE_URL = "<session pooler URI>"
-   uv run python -m app.migrate_to_postgres --source app.db
+   uv run python -m app.admin.migrate_to_postgres --source app.db
    Remove-Item Env:DATABASE_URL
    ```
 
@@ -141,7 +141,7 @@ Install `flyctl` and sign in (`fly auth login`). From the repository root:
 Password resets now run on the Fly machine:
 
 ```powershell
-fly ssh console -C "python -m app.reset_password <username>"
+fly ssh console -C "python -m app.admin.reset_password <username>"
 ```
 
 Machines suspend when idle (`auto_stop_machines = "suspend"`) and resume on the next request
@@ -242,14 +242,14 @@ What a public service needs, and where Kinetic stands. Ticked items are in the c
 are open.
 
 **Accounts and data isolation**
-- [x] Username and password accounts; `app.reset_password` resets a forgotten password
+- [x] Username and password accounts; `app.admin.reset_password` resets a forgotten password
 - [x] Every API endpoint requires a session, except login, registration, logout and the health
       check; the Apple Health webhook takes its own revocable token instead
 - [x] HTTP-only, `SameSite=Strict` session cookies that expire after 12 hours and are revoked
       on logout and password reset; state-changing requests must come from the app's origin
-- [x] Every query and write is scoped to the signed-in account (`app/ownership.py`), with
+- [x] Every query and write is scoped to the signed-in account (`app/core/ownership.py`), with
       tests that one account cannot read, change or delete another's data
-- [x] Login and registration are rate-limited (`app/rate_limit.py`)
+- [x] Login and registration are rate-limited (`app/accounts/rate_limit.py`)
 - [x] Account deletion (the account menu on the web, the **More** tab on mobile)
 - [ ] Account export
 - [x] API responses are never cached (`Cache-Control: no-store`)
@@ -296,24 +296,24 @@ add `--apply` to make the changes. Running one again is harmless.
 # Multisport events imported before legs used elapsed time: update the event's duration and
 # its legs' durations, routes and best efforts from the FIT file (names, kinds, notes, friends
 # and race results stay)
-fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.maintenance recalc-multisport"
-fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.maintenance recalc-multisport --apply"
+fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.admin.maintenance recalc-multisport"
+fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.admin.maintenance recalc-multisport --apply"
 
 # Single-sport activities imported before durations left out pauses: set the duration (and
 # the laps') to the timer time, as new imports do, so pace matches the watch or app. A
 # duration changed by hand is listed as skipped and kept
-fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.maintenance recalc-durations"
-fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.maintenance recalc-durations --apply"
+fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.admin.maintenance recalc-durations"
+fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.admin.maintenance recalc-durations --apply"
 
 # FIT files no activity uses (left by activities deleted before deleting removed the file),
 # cached streams of missing files and unfinished temporary files; files changed in the last
 # hour are left alone, as an import may be saving them
-fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.maintenance clean-uploads"
-fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.maintenance clean-uploads --apply"
+fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.admin.maintenance clean-uploads"
+fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.admin.maintenance clean-uploads --apply"
 
 # Mark an account's activities as races, by start minute as stored (UTC); nothing changes
 # unless every time matches exactly one of the account's activities
-fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.maintenance mark-races joeri 2024-10-20T07:01 2026-04-19T07:03"
+fly ssh console -a kinetic-api-coral-mountain-1380 -C "python -m app.admin.maintenance mark-races joeri 2024-10-20T07:01 2026-04-19T07:03"
 ```
 
 Events whose FIT file is not on the server, or whose legs no longer match the file (a leg was

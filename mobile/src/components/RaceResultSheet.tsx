@@ -1,11 +1,11 @@
 // Enter the official result, rankings and splits of a race: the mobile version of the web dialog,
-// with the same form logic (packages/shared/src/forms.ts).
+// with the same form logic (packages/shared/src/format/forms.ts).
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import { invalidTime, raceForm, racePayload } from '@kinetic/shared/forms'
-import type { RaceFields, SplitRow } from '@kinetic/shared/forms'
-import { TIME_RULE } from '@kinetic/shared/time'
-import type { RaceResult } from '@kinetic/shared/types'
+import { invalidTime, raceForm, racePayload } from '@kinetic/shared/format/forms'
+import type { RaceFields, SplitRow } from '@kinetic/shared/format/forms'
+import { TIME_RULE } from '@kinetic/shared/format/time'
+import type { RaceResult } from '@kinetic/shared/core/types'
 import { api } from '../lib/api'
 import { useNotify } from './Notify'
 import { Button, Field, FormSheet, IconButton, T } from './ui'

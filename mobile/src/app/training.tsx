@@ -1,15 +1,15 @@
 // The Training page: the same view, charts and captions as the web
-// (packages/shared/src/trainingPage.ts), in mobile cards.
+// (packages/shared/src/training/trainingPage.ts), in mobile cards.
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { zonesChart } from '@kinetic/shared/charts/training'
-import { formBand } from '@kinetic/shared/training'
-import type { FormBand, Range } from '@kinetic/shared/training'
-import { TRAINING_CAPTIONS, intensityCaption, signed, thresholdText, trainingView } from '@kinetic/shared/trainingPage'
-import { analyseSummary } from '@kinetic/shared/analyse'
-import type { AnalyseFailure } from '@kinetic/shared/analyse'
-import type { AnalyseProgress, ZoneMode } from '@kinetic/shared/trainingPage'
-import type { Campaign, Goal, TrainingOverview } from '@kinetic/shared/types'
+import { formBand } from '@kinetic/shared/training/training'
+import type { FormBand, Range } from '@kinetic/shared/training/training'
+import { TRAINING_CAPTIONS, intensityCaption, signed, thresholdText, trainingView } from '@kinetic/shared/training/trainingPage'
+import { analyseSummary } from '@kinetic/shared/training/analyse'
+import type { AnalyseFailure } from '@kinetic/shared/training/analyse'
+import type { AnalyseProgress, ZoneMode } from '@kinetic/shared/training/trainingPage'
+import type { Campaign, Goal, TrainingOverview } from '@kinetic/shared/core/types'
 import { withCampaignBands } from '@kinetic/shared/charts/campaigns'
 import { Icon } from '../components/Icon'
 import { useNotify } from '../components/Notify'

@@ -11,14 +11,9 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlmodel import col, select
 
-from app import fit_files, garmin_sync, strava, streams
-from app.badges import activity_badges, with_badges
-from app.campaigns import forget_activity
-from app.database import engine, require_id
-from app.errors import public_message
-from app.friends import friend_rows
-from app.gear import apply_default_gear, require_gear
-from app.models import (
+from app.core.database import engine, require_id
+from app.core.errors import public_message
+from app.core.models import (
     Activity,
     ActivityFriend,
     ActivityIntensity,
@@ -29,15 +24,10 @@ from app.models import (
     Lap,
     SportType,
 )
-from app.ownership import UserSession as Session
-from app.queries import multisport_parent_sports
-from app.race_efforts import (
-    effort_fields,
-    is_replaced,
-    race_efforts,
-    replaced_by,
-    with_race_efforts,
-)
+from app.core.ownership import UserSession as Session
+from app.core.queries import multisport_parent_sports
+from app.fit import fit_files, streams
+from app.integrations import garmin_sync, strava
 from app.routes.common import (
     activity_dump,
     dump,
@@ -47,6 +37,17 @@ from app.routes.common import (
     sport_filter,
 )
 from app.routes.races import delete_race_result_rows, race_result_dump
+from app.social.friends import friend_rows
+from app.training.badges import activity_badges, with_badges
+from app.training.campaigns import forget_activity
+from app.training.gear import apply_default_gear, require_gear
+from app.training.race_efforts import (
+    effort_fields,
+    is_replaced,
+    race_efforts,
+    replaced_by,
+    with_race_efforts,
+)
 
 router = APIRouter()
 
@@ -457,7 +458,7 @@ def get_activity_detail(activity_id: int) -> dict:
             select(Lap).where(Lap.activity_id == activity_id).order_by(col(Lap.lap_number))
         ).all()
         # Races count their official time, or their whole time when measured just short of
-        # a distance, like on the best efforts pages (see app/race_efforts.py)
+        # a distance, like on the best efforts pages (see app/training/race_efforts.py)
         efforts = with_race_efforts(
             session,
             [

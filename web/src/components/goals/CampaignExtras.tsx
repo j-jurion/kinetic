@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button, Dialog, DialogContent, MenuItem, TextField } from '@mui/material'
 import { Link } from 'react-router-dom'
 import { api, qs } from '../../lib/api'
-import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format'
+import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format/format'
 import {
   PHASE_ADVICE,
   PHASE_COLORS,
@@ -19,19 +19,19 @@ import {
   volumeText,
   splitTable,
   tuneUpGoal,
-} from '@kinetic/shared/campaignTools'
-import type { CampaignPhase, SplitStrategy } from '@kinetic/shared/campaignTools'
-import { campaignWeeks } from '@kinetic/shared/goals'
-import type { CampaignWeek } from '@kinetic/shared/goals'
+} from '@kinetic/shared/goals/campaignTools'
+import type { CampaignPhase, SplitStrategy } from '@kinetic/shared/goals/campaignTools'
+import { campaignWeeks } from '@kinetic/shared/goals/goals'
+import type { CampaignWeek } from '@kinetic/shared/goals/goals'
 import { campaignCompareChart, predictionChart } from '@kinetic/shared/charts/campaigns'
-import type { BestEffortRow, Campaign, CampaignActivity, CampaignDetail, Goal, TrainingActivity, TrainingOverview } from '@kinetic/shared/types'
+import type { BestEffortRow, Campaign, CampaignActivity, CampaignDetail, Goal, TrainingActivity, TrainingOverview } from '@kinetic/shared/core/types'
 import { ChartCard, Toggle } from '../ChartCard'
 import { Stat } from '../fields'
 import { Icon, SportIcon } from '../icons'
 import { useNotify } from '../Notify'
 import { Plot } from '../Plot'
 import { MethodPicker, usePredictionMethod, useTandaEffect } from '../MethodPicker'
-import { methodAvailability } from '@kinetic/shared/predictionMethods'
+import { methodAvailability } from '@kinetic/shared/goals/predictionMethods'
 
 /**
  * The campaign's progress bar, split into its phases: each in its colour, filled up to today,

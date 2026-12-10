@@ -1,6 +1,6 @@
 // The browser side of the shared ZIP reader: byte ranges come from Blob.slice and entries are
 // streamed through the browser's own DecompressionStream, so nothing is loaded whole.
-import { entryDataRange, listZip as listZipEntries, type ReadRange, type ZipEntry } from '@kinetic/shared/zip'
+import { entryDataRange, listZip as listZipEntries, type ReadRange, type ZipEntry } from '@kinetic/shared/imports/zip'
 
 export type { ZipEntry }
 

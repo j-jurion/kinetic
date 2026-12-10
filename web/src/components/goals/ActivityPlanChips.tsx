@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
-import { formatDuration } from '@kinetic/shared/format'
-import { campaignWeekText, targetMargin } from '@kinetic/shared/goals'
-import type { ActivityPlan, Goal } from '@kinetic/shared/types'
+import { formatDuration } from '@kinetic/shared/format/format'
+import { campaignWeekText, targetMargin } from '@kinetic/shared/goals/goals'
+import type { ActivityPlan, Goal } from '@kinetic/shared/core/types'
 import { Icon } from '../icons'
 import '../../styles/goals.css'
 

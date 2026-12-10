@@ -1,5 +1,5 @@
 import { summaryTiles } from '@kinetic/shared/charts/activity'
-import type { Activity, ActivityStreams } from '@kinetic/shared/types'
+import type { Activity, ActivityStreams } from '@kinetic/shared/core/types'
 import { useTextColor } from '../../lib/useTextColor'
 
 /** Derived metrics of an activity as stat tiles; renders nothing when none are known. */

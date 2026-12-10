@@ -1,11 +1,11 @@
 // Best-effort charts, shared by the web and mobile apps.
 import type { Data } from 'plotly.js-dist-min'
-import { activityUrl, withLinks } from '../chartLinks'
-import { distanceLabel, formatDate, formatDuration, formatPace, sportColor } from '../format'
-import { formatImprovement } from '../performance'
-import type { RecordHistory } from '../performance'
-import { paceAxis } from '../speed'
-import type { BestEffortRow } from '../types'
+import { activityUrl, withLinks } from './chartLinks'
+import { distanceLabel, formatDate, formatDuration, formatPace, sportColor } from '../format/format'
+import { formatImprovement } from '../training/performance'
+import type { RecordHistory } from '../training/performance'
+import { paceAxis } from '../format/speed'
+import type { BestEffortRow } from '../core/types'
 import type { Chart } from './theme'
 
 // One colour per distance, short to long

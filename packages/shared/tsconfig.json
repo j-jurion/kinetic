@@ -14,6 +14,6 @@
     "noUnusedParameters": true
   },
   "include": ["test", "vitest.config.ts"],
-  // Tests of the chart modules, which import them
-  "exclude": ["test/charts"]
+  // The campaign chart test imports a chart module, which needs Plotly's types
+  "exclude": ["test/charts/campaigns.test.ts"]
 }

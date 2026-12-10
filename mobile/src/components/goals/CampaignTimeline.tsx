@@ -1,13 +1,13 @@
 // Campaigns as bars over time and goals as flags on them, with a line at today: the mobile
-// version of the web timeline, from the same layout (timelineLayout in packages/shared/src/goals.ts).
+// version of the web timeline, from the same layout (timelineLayout in packages/shared/src/goals/goals.ts).
 import { useMemo, useRef } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
-import { formatDate, sportColor } from '@kinetic/shared/format'
-import { GOAL_STATUS_LABELS, PRIORITY_COLORS, mainGoal, timelineLayout } from '@kinetic/shared/goals'
-import type { TimelineBar, TimelineRange } from '@kinetic/shared/goals'
+import { formatDate, sportColor } from '@kinetic/shared/format/format'
+import { GOAL_STATUS_LABELS, PRIORITY_COLORS, mainGoal, timelineLayout } from '@kinetic/shared/goals/goals'
+import type { TimelineBar, TimelineRange } from '@kinetic/shared/goals/goals'
 import type { ScrollViewInstance } from 'react-native'
-import type { Campaign, Goal } from '@kinetic/shared/types'
+import type { Campaign, Goal } from '@kinetic/shared/core/types'
 import type { Colors } from '../../lib/theme'
 import { Icon } from '../Icon'
 import { T, useColors } from '../ui'

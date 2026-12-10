@@ -5,7 +5,7 @@
 // are kept (heart rate, distance, power, cadence, steps, running dynamics). Samples come before the workouts in the
 // file, so they are collected first and cut into per-workout slices at the end.
 
-import { inDateRange, type DateRange } from '@kinetic/shared/format'
+import { inDateRange, type DateRange } from '@kinetic/shared/format/format'
 import { listZip, openEntry, readEntryText, type ZipEntry } from './zip'
 
 export interface ImportProgress {

@@ -1,9 +1,9 @@
 // The app shell: checks for a session, then shows the sign-in screen or the app. The routes
-// match the web app's (see packages/shared/src/navigation.ts).
+// match the web app's (see packages/shared/src/core/navigation.ts).
 import { useEffect, useMemo, useState } from 'react'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { pageTitle } from '@kinetic/shared/navigation'
+import { pageTitle } from '@kinetic/shared/core/navigation'
 import { NotifyProvider } from '../components/Notify'
 import { Loading } from '../components/ui'
 import { api, onUnauthorized } from '../lib/api'

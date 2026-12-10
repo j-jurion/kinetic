@@ -1,8 +1,8 @@
 // The Sports page: a tab per sport (multisport, running, cycling, swimming), with the same view,
-// charts and captions as the web (packages/shared/src/sportsPage.ts), in mobile cards.
+// charts and captions as the web (packages/shared/src/training/sportsPage.ts), in mobile cards.
 import { useMemo, useState } from 'react'
 import { router, useLocalSearchParams } from 'expo-router'
-import type { Range } from '@kinetic/shared/training'
+import type { Range } from '@kinetic/shared/training/training'
 import {
   DYNAMICS,
   RIDE_METRICS,
@@ -20,10 +20,10 @@ import {
   sportsView,
   summaryStats,
   swimChart,
-} from '@kinetic/shared/sportsPage'
-import type { Dynamics, LegDiscipline, RideMetric, SportKey, SportsView, SwimMetric } from '@kinetic/shared/sportsPage'
+} from '@kinetic/shared/training/sportsPage'
+import type { Dynamics, LegDiscipline, RideMetric, SportKey, SportsView, SwimMetric } from '@kinetic/shared/training/sportsPage'
 import { breakdownChart, breakdownHeight, transitionChart, withTransitions } from '@kinetic/shared/charts/races'
-import type { MultisportEvent, RaceRow, TrainingOverview } from '@kinetic/shared/types'
+import type { MultisportEvent, RaceRow, TrainingOverview } from '@kinetic/shared/core/types'
 import { ChartCard } from '../components/ChartCard'
 import { Table } from '../components/Table'
 import { Caption, Card, LoadFailed, Loading, PageHeader, Screen, Stat, StatGrid, T, Toggle, loadErrorText } from '../components/ui'

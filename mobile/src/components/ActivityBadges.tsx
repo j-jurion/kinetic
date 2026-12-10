@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native'
-import { badgeIcons, type ActivityBadge } from '@kinetic/shared/badges'
+import { badgeIcons, type ActivityBadge } from '@kinetic/shared/activities/badges'
 import { Icon } from './Icon'
 import { T } from './ui'
 

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { curveChart, ftpChart } from '@kinetic/shared/charts/power'
-import type { FtpPoint } from '@kinetic/shared/performance'
-import type { TrainingActivity } from '@kinetic/shared/types'
+import type { FtpPoint } from '@kinetic/shared/training/performance'
+import type { TrainingActivity } from '@kinetic/shared/core/types'
 import { Plot } from '../Plot'
 
 interface Props {
