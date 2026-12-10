@@ -17,7 +17,9 @@ import {
   resolveSports,
   sportLabel,
 } from '@kinetic/shared/format'
-import { formatImprovement, predictRaces, recordTimeline } from '@kinetic/shared/performance'
+import { formatImprovement, PREDICTION_TARGETS, recordTimeline, sameDistance } from '@kinetic/shared/performance'
+import { HISTORY_WEEKS, methodAvailability, predictionHistory, predictRaceTimes } from '@kinetic/shared/predictionMethods'
+import { predictionChart } from '@kinetic/shared/charts/campaigns'
 import type { PowerSport } from '@kinetic/shared/performance'
 import { POWER_CAPTION, POWER_SPORT_NAMES, availablePowerSports, pickPowerSport, powerStats, wattsPerKg } from '@kinetic/shared/powerStats'
 import { TOP_METRICS, topActivitiesUrl } from '@kinetic/shared/topMetrics'
@@ -25,6 +27,8 @@ import type { TopMetric } from '@kinetic/shared/topMetrics'
 import type { BestEffortRow, BestEffortsOverview, TrainingOverview } from '@kinetic/shared/types'
 import { Icon } from '../../components/Icon'
 import { ChartView } from '../../components/PlotView'
+import { ChartCard } from '../../components/ChartCard'
+import { MethodPicker, usePredictionMethod, useTandaEffect } from '../../components/MethodPicker'
 import { Caption, Card, Empty, FilterRow, LoadFailed, Loading, PageHeader, Screen, SectionHeading, SportSelect, Stat, StatGrid, T, Toggle, YearSelect, loadErrorText, useColors } from '../../components/ui'
 import { useApi } from '../../lib/useApi'
 import { useFilters } from '../../lib/useFilters'
@@ -57,49 +61,83 @@ function TrophyTile({ title, icon, value, detail, activityName, activityDate, ur
   )
 }
 
-/** Riegel race-time predictions from the best efforts of the last 12 months. */
+const MARATHON = 42195
+
+/** Race-time predictions by the picked method, today and over the last year. */
 function RacePredictor({ efforts, sport }: { efforts: BestEffortRow[]; sport: string }) {
   const c = useColors()
-  const { predictions, allTime } = useMemo(() => predictRaces(efforts), [efforts])
-  if (!predictions.length) return null
+  const { data: training } = useApi<TrainingOverview>('/training')
+  const [distance, setDistance] = useState(MARATHON)
+  const runs = training?.activities ?? null
+  const goalSport = sport === 'trail_running' ? 'trail_running' : 'running'
+  // The marathon, so the training-volume method can be offered
+  const methods = useMemo(() => (runs ? methodAvailability({ sport: goalSport, distance_meters: MARATHON }, runs, efforts) : []), [runs, efforts, goalSport])
+  const method = usePredictionMethod(methods)
+  const tanda = useTandaEffect()
+  const races = useMemo(() => (runs ? predictRaceTimes(method, sport, efforts, runs, undefined, tanda) : []), [method, sport, efforts, runs, tanda])
+  // The training-volume method only predicts the marathon
+  const shown = races.some((r) => sameDistance(r.target, distance)) ? distance : (races[races.length - 1]?.target ?? distance)
+  const points = useMemo(() => (runs ? predictionHistory(method, sport, shown, efforts, runs, undefined, tanda) : []), [method, sport, shown, efforts, runs, tanda])
+  const race = races.find((r) => sameDistance(r.target, shown)) ?? null
+  const record = race?.record ?? null
+  const chart = useMemo(
+    () =>
+      points.length
+        ? predictionChart(points, record?.duration_seconds ?? null, { title: `Predicted ${distanceLabel(shown, sport)}`, targetLabel: 'PR', dateFormat: '%b %Y' })
+        : null,
+    [points, record, shown, sport],
+  )
+  if (!runs || !methods.some((m) => m.available)) return null
+  const distances = PREDICTION_TARGETS.filter((t) => races.some((r) => sameDistance(r.target, t)))
   return (
     <>
-      <SectionHeading
-        icon="speed"
-        title="Race predictor"
-        caption={
-          allTime
-            ? 'No efforts of 3 km or more in the last 12 months, so these use your all-time bests.'
-            : "Riegel's formula on your best efforts of 3 km or more from the last 12 months."
-        }
-      />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {predictions.map(({ target, seconds, source, record }) => {
-          const margin = record ? record.duration_seconds - seconds : null
-          return (
-            <Card key={target} style={{ flexBasis: '47%', flexGrow: 1, gap: 4 }}>
-              <T style={{ fontSize: 12, fontWeight: '700', color: GOLD_TEXT }}>{distanceLabel(target, sport)}</T>
-              <T style={{ fontSize: 22, fontWeight: '800' }}>{formatDuration(seconds)}</T>
-              <Caption>{formatPace(target, seconds, sport)}</Caption>
-              <Pressable
-                onPress={() => record && router.push(`/activity/${record.activity_id}`)}
-                disabled={!record}
-                accessibilityRole="link"
-              >
-                <Caption>Current PR: {record ? formatDuration(record.duration_seconds) : 'none yet'}</Caption>
-              </Pressable>
-              {margin !== null && Math.round(margin) > 0 && (
-                <T style={{ fontSize: 12, color: c.positiveText }}>Prediction is {formatImprovement(margin).slice(1)} faster than your PR</T>
-              )}
-              <Pressable onPress={() => router.push(`/activity/${source.activity_id}`)} accessibilityRole="link">
-                <Caption>
-                  from your {distanceLabel(source.distance_meters, sport)} of {formatDate(source.date)} ({formatDuration(source.duration_seconds)})
-                </Caption>
-              </Pressable>
-            </Card>
-          )
-        })}
-      </View>
+      <SectionHeading icon="speed" title="Race predictor" caption="Your race times today, from your best efforts of 3 km or more of the last year and your training." />
+      <MethodPicker methods={methods} value={method} />
+      {distances.length > 1 && (
+        <Toggle
+          value={String(shown)}
+          onChange={(v: string) => setDistance(Number(v))}
+          options={distances.map((t): [string, string] => [String(t), distanceLabel(t, sport)])}
+        />
+      )}
+      {race ? (
+        <View>
+          {[race].map(({ target, prediction, record }) => {
+            const { seconds, source, weeklyMeters } = prediction
+            const margin = record ? record.duration_seconds - seconds : null
+            return (
+              <Card key={target} style={{ gap: 4 }}>
+                <T style={{ fontSize: 12, fontWeight: '700', color: GOLD_TEXT }}>{distanceLabel(target, sport)}</T>
+                <T style={{ fontSize: 22, fontWeight: '800' }}>{formatDuration(Math.round(seconds))}</T>
+                <Caption>{formatPace(target, seconds, sport)}</Caption>
+                <Pressable onPress={() => record && router.push(`/activity/${record.activity_id}`)} disabled={!record} accessibilityRole="link">
+                  <Caption>Current PR: {record ? formatDuration(record.duration_seconds) : 'none yet'}</Caption>
+                </Pressable>
+                {margin !== null && Math.round(margin) > 0 && (
+                  <T style={{ fontSize: 12, color: c.positiveText }}>Prediction is {formatImprovement(margin).slice(1)} faster than your PR</T>
+                )}
+                {source ? (
+                  <Pressable onPress={() => router.push(`/activity/${source.activity_id}`)} accessibilityRole="link">
+                    <Caption>
+                      from your {distanceLabel(source.distance_meters, sport)} of {formatDate(source.date)} ({formatDuration(source.duration_seconds)})
+                    </Caption>
+                  </Pressable>
+                ) : (
+                  <Caption>from your {Math.round((weeklyMeters ?? 0) / 1000)} km a week of the last 8 weeks</Caption>
+                )}
+              </Card>
+            )
+          })}
+        </View>
+      ) : (
+        <Caption>No efforts of 3 km or more in the last year to predict from yet.</Caption>
+      )}
+      {chart && (
+        <ChartCard
+          chart={chart}
+          caption={`The prediction at the end of each week of the last ${HISTORY_WEEKS} weeks, with what was known then; the dashed line is your PR.`}
+        />
+      )}
     </>
   )
 }

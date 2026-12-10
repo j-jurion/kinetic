@@ -41,7 +41,7 @@ export function ActivityPlanChips({ activityId }: { activityId: number }) {
       {plan.goals.map((goal) => (
         <Link
           key={`goal-${goal.id}`}
-          to={goal.campaign_id !== null ? `/campaigns/${goal.campaign_id}` : '/goals'}
+          to={`/goals/${goal.id}`}
           className={`plan-chip goal-status--${goal.status}`}
           title={goal.kind === 'pr' ? 'Personal record goal' : 'Race goal'}
         >

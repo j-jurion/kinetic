@@ -247,3 +247,4 @@
 .body--dark .perf-pr-time { color: #f4cf7a; }
 .body--dark .perf-improvement { color: #4ade80; background: rgba(74, 222, 128, .12); }
 .body--dark .perf-improvement--first { color: #efd18e; background: rgba(226, 183, 94, .12); }
+.perf-prediction-single { width: 100%; max-width: 360px; }

@@ -232,19 +232,27 @@ export function Empty({ icon, children }: { icon: string; children: ReactNode })
 }
 
 /** A segmented control: the mobile version of the web toggle groups. */
-export function Toggle<V extends string>({ value, options, onChange }: { value: V | undefined; options: [V, string][]; onChange: (value: V) => void }) {
+export function Toggle<V extends string>({ value, options, onChange, disabled }: {
+  value: V | undefined
+  options: [V, string][]
+  onChange: (value: V) => void
+  /** Options shown but not selectable. */
+  disabled?: V[]
+}) {
   const c = useColors()
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.toggle, { borderColor: c.border }]}>
       {options.map(([key, text]) => {
         const selected = key === value
+        const off = disabled?.includes(key) ?? false
         return (
           <Pressable
             key={key}
             onPress={() => onChange(key)}
+            disabled={off}
             accessibilityRole="button"
-            accessibilityState={{ selected }}
-            style={[styles.toggleItem, selected && { backgroundColor: c.primarySoft }]}
+            accessibilityState={{ selected, disabled: off }}
+            style={[styles.toggleItem, selected && { backgroundColor: c.primarySoft }, off && { opacity: 0.4 }]}
           >
             <Text style={{ color: selected ? c.primaryText : c.text, fontSize: 13, fontWeight: selected ? '600' : '400' }}>{text}</Text>
           </Pressable>

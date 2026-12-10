@@ -2,12 +2,26 @@
 // from now to the main goal's race, each played out week by week and projected to race day
 // (fitnessProjection.ts), so the runner sees which ones get to the target.
 //
-// - Just enough: the lightest build-up whose projection makes the target with at least a 75%
-//   chance (ON_TRACK_CHANCE). Without a target or a projection: a lighter version of Balanced.
-// - Balanced: the usual build-up for the distance, with the ramp the suggestions always used.
-// - With margin: more volume, a steeper ramp and an extra hard session in build weeks.
+// With a projection, the schemes come from a search: many build-ups (peak weekly distance and
+// weekly rise) are played out, those past the safety limits (schemeRisk) are dropped, and each
+// left is weighed on what it costs (the distance it asks in total) against what it gives (the
+// projected finish). The three schemes are points on that trade-off:
 //
-// Peaks follow the distance, but stay within reach of the most the runner ever ran.
+// - Ambitious (key with_margin): the fastest build-up within the limits.
+// - Committed (key balanced): the least training that gets COMMITTED_SHARE of what Ambitious
+//   gains over the lightest build-up: past it, more training pays off little.
+// - Steady (key just_enough): with a target, the least training with a STEADY_CHANCE chance of
+//   making it; else (or when that is not lighter than Committed) the least training that gets
+//   STEADY_SHARE of the gain.
+//
+// When the projection barely moves with the training, the three spread over the cost instead.
+// Without a projection (no efforts), or when only Committed is needed (quick), they follow the
+// distance: Committed the usual peak for it, Ambitious more, Steady less.
+//
+// Runs a week and hard sessions follow the scheme (SCHEME_PRESETS): the projection only sees
+// the distance, so they are not part of the search.
+//
+// The keys are stored with a campaign's chosen scheme, so they keep their first names.
 //
 // The schemes keep the campaign's dates and phases; the one chosen is stored on the campaign
 // (CampaignScheme) and the weekly suggestions follow it.
@@ -17,6 +31,7 @@ import { campaignPhases } from './campaignTools'
 import type { PhaseName } from './campaignTools'
 import { backtest, calibrate, performanceHistory, projectFinish, projectionVerdict, targetChance } from './fitnessProjection'
 import type { Backtest, Calibration, Projection, ProjectionVerdict } from './fitnessProjection'
+import type { PredictionMethod } from './predictionMethods'
 import { parseDate } from './format'
 import { formatTimeInput } from './time'
 import {
@@ -40,9 +55,16 @@ import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } 
 export type SchemeKey = CampaignScheme['key']
 
 export const SCHEME_LABELS: Record<SchemeKey, string> = {
-  just_enough: 'Just enough',
-  balanced: 'Balanced',
-  with_margin: 'With margin',
+  just_enough: 'Steady',
+  balanced: 'Committed',
+  with_margin: 'Ambitious',
+}
+
+/** A colour per scheme, light to demanding: green, orange, red. */
+export const SCHEME_COLORS: Record<SchemeKey, string> = {
+  just_enough: '#16a34a',
+  balanced: '#f97316',
+  with_margin: '#dc2626',
 }
 
 interface Preset {
@@ -61,6 +83,62 @@ export const SCHEME_PRESETS: Record<SchemeKey, Preset> = {
 
 /** Ramps above this count as steep. */
 const STEEP_RAMP = 0.08
+/** The weekly rises the search tries; the last is the most any scheme plans (MAX_RAMP). */
+export const SEARCH_RAMPS = [0.05, 0.07, 0.1]
+/** Committed gets this share of what the fastest build-up gains over the lightest. */
+export const COMMITTED_SHARE = 0.75
+/** Steady's chance of the target, or else its share of the gain. */
+export const STEADY_CHANCE = 0.5
+export const STEADY_SHARE = 0.4
+/** Below this gain (in seconds) the projection barely follows the training: the schemes spread over the cost. */
+export const MIN_SEARCH_GAIN = 30
+
+// ── Safety limits ────────────────────────────────────────────────────────────
+
+/** The most a week may weigh against the 4 weeks before it (acute:chronic workload ratio). */
+export const MAX_LOAD_RATIO = 1.5
+/** From this ratio a week is a jump worth a warning. */
+export const CAUTION_LOAD_RATIO = 1.3
+/** The fastest weekly rise a scheme may plan. */
+export const MAX_RAMP = 0.1
+
+export interface SchemeRisk {
+  /** The highest of a week's distance against the average of the 4 weeks before it. */
+  loadRatio: number
+  /** The week it happens in. */
+  loadRatioWeek: number
+  /** The peak against the most the runner ever ran in 4 weeks; null without any running. */
+  peakVsMost: number | null
+  ramp: number
+}
+
+/**
+ * How hard a scheme's weeks push: each week against the 4 before it (the running of the weeks
+ * before today, `history`, oldest first, then the planned weeks), and the peak against the
+ * most ever run. Weeks before count at least MIN_WEEK_METERS, so a start from nothing is not
+ * an endless jump.
+ */
+export function schemeRisk(weeks: SchemeWeek[], history: number[], most: number, ramp: number): SchemeRisk {
+  const series = [...history, ...weeks.map((w) => w.meters)]
+  let loadRatio = 0
+  let loadRatioWeek = weeks[0]?.week ?? 1
+  weeks.forEach((w, i) => {
+    const at = history.length + i
+    const before = series.slice(Math.max(0, at - 4), at)
+    const chronic = Math.max(MIN_WEEK_METERS, before.length ? before.reduce((a, b) => a + b, 0) / before.length : 0)
+    const ratio = w.meters / chronic
+    if (ratio > loadRatio) {
+      loadRatio = ratio
+      loadRatioWeek = w.week
+    }
+  })
+  const peak = Math.max(0, ...weeks.map((w) => w.meters))
+  return { loadRatio, loadRatioWeek, peakVsMost: most > 0 ? peak / most : null, ramp }
+}
+
+/** Whether a scheme stays within the safety limits. */
+export const withinLimits = (risk: SchemeRisk) =>
+  risk.loadRatio <= MAX_LOAD_RATIO && risk.ramp <= MAX_RAMP + 1e-9 && (risk.peakVsMost === null || risk.peakVsMost <= MARGIN_HISTORY_CAP + 1e-9)
 /** With margin peaks this much above Balanced. */
 const MARGIN_FACTOR = 1.25
 /** Without a target, Just enough peaks this much below Balanced. */
@@ -91,11 +169,28 @@ export interface SchemeWeek {
   light: boolean
 }
 
+/** A week of the history counts at most this multiple of the typical (median) week, so a race week does not make a jump look small. */
+const HISTORY_OUTLIER = 1.5
+
+/**
+ * The weeks before a plan as its safety cap sees them: each at most HISTORY_OUTLIER times the
+ * median week (at least MIN_WEEK_METERS).
+ */
+export function cappedHistory(history: number[]): number[] {
+  const sorted = [...history].sort((a, b) => a - b)
+  const n = sorted.length
+  const median = n ? (n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2) : 0
+  const cap = Math.max(MIN_WEEK_METERS, median * HISTORY_OUTLIER)
+  return history.map((m) => Math.min(m, cap))
+}
+
 /**
  * A scheme's weeks from `fromWeek` (1-based) through race week, starting from `level` metres a
  * week: base and build weeks ramp up to the peak (every LIGHT_WEEK_EVERY-th week lighter),
  * peak weeks hold, and the taper comes down from the volume before it, as the weekly
- * suggestions do.
+ * suggestions do. With the running of the weeks before (`history`, oldest first) no week goes
+ * past CAUTION_LOAD_RATIO times the 4 weeks before it (those of the history as cappedHistory
+ * sees them): after a quiet spell the build-up eases back in.
  */
 export function schemeWeeks(
   scheme: CampaignScheme,
@@ -103,7 +198,15 @@ export function schemeWeeks(
   main: Pick<Goal, 'distance_meters'>,
   level: number,
   fromWeek = 1,
+  history: number[] | null = null,
 ): SchemeWeek[] {
+  const before = history ? cappedHistory(history) : []
+  /** The most the next week may be after `planned`: CAUTION_LOAD_RATIO times the 4 weeks before it. */
+  const capAfter = (planned: number[]) => {
+    if (!history) return Infinity
+    const last = [...before, ...planned].slice(-4)
+    return CAUTION_LOAD_RATIO * Math.max(MIN_WEEK_METERS, last.length ? last.reduce((a, b) => a + b, 0) / last.length : 0)
+  }
   const start = parseDate(campaign.start_date)
   if (!start) return []
   const phases = campaignPhases(campaign, main)
@@ -125,6 +228,13 @@ export function schemeWeeks(
     } else {
       current = rampedVolume(current, phaseRamp(phase, scheme), scheme.peak_weekly_meters)
       meters = current
+    }
+    if (phase !== 'Taper') {
+      const cap = capAfter(weeks.map((w) => w.meters))
+      if (meters > cap) {
+        meters = cap
+        if (!light) current = cap
+      }
     }
     const hard = phase === 'Build' ? scheme.hard_build : phase === 'Peak' ? scheme.hard_peak : phase === 'Taper' ? 1 : 0
     weeks.push({
@@ -174,6 +284,10 @@ export interface SuggestedScheme {
   weeks: SchemeWeek[]
   /** The most a week reaches, and its long run then. */
   peakMeters: number
+  /** All the running it plans from now to race day: what it costs. */
+  totalMeters: number
+  /** How hard it pushes, against the safety limits. */
+  risk: SchemeRisk
   longestRun: number
   /** Projected finish on race day, or null without a prediction. */
   projection: Projection | null
@@ -191,6 +305,8 @@ export interface SchemeSuggestions {
   chosen: SuggestedScheme | null
   /** Running per week lately, which the schemes start from. */
   baselineMeters: number
+  /** Whether the schemes come from the search (else they follow the distance). */
+  searched: boolean
   /** When no scheme makes the target: the time the most demanding one projects. */
   realisticSeconds: number | null
   calibration: Calibration | null
@@ -208,6 +324,10 @@ export interface SchemeOptions {
   model?: { calibration: Calibration | null; backtest: Backtest | null }
   /** Only Balanced and With margin, without searching for Just enough. */
   quick?: boolean
+  /** Tanda's effect on Personal Riegel and VDOT (fitnessProjection.ts). */
+  tanda?: boolean
+  /** How the finish times are predicted; Personal Riegel by default. */
+  method?: PredictionMethod
 }
 
 /** The campaign week (1-based) a day falls in, below 1 before the campaign. */
@@ -240,6 +360,7 @@ export function suggestSchemes(
   const runDays = history.map((w) => w.days).filter((d) => d > 0).sort((a, b) => a - b)
   const usualRuns = runDays.length ? runDays[Math.floor(runDays.length / 2)] : MIN_RUNS
   const most = mostWeeklyRunning(activities)
+  const recentWeeks = history.map((w) => w.meters)
 
   // The history says how speed follows fitness: work it out once for every scheme
   const efforts = options.efforts ?? []
@@ -248,7 +369,7 @@ export function suggestSchemes(
   const test = options.model ? options.model.backtest : efforts.length ? backtest(points) : null
 
   const evaluate = (scheme: CampaignScheme): SuggestedScheme => {
-    const weeks = schemeWeeks(scheme, campaign, goal, baselineMeters, fromWeek)
+    const weeks = schemeWeeks(scheme, campaign, goal, baselineMeters, fromWeek, recentWeeks)
     const peakWeek = weeks.reduce<SchemeWeek | null>((best, w) => (w.phase !== 'Taper' && (!best || w.meters > best.meters) ? w : best), null)
     // Planned running per week from today: the weeks before the campaign keep today's level
     const planned: number[] = []
@@ -258,13 +379,25 @@ export function suggestSchemes(
     }
     const projection =
       calibration && test
-        ? projectFinish(goal, activities, efforts, raceDay, { today, plannedWeeklyMeters: planned, maxHr: options.maxHr, calibration, backtest: test })
+        ? projectFinish(goal, activities, efforts, raceDay, {
+            today,
+            plannedWeeklyMeters: planned,
+            maxHr: options.maxHr,
+            calibration,
+            backtest: test,
+            method: options.method,
+            tanda: options.tanda,
+          })
         : null
     const verdict = projection && goal.target_seconds ? projectionVerdict(projection, goal.target_seconds) : null
     const chance = projection && goal.target_seconds ? targetChance(projection, goal.target_seconds) : null
     const peakMeters = peakWeek?.meters ?? baselineMeters
+    const risk = schemeRisk(weeks, recentWeeks, most, scheme.ramp)
     const notes: string[] = []
     if (scheme.ramp > STEEP_RAMP) notes.push(`Steep: up to ${Math.round(scheme.ramp * 100)}% more a week. Back off when you feel worn.`)
+    if (risk.loadRatio > CAUTION_LOAD_RATIO) {
+      notes.push(`Week ${risk.loadRatioWeek} is ${risk.loadRatio.toFixed(1)}× the 4 weeks before it: a jump that raises the risk of injury.`)
+    }
     if (most > 0 && peakMeters > most * NEW_GROUND) notes.push(`${kmText(peakMeters)} a week is more than you have ever run (${kmText(most)}).`)
     if (peakWeek && peakMeters < scheme.peak_weekly_meters * 0.95) {
       notes.push(`There is not enough time to ramp up to ${kmText(scheme.peak_weekly_meters)} a week: it gets to ${kmText(peakMeters)}.`)
@@ -275,6 +408,8 @@ export function suggestSchemes(
       summary: `${scheme.runs_per_week} runs a week, up to ${kmText(peakMeters)}, ${hardText(scheme)}`,
       weeks,
       peakMeters,
+      totalMeters: weeks.reduce((sum, w) => sum + w.meters, 0),
+      risk,
       longestRun: Math.max(0, ...weeks.filter((w) => w.week !== weeks[weeks.length - 1].week).map((w) => w.longMeters)),
       projection,
       verdict,
@@ -283,54 +418,133 @@ export function suggestSchemes(
     }
   }
 
-  const build = (key: SchemeKey, peak: number): SuggestedScheme => {
+  const build = (key: SchemeKey, peak: number, ramp = SCHEME_PRESETS[key].ramp): SuggestedScheme => {
     const preset = SCHEME_PRESETS[key]
     return evaluate({
       key,
       runs_per_week: Math.min(MAX_RUNS, Math.max(MIN_RUNS, usualRuns + preset.extraRuns, Math.ceil(peak / MAX_RUN_METERS))),
       peak_weekly_meters: Math.round(peak / 500) * 500,
-      ramp: preset.ramp,
+      ramp,
       hard_build: preset.hard_build,
       hard_peak: preset.hard_peak,
     })
   }
+  const as = (key: SchemeKey, s: SuggestedScheme) => build(key, s.scheme.peak_weekly_meters, s.scheme.ramp)
 
   // The distance asks for a peak; the runner's own history says how far it can go
   const ground = Math.max(most, baselineMeters, MIN_WEEK_METERS)
-  const balanced = build('balanced', Math.min(balancedPeak(raceMeters), ground * BALANCED_HISTORY_CAP))
-  const margin = build('with_margin', Math.min(110000, balancedPeak(raceMeters) * MARGIN_FACTOR, ground * MARGIN_HISTORY_CAP))
-
-  // Just enough: the lightest peak whose projection is on track for the target
-  let justEnough: SuggestedScheme | null = null
-  let realisticSeconds: number | null = null
+  const usualPeak = Math.min(balancedPeak(raceMeters), ground * BALANCED_HISTORY_CAP)
+  const topPeak = Math.min(110000, balancedPeak(raceMeters) * MARGIN_FACTOR, ground * MARGIN_HISTORY_CAP)
   const target = goal.target_seconds
-  if (options.quick) {
-    if (target && margin.verdict === 'unlikely') realisticSeconds = margin.projection!.seconds
-  } else if (target && margin.projection) {
-    const lowest = Math.max(MIN_WEEK_METERS, Math.min(baselineMeters, margin.scheme.peak_weekly_meters))
-    for (let peak = lowest; peak <= margin.scheme.peak_weekly_meters; peak += SEARCH_STEP) {
-      const candidate = build('just_enough', peak)
-      if (candidate.verdict === 'on_track') {
-        justEnough = candidate
-        break
-      }
+  const unlikely = (s: SuggestedScheme) => (target && s.verdict === 'unlikely' ? s.projection!.seconds : null)
+
+  const picked = options.quick || !calibration || !test ? null : searchSchemes(searchCandidates(build, baselineMeters, topPeak), target)
+  if (!picked) {
+    // By the distance: Committed the usual peak, Ambitious more, Steady less
+    const balanced = build('balanced', usualPeak)
+    const margin = build('with_margin', topPeak)
+    const steady = options.quick ? null : build('just_enough', balanced.scheme.peak_weekly_meters * LIGHTER_FACTOR)
+    return {
+      kind: 'schemes',
+      schemes: [steady, balanced, margin].filter((x): x is SuggestedScheme => x !== null),
+      chosen: options.chosen ? evaluate(options.chosen) : null,
+      baselineMeters,
+      searched: false,
+      realisticSeconds: unlikely(margin),
+      calibration,
+      backtest: test,
     }
-    if (margin.verdict === 'unlikely') realisticSeconds = margin.projection.seconds
-  } else {
-    justEnough = build('just_enough', balanced.scheme.peak_weekly_meters * LIGHTER_FACTOR)
-    justEnough.label = 'Lighter'
   }
 
+  const [steady, committed, ambitious] = [as('just_enough', picked[0]), as('balanced', picked[1]), as('with_margin', picked[2])]
   return {
     kind: 'schemes',
-    schemes: [justEnough, balanced, margin].filter((s): s is SuggestedScheme => s !== null),
+    schemes: [steady, committed, ambitious],
     chosen: options.chosen ? evaluate(options.chosen) : null,
     baselineMeters,
-    realisticSeconds,
+    searched: true,
+    realisticSeconds: unlikely(ambitious),
     calibration,
     backtest: test,
   }
 }
+
+/**
+ * The build-ups the search weighs: every peak from today's level up to `top` (in SEARCH_STEP
+ * steps) with every rise of SEARCH_RAMPS. Peaks that cannot be reached in time give the same
+ * weeks as a lower one: only the lowest such peak stays.
+ */
+function searchCandidates(
+  build: (key: SchemeKey, peak: number, ramp: number) => SuggestedScheme,
+  level: number,
+  top: number,
+): SuggestedScheme[] {
+  const lowest = Math.max(MIN_WEEK_METERS, Math.min(level, top))
+  const seen = new Set<string>()
+  const candidates: SuggestedScheme[] = []
+  for (const ramp of SEARCH_RAMPS) {
+    for (let peak = lowest; peak <= top + 1; peak += SEARCH_STEP) {
+      const candidate = build('balanced', Math.min(peak, top), ramp)
+      const key = candidate.weeks.map((w) => Math.round(w.meters / 100)).join(',')
+      if (seen.has(key)) continue
+      seen.add(key)
+      candidates.push(candidate)
+    }
+  }
+  return candidates
+}
+
+/**
+ * Steady, Committed and Ambitious among the candidates, as the head of the file describes:
+ * points on the trade-off between the running a build-up asks (totalMeters) and its projected
+ * finish, within the safety limits (all candidates when none is). Null when no candidate
+ * could be projected.
+ */
+export function searchSchemes(candidates: SuggestedScheme[], target: number | null): [SuggestedScheme, SuggestedScheme, SuggestedScheme] | null {
+  const projected = candidates.filter((c) => c.projection)
+  const safe = projected.filter((c) => withinLimits(c.risk))
+  const pool = safe.length ? safe : projected
+  if (!pool.length) return null
+  const byCost = [...pool].sort((a, b) => a.totalMeters - b.totalMeters)
+  const lightest = byCost[0]
+  const fastest = pool.reduce((best, c) => (c.projection!.seconds < best.projection!.seconds - 1e-6 ? c : best), lightest)
+  const gain = lightest.projection!.seconds - fastest.projection!.seconds
+  const cheapest = (ok: (c: SuggestedScheme) => boolean) => byCost.find(ok) ?? null
+
+  if (gain < MIN_SEARCH_GAIN) {
+    // Training barely moves the projection: the lightest, the middle and the most running
+    const most = byCost[byCost.length - 1]
+    const middle = (lightest.totalMeters + most.totalMeters) / 2
+    const between = byCost.reduce((best, c) => (Math.abs(c.totalMeters - middle) < Math.abs(best.totalMeters - middle) ? c : best), lightest)
+    return [lightest, between, most]
+  }
+  const gets = (share: number) => (c: SuggestedScheme) => c.projection!.seconds <= lightest.projection!.seconds - share * gain + 1e-6
+  let committed = cheapest(gets(COMMITTED_SHARE)) ?? fastest
+  if (committed === fastest) {
+    // Ambitious gains nothing over Committed: Committed the build-up halfway
+    committed = cheapest((c) => gets(COMMITTED_SHARE / 2)(c) && c.totalMeters < fastest.totalMeters) ?? committed
+  }
+  const lighter = (c: SuggestedScheme) => c.totalMeters < committed.totalMeters
+  const byChance = target ? cheapest((c) => (c.chance ?? 0) >= STEADY_CHANCE && lighter(c)) : null
+  const steady = byChance ?? cheapest((c) => gets(STEADY_SHARE)(c) && lighter(c)) ?? (lighter(lightest) ? lightest : committed)
+  return [steady, committed, fastest]
+}
+
+/**
+ * How far a projection may be off, in short: "±13 min", half its 80% range (low to high),
+ * "±40 s" under a minute.
+ */
+export function rangeText(p: Pick<Projection, 'low' | 'high'>): string {
+  const half = (p.high - p.low) / 2
+  return half < 60 ? `±${Math.round(half)} s` : `±${Math.round(half / 60)} min`
+}
+
+/** What the ± next to a projected time means, for under the cards. */
+export const RANGE_TEXT = '± is the range race day falls in 8 times out of 10, from how far projections like these were off in your history.'
+
+/** How the searched schemes were picked, for under the cards. */
+export const SEARCH_TEXT =
+  'Ambitious is the fastest build-up within safe limits (no week over 1.5× the 4 before it, at most 10% more a week, at most 1.5× the most you ever ran); Committed gets most of its gain on less running; Steady is the least running with a fair chance.'
 
 /** "1 hard session a week, 2 at the peak" */
 export function hardText(scheme: Pick<CampaignScheme, 'hard_build' | 'hard_peak'>): string {

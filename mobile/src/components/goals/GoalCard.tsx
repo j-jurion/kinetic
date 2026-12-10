@@ -9,6 +9,7 @@ import {
   daysUntil,
   goalSummary,
   namesText,
+  PRIORITY_COLORS,
   signedDuration,
   targetMargin,
   targetPace,
@@ -71,10 +72,10 @@ export function PriorityBadge({ priority }: { priority: Goal['priority'] }) {
       accessibilityLabel={`${priority} goal`}
       style={{
         width: 20, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
-        borderColor: main ? c.primary : c.border, backgroundColor: main ? c.primarySoft : 'transparent',
+        borderColor: main ? c.primary : PRIORITY_COLORS[priority as 'B' | 'C'], backgroundColor: main ? c.primarySoft : 'transparent',
       }}
     >
-      <T style={{ fontSize: 11, fontWeight: '800', color: main ? c.primaryText : c.muted }}>{priority}</T>
+      <T style={{ fontSize: 11, fontWeight: '800', color: main ? c.primaryText : PRIORITY_COLORS[priority as 'B' | 'C'] }}>{priority}</T>
     </View>
   )
 }
@@ -95,10 +96,13 @@ interface Props {
   goal: Goal
   /** Show which campaign it is part of, with a link. */
   showCampaign?: boolean
+  /** A tap on the card opens the goal's screen. */
+  link?: boolean
   onEdit?: () => void
   onDelete?: () => void
   /** Offered for a goal without a campaign. */
-  onStartCampaign?: () => void
+  /** Takes a B or C goal out of its campaign. */
+  onUnlink?: () => void
   /** Activities that could be the race of a race goal waiting for one. */
   raceChoices?: Activity[]
   onLinkRace?: (activityId: number) => void
@@ -109,7 +113,7 @@ interface Props {
   onPaceBand?: () => void
 }
 
-export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
+export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onUnlink, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
   const c = useColors()
   const pace = targetPace(goal)
   const margin = targetMargin(goal)
@@ -119,7 +123,10 @@ export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign
   const accent = statusColors(goal.status, c).color
 
   return (
-    <Card style={{ borderLeftWidth: 3, borderLeftColor: goal.status === 'done' ? c.border : accent }}>
+    <Card
+      onPress={link ? () => router.push(`/goal/${goal.id}`) : undefined}
+      label={link ? `${goal.name}, open the goal` : undefined}
+      style={{ borderLeftWidth: 3, borderLeftColor: goal.status === 'done' ? c.border : accent }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
         <GoalIcon goal={goal} />
         <View style={{ flex: 1, gap: 3 }}>
@@ -193,8 +200,8 @@ export function GoalCard({ goal, showCampaign, onEdit, onDelete, onStartCampaign
           <Caption>No race found on {goal.date ? formatDate(goal.date) : 'its date'} yet. It is linked as soon as it is synced.</Caption>
         )
       )}
-      {onStartCampaign && goal.campaign_id === null && open && (
-        <Button title="Start a campaign towards it" icon="route" variant="outlined" onPress={onStartCampaign} />
+      {onUnlink && (
+        <Button title="Take it out of the campaign" icon="link_off" variant="text" onPress={onUnlink} />
       )}
     </Card>
   )

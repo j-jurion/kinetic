@@ -87,13 +87,16 @@ class SchemeIn(BaseModel):
 
 
 class CampaignIn(BaseModel):
-    # Empty: "Road to" the campaign's main goal
+    # Empty: "Road to" its goal
     name: Optional[str] = Field(default=None, max_length=200)
     start_date: Date
-    end_date: Date
+    # A campaign ends on its A goal's date; only a goal without one (a PR goal without a
+    # deadline) needs it given
+    end_date: Optional[Date] = None
     notes: Optional[str] = None
     scheme: Optional[SchemeIn] = None
-    goal_ids: list[int] = []
+    # The goal the campaign trains for: it becomes the campaign's A goal
+    goal_id: int
 
 
 class CampaignUpdate(BaseModel):
@@ -103,8 +106,6 @@ class CampaignUpdate(BaseModel):
     notes: Optional[str] = None
     # None takes the scheme away
     scheme: Optional[SchemeIn] = None
-    # When given, these are the campaign's goals (others are detached)
-    goal_ids: Optional[list[int]] = None
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -191,22 +192,61 @@ def _campaign_dump(session, campaign: Campaign) -> dict:
     }
 
 
-def _set_campaign_goals(session, campaign: Campaign, goal_ids: list[int]) -> None:
-    wanted = set(goal_ids)
-    goals = {g.id: g for g in session.exec(select(Goal).where(col(Goal.id).in_(wanted))).all()}
-    if set(goals) != wanted:
-        raise HTTPException(status_code=400, detail="Unknown goal")
-    for goal in session.exec(select(Goal).where(Goal.campaign_id == campaign.id)).all():
-        if goal.id not in wanted:
-            goal.campaign_id = None
-            session.add(goal)
-    for goal in goals.values():
-        goal.campaign_id = campaign.id
+def _check_a_goals(session, goal: Goal, campaign_ids: set[Optional[int]]) -> None:
+    """Every campaign has exactly one A goal: the goal it trains for. `goal` is as it will be
+    saved; `campaign_ids` are the campaigns it is in before and after the change."""
+    for campaign_id in campaign_ids - {None}:
+        others = session.exec(
+            select(Goal).where(Goal.campaign_id == campaign_id, Goal.id != goal.id)
+        ).all()
+        a_goals = sum(g.priority == GoalPriority.a for g in others)
+        if goal.campaign_id == campaign_id and goal.priority == GoalPriority.a:
+            a_goals += 1
+        if a_goals > 1:
+            raise HTTPException(
+                status_code=422,
+                detail="Its campaign already has an A goal: make this a B or C goal",
+            )
+        if a_goals == 0:
+            raise HTTPException(
+                status_code=422,
+                detail="This is the A goal of its campaign: every campaign has one",
+            )
+
+
+def _check_joins(session, goal: Goal) -> None:
+    """A goal joining a campaign: only a B or C goal (the A goal starts the campaign), dated within
+    the campaign's period. A PR goal without a deadline may join any: it counts the efforts of the
+    period. Once joined, a goal may fall outside the period when dates move."""
+    campaign = _fetch_campaign(session, goal.campaign_id)
+    if goal.priority == GoalPriority.a:
+        raise HTTPException(
+            status_code=422,
+            detail="An A goal starts its own campaign: make this a B or C goal to join one",
+        )
+    if goal.date is not None and not campaign.start_date <= goal.date <= campaign.end_date:
+        raise HTTPException(
+            status_code=422, detail="Its date is outside the period of that campaign"
+        )
+
+
+def _a_goal(session, campaign_id: int) -> Optional[Goal]:
+    return session.exec(
+        select(Goal).where(Goal.campaign_id == campaign_id, Goal.priority == GoalPriority.a)
+    ).first()
+
+
+def _remove_campaign(session, campaign_id: int) -> None:
+    """Delete a campaign and its exclusions; its goals stay, without a campaign."""
+    for goal in session.exec(select(Goal).where(Goal.campaign_id == campaign_id)).all():
+        goal.campaign_id = None
         session.add(goal)
-
-
-def _main_goal(goals: list[Goal]) -> Optional[Goal]:
-    return min(goals, key=lambda g: g.priority.value, default=None)
+    for row in session.exec(
+        select(CampaignExclusion).where(CampaignExclusion.campaign_id == campaign_id)
+    ).all():
+        session.delete(row)
+    session.flush()
+    session.delete(_fetch_campaign(session, campaign_id))
 
 
 def _validate_period(start: Date, end: Date) -> None:
@@ -231,6 +271,9 @@ def create_goal(data: GoalIn) -> dict:
     with Session(engine) as session:
         goal = Goal(**data.model_dump())
         _validate_goal(session, goal)
+        if goal.campaign_id is not None:
+            _check_joins(session, goal)
+        _check_a_goals(session, goal, {goal.campaign_id})
         session.add(goal)
         session.commit()
         session.refresh(goal)
@@ -314,9 +357,35 @@ def update_goal(goal_id: int, data: GoalUpdate) -> dict:
     with Session(engine) as session:
         goal = _fetch_goal(session, goal_id)
         changes = data.model_dump(exclude_unset=True)
-        for key, value in changes.items():
-            setattr(goal, key, value)
-        _validate_goal(session, goal)
+        if changes.get("priority", True) is None:
+            raise HTTPException(status_code=422, detail="priority cannot be empty")
+        campaign_before = goal.campaign_id
+        with session.no_autoflush:
+            for key, value in changes.items():
+                setattr(goal, key, value)
+            _validate_goal(session, goal)
+            if goal.campaign_id is not None and goal.campaign_id != campaign_before:
+                _check_joins(session, goal)
+            _check_a_goals(session, goal, {campaign_before, goal.campaign_id})
+            # A campaign ends on its A goal's date: it moves with it
+            if (
+                "date" in changes
+                and goal.date is not None
+                and goal.campaign_id is not None
+                and goal.priority == GoalPriority.a
+            ):
+                campaign = _fetch_campaign(session, goal.campaign_id)
+                if goal.date < campaign.start_date:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            "That is before its campaign starts: "
+                            "move the campaign's first day first"
+                        ),
+                    )
+                campaign.end_date = goal.date
+                campaign.updated_at = datetime.now(timezone.utc)
+                session.add(campaign)
         if _LINK_FIELDS & changes.keys():
             # The race may be another activity now; links picked by hand are dropped too
             unlink_race(session, goal, dismiss=False)
@@ -333,9 +402,12 @@ def update_goal(goal_id: int, data: GoalUpdate) -> dict:
 
 @router.delete("/goals/{goal_id}", status_code=204)
 def delete_goal(goal_id: int) -> None:
-    """Delete a goal. Its race stays marked as a race: it still was one."""
+    """Delete a goal. Its race stays marked as a race: it still was one. The A goal of a
+    campaign takes the campaign with it: no campaign is without its goal."""
     with Session(engine) as session:
         goal = _fetch_goal(session, goal_id)
+        if goal.campaign_id is not None and goal.priority == GoalPriority.a:
+            _remove_campaign(session, goal.campaign_id)
         for row in session.exec(
             select(GoalLinkDismissal).where(GoalLinkDismissal.goal_id == goal_id)
         ).all():
@@ -389,27 +461,36 @@ def list_campaigns() -> list[dict]:
 
 @router.post("/campaigns", status_code=201)
 def create_campaign(data: CampaignIn) -> dict:
-    _validate_period(data.start_date, data.end_date)
+    """Start a campaign towards an A goal: it ends on the goal's date."""
     with Session(engine) as session:
-        goals = list(session.exec(select(Goal).where(col(Goal.id).in_(data.goal_ids))).all())
-        if len(goals) != len(set(data.goal_ids)):
+        goal = session.get(Goal, data.goal_id)
+        if goal is None:
             raise HTTPException(status_code=400, detail="Unknown goal")
-        name = (data.name or "").strip()
-        if not name:
-            main = _main_goal(goals)
-            if main is None:
-                raise HTTPException(status_code=422, detail="Name the campaign or give it a goal")
-            name = road_to_name(main)
+        if goal.campaign_id is not None:
+            raise HTTPException(status_code=422, detail="This goal already has a campaign")
+        if goal.priority != GoalPriority.a:
+            raise HTTPException(
+                status_code=422,
+                detail="Only an A goal gets a campaign; a B or C goal joins one",
+            )
+        end = goal.date or data.end_date
+        if end is None:
+            raise HTTPException(
+                status_code=422, detail="Give the campaign a last day: its goal has no date"
+            )
+        _validate_period(data.start_date, end)
+        name = (data.name or "").strip() or road_to_name(goal)
         campaign = Campaign(
             name=name,
             start_date=data.start_date,
-            end_date=data.end_date,
+            end_date=end,
             notes=data.notes,
             scheme=data.scheme.model_dump() if data.scheme else None,
         )
         session.add(campaign)
         session.flush()
-        _set_campaign_goals(session, campaign, data.goal_ids)
+        goal.campaign_id = campaign.id
+        session.add(goal)
         session.commit()
         session.refresh(campaign)
         return _campaign_dump(session, campaign)
@@ -436,15 +517,25 @@ def get_campaign(campaign_id: int) -> dict:
 def update_campaign(campaign_id: int, data: CampaignUpdate) -> dict:
     with Session(engine) as session:
         campaign = _fetch_campaign(session, campaign_id)
-        for key, value in data.model_dump(exclude_unset=True, exclude={"goal_ids"}).items():
+        changes = data.model_dump(exclude_unset=True)
+        main = _a_goal(session, campaign_id)
+        if (
+            changes.get("end_date") is not None
+            and main is not None
+            and main.date is not None
+            and changes["end_date"] != main.date
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="A campaign ends on its A goal's date: move the goal instead",
+            )
+        for key, value in changes.items():
             if value is None and key not in ("notes", "scheme"):
                 raise HTTPException(status_code=422, detail=f"{key} cannot be empty")
             setattr(campaign, key, value)
         _validate_period(campaign.start_date, campaign.end_date)
         campaign.updated_at = datetime.now(timezone.utc)
         session.add(campaign)
-        if data.goal_ids is not None:
-            _set_campaign_goals(session, campaign, data.goal_ids)
         session.commit()
         session.refresh(campaign)
         return _campaign_dump(session, campaign)
@@ -454,16 +545,7 @@ def update_campaign(campaign_id: int, data: CampaignUpdate) -> dict:
 def delete_campaign(campaign_id: int) -> None:
     """Delete a campaign; its goals stay, without a campaign."""
     with Session(engine) as session:
-        campaign = _fetch_campaign(session, campaign_id)
-        for goal in session.exec(select(Goal).where(Goal.campaign_id == campaign_id)).all():
-            goal.campaign_id = None
-            session.add(goal)
-        for row in session.exec(
-            select(CampaignExclusion).where(CampaignExclusion.campaign_id == campaign_id)
-        ).all():
-            session.delete(row)
-        session.flush()
-        session.delete(campaign)
+        _remove_campaign(session, campaign_id)
         session.commit()
 
 

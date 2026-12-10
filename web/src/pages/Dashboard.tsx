@@ -12,6 +12,8 @@ import type { FormBand } from '@kinetic/shared/training'
 import { TRAINING_CAPTIONS, signed, trainingView } from '@kinetic/shared/trainingPage'
 import { nextGoals } from '@kinetic/shared/goals'
 import { predictToday, predictionSummary } from '@kinetic/shared/campaignTools'
+import { methodFor } from '@kinetic/shared/predictionMethods'
+import { usePredictionChoice, useTandaEffect } from '../components/MethodPicker'
 import type { ActivityRow, BestEffortRow, Campaign, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { useBackgroundJobs } from '../lib/backgroundJobs'
@@ -186,10 +188,13 @@ export function DashboardPage() {
   const band = view?.now ? formBand(view.now.tsb) : null
   const next = useMemo(() => (plan ? nextGoals(plan.goals) : null), [plan])
   // Waits for the training too, so the weekly distance is in it from the start
-  const predicted = useMemo(
-    () => (next?.main && efforts && training ? predictToday(next.main, efforts, new Date(), training.activities) : null),
-    [next, efforts, training],
-  )
+  const choice = usePredictionChoice()
+  const tanda = useTandaEffect()
+  const predicted = useMemo(() => {
+    if (!next?.main || !efforts || !training) return null
+    const method = methodFor(next.main, training.activities, efforts, choice)
+    return predictToday(next.main, efforts, new Date(), training.activities, undefined, method, tanda)
+  }, [next, efforts, training, choice, tanda])
 
   const today = new Date()
   const dateText = today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })

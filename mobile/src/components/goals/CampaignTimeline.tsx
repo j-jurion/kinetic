@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import { formatDate } from '@kinetic/shared/format'
-import { GOAL_STATUS_LABELS, timelineLayout } from '@kinetic/shared/goals'
+import { GOAL_STATUS_LABELS, PRIORITY_COLORS, timelineLayout } from '@kinetic/shared/goals'
 import type { TimelineBar, TimelineRange } from '@kinetic/shared/goals'
 import type { ScrollViewInstance } from 'react-native'
 import type { Campaign, Goal } from '@kinetic/shared/types'
@@ -92,22 +92,24 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
           {layout.markers.map((m) => {
             const g = m.goal
             const main = g.priority === 'A'
-            const size = main ? 26 : 20
-            const color = g.status === 'achieved' ? c.positive : g.status === 'missed' ? c.negative : main ? BAND : c.muted
+            // Priority as medals: A the app's colour, B silver, C bronze, each smaller; the outcome fills the marker
+            const size = main ? 26 : g.priority === 'B' ? 21 : 17
+            const color = main ? BAND : PRIORITY_COLORS[g.priority as 'B' | 'C']
+            const fill = g.status === 'achieved' ? 'rgba(34, 197, 94, 0.3)' : g.status === 'missed' ? 'rgba(239, 68, 68, 0.25)' : c.card
             return (
               <Pressable
                 key={g.id}
-                onPress={() => g.campaign_id !== null && router.push(`/campaigns/${g.campaign_id}`)}
+                onPress={() => router.push(`/goal/${g.id}`)}
                 accessibilityRole="button"
                 accessibilityLabel={`${g.name}, ${g.priority} goal, ${GOAL_STATUS_LABELS[g.status]}`}
                 hitSlop={8}
                 style={{
                   position: 'absolute', left: pct(m.left), top: m.lane * LANE_HEIGHT + LANE_HEIGHT / 2 - size / 2,
                   transform: [{ translateX: -size / 2 }], width: size, height: size, borderRadius: size / 2,
-                  borderWidth: main ? 2 : 1.5, borderColor: color, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center',
+                  borderWidth: g.priority === 'C' ? 1.5 : 2, borderColor: color, backgroundColor: fill, alignItems: 'center', justifyContent: 'center',
                 }}
               >
-                <Icon name={g.kind === 'pr' ? 'emoji_events' : 'flag'} size={main ? 15 : 12} color={color} />
+                <Icon name={g.kind === 'pr' ? 'emoji_events' : 'flag'} size={main ? 15 : g.priority === 'B' ? 12 : 10} color={color} />
               </Pressable>
             )
           })}

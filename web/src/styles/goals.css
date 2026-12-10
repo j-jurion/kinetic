@@ -7,6 +7,9 @@
 .goal-card--awaiting { border-left-color: #f59e0b; }
 .goal-card--achieved { border-left-color: var(--positive); }
 .goal-card--missed { border-left-color: var(--negative); }
+.goal-card--link { cursor: pointer; }
+.goal-name-link { color: inherit; text-decoration: none; }
+.goal-name-link:hover { text-decoration: underline; }
 .goal-icon {
   display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px;
   background: color-mix(in srgb, currentColor 12%, transparent);
@@ -15,6 +18,10 @@
   display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px;
   font-size: .7rem; font-weight: 800; color: var(--text-muted); border: 1px solid var(--border);
 }
+/* As PRIORITY_COLORS in packages/shared/src/goals.ts */
+:root { --goal-silver: #8e99a6; --goal-bronze: #b07a4a; }
+.goal-priority--B { color: var(--goal-silver); border-color: var(--goal-silver); background: color-mix(in srgb, var(--goal-silver) 14%, transparent); }
+.goal-priority--C { color: var(--goal-bronze); border-color: var(--goal-bronze); background: color-mix(in srgb, var(--goal-bronze) 14%, transparent); }
 .goal-priority--A { color: var(--primary-text); border-color: var(--primary); background: var(--primary-soft); }
 .goal-number { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .goal-number a { color: inherit; text-decoration: none; border-bottom: 1px dashed currentColor; }
@@ -75,9 +82,12 @@
   width: 26px; height: 26px; border-radius: 50%; background: var(--surface); color: var(--primary);
   border: 2px solid currentColor; box-shadow: var(--card-shadow); text-decoration: none; cursor: pointer;
 }
-.timeline-marker--B, .timeline-marker--C { width: 20px; height: 20px; border-width: 1.5px; color: var(--text-muted); }
-.timeline-marker--achieved { color: var(--positive); }
-.timeline-marker--missed { color: var(--negative); }
+/* Priority as medals: A the app's colour, B silver, C bronze, each smaller */
+.timeline-marker--B { width: 21px; height: 21px; border-width: 2px; color: var(--goal-silver); }
+.timeline-marker--C { width: 17px; height: 17px; border-width: 1.5px; color: var(--goal-bronze); }
+/* The outcome fills the marker, so its priority colour stays */
+.timeline-marker--achieved { background: color-mix(in srgb, var(--positive) 30%, var(--surface)); }
+.timeline-marker--missed { background: color-mix(in srgb, var(--negative) 25%, var(--surface)); }
 .timeline-marker:hover, .timeline-marker:focus-visible { transform: translate(-50%, -50%) scale(1.12); }
 .timeline-today { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--negative); z-index: 4; pointer-events: none; }
 .timeline-today-label {
@@ -139,10 +149,13 @@
 
 /* ── Schemes ───────────────────────────────────────────────────────────── */
 .schemes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
-.scheme-card { gap: 10px; border-top: 3px solid var(--border); }
-.scheme-card--on_track { border-top-color: var(--positive); }
-.scheme-card--stretch { border-top-color: #f59e0b; }
-.scheme-card--unlikely { border-top-color: var(--negative); }
+.scheme-card {
+    gap: 10px;
+    border-top: 5px solid var(--scheme-color, var(--border));
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--scheme-color, transparent) 9%, transparent) 0, transparent 90px);
+}
+.scheme-name { color: var(--scheme-color); font-size: 1.05rem; }
+.scheme-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--scheme-color); flex-shrink: 0; }
 .scheme-card--chosen { box-shadow: 0 0 0 2px var(--primary); }
 .scheme-verdict--on_track { color: #15803d; background: rgba(34, 197, 94, .13); }
 .scheme-verdict--stretch { color: #b45309; background: rgba(245, 158, 11, .14); }

@@ -16,6 +16,8 @@ import type { FormBand } from '@kinetic/shared/training'
 import { TRAINING_CAPTIONS, signed, trainingView } from '@kinetic/shared/trainingPage'
 import { nextGoals } from '@kinetic/shared/goals'
 import { canPredict, predictToday, predictionSummary } from '@kinetic/shared/campaignTools'
+import { methodFor } from '@kinetic/shared/predictionMethods'
+import { usePredictionChoice, useTandaEffect } from '../../components/MethodPicker'
 import type { ActivityRow, BestEffortRow, Campaign, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { ActivityCard } from '../../components/ActivityCard'
 import { ChartCard } from '../../components/ChartCard'
@@ -156,10 +158,13 @@ export default function DashboardScreen() {
   const next = useMemo(() => (goals.data ? nextGoals(goals.data) : null), [goals.data])
   const main = next?.main ?? null
   // Waits for the training too, so the weekly distance is in it from the start
-  const predicted = useMemo(
-    () => (main && canPredict(main) && efforts.data && training.data ? predictToday(main, efforts.data, new Date(), training.data.activities) : null),
-    [main, efforts.data, training.data],
-  )
+  const choice = usePredictionChoice()
+  const tanda = useTandaEffect()
+  const predicted = useMemo(() => {
+    if (!main || !canPredict(main) || !efforts.data || !training.data) return null
+    const method = methodFor(main, training.data.activities, efforts.data, choice)
+    return predictToday(main, efforts.data, new Date(), training.data.activities, undefined, method, tanda)
+  }, [main, efforts.data, training.data, choice, tanda])
 
   if (activities.error && !activities.data) return <LoadFailed message={loadErrorText('Your dashboard', activities.error)} onRetry={reload} />
   if (!activities.data) return <Loading />
