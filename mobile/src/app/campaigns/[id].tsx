@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { Pressable, View } from 'react-native'
 import { formatDate, formatDistance, formatDuration, parseDate } from '@kinetic/shared/format'
-import { campaignPeriod, campaignStateText, campaignWeeks, countdownText, daysUntil, goalsLoadError, goalSummary, mainGoal } from '@kinetic/shared/goals'
+import { campaignPeriod, campaignStateText, campaignWeeks, daysUntil, goalsLoadError, goalSummary, mainGoal } from '@kinetic/shared/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals'
 import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training'
 import { campaignVolumeChart, withPhaseBands } from '@kinetic/shared/charts/campaigns'
@@ -173,7 +173,6 @@ export default function CampaignScreen() {
   const weeksSoFar = Math.max(1, Math.min(period.totalWeeks, Math.ceil(Math.max(1, period.elapsedDays) / 7)))
   const phase = period.state === 'active' ? phaseOn(phases) : null
   const tuneUps = tuneUpRaces(campaign.activities, campaign.goals)
-  const countdown = main?.date && period.state !== 'finished' ? `${main.name} ${countdownText(daysUntil(main.date)).toLowerCase()}` : null
 
   const run = async (action: Promise<unknown>, failed: string) => {
     try {
@@ -253,7 +252,6 @@ export default function CampaignScreen() {
       <SectionHeading
         icon="route"
         title={`Campaign · ${campaignStateText(period)}${phase ? ` · ${phase.name}` : ''}`}
-        caption={`${campaign.name} · ${formatDate(campaign.start_date)} – ${formatDate(campaign.end_date)}${countdown ? ` · ${countdown}` : ''}`}
       />
 
       <Card>
