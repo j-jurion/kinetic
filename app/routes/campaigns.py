@@ -378,7 +378,10 @@ def update_goal(goal_id: int, data: GoalUpdate) -> dict:
                 if goal.date < campaign.start_date:
                     raise HTTPException(
                         status_code=422,
-                        detail="That is before its campaign starts: move the campaign's first day first",
+                        detail=(
+                            "That is before its campaign starts: "
+                            "move the campaign's first day first"
+                        ),
                     )
                 campaign.end_date = goal.date
                 campaign.updated_at = datetime.now(timezone.utc)
