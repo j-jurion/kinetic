@@ -12,6 +12,7 @@ Each entry links to its pull request.
 - New best effort goals: pick the best effort to beat and get suggested targets faster than it; running ones get a full campaign with schemes, weekly sessions and a prediction ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - A back arrow to the goals page on the goal and campaign pages ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - New best effort goals can beat your most elevation or longest activity, with suggested targets beyond your record ([#123](https://github.com/j-jurion/kinetic/pull/123))
+- "Analyse now" on the Sync page, under a new Analysis heading, always available ([#126](https://github.com/j-jurion/kinetic/pull/126))
 - `docs/prediction-models.md` on the prediction and scheme models ([#117](https://github.com/j-jurion/kinetic/pull/117))
 
 ### Changed

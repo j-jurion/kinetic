@@ -1,21 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Button, LinearProgress } from '@mui/material'
-import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { formBand } from '@kinetic/shared/training'
 import type { FormBand, Range } from '@kinetic/shared/training'
 import { TRAINING_CAPTIONS, signed, thresholdText, trainingView } from '@kinetic/shared/trainingPage'
-import { analyseSummary } from '@kinetic/shared/analyse'
-import type { AnalyseFailure } from '@kinetic/shared/analyse'
-import type { AnalyseProgress, ZoneMode } from '@kinetic/shared/trainingPage'
+import type { ZoneMode } from '@kinetic/shared/trainingPage'
 import type { Campaign, Goal, TrainingOverview } from '@kinetic/shared/types'
 import { withCampaignBands } from '@kinetic/shared/charts/campaigns'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { ChartCard, Toggle } from '../components/ChartCard'
 import { Stat } from '../components/fields'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
-import { Icon } from '../components/icons'
-import { useNotify } from '../components/Notify'
+import { AnalyseNow } from '../components/AnalyseNow'
 import { Plot } from '../components/Plot'
 import { zonesChart } from '@kinetic/shared/charts/training'
 import type { Chart } from '@kinetic/shared/charts/training'
@@ -27,99 +22,6 @@ const FORM_CLASS: Record<FormBand, string> = {
   Neutral: 'text-grey-7',
   Productive: 'text-primary',
   Overreaching: 'text-negative',
-}
-
-/** Banner offering to compute the metrics that are missing, with live progress. */
-function AnalyseBanner({ pending, onDone }: { pending: number; onDone: () => void }) {
-  const notify = useNotify()
-  const [progress, setProgress] = useState<AnalyseProgress | null>(null)
-  const [running, setRunning] = useState(false)
-  // Stays on screen until closed or the next analysis, so the names can be read
-  const [failures, setFailures] = useState<AnalyseFailure[]>([])
-
-  const analyse = async () => {
-    setRunning(true)
-    setProgress(null)
-    setFailures([])
-    try {
-      const response = await fetch('/api/training/analyse', { method: 'POST', credentials: 'same-origin' })
-      if (!response.ok || !response.body) {
-        const data = await response.json().catch(() => ({}))
-        throw new Error(typeof data.detail === 'string' ? data.detail : 'Analysing failed')
-      }
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
-      let buffer = ''
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() ?? ''
-        for (const line of lines) {
-          if (!line.trim()) continue
-          const message = JSON.parse(line)
-          if (message.type === 'progress') {
-            setProgress({ done: message.done, total: message.total, name: message.name ?? '' })
-          } else if (message.type === 'result') {
-            const failed: AnalyseFailure[] = message.failures ?? []
-            setFailures(failed)
-            notify(analyseSummary(message.computed, failed), failed.length ? 'warning' : 'success')
-          } else if (message.type === 'error') {
-            notify(message.message, 'error', 8000)
-          }
-        }
-      }
-    } catch (error) {
-      notify((error as Error).message, 'error', 8000)
-    } finally {
-      setRunning(false)
-      onDone()
-    }
-  }
-
-  const failureList = failures.length > 0 && (
-    <Alert severity="warning" variant="outlined" className="w-full" onClose={() => setFailures([])}>
-      {failures.length === 1 ? 'This activity could not be analysed:' : 'These activities could not be analysed:'}
-      <ul className="q-my-xs" style={{ paddingLeft: 20 }}>
-        {failures.map((f) => (
-          <li key={f.id}>
-            <Link to={`/activity/${f.id}`}>{f.name}</Link>: {f.reason}
-          </li>
-        ))}
-      </ul>
-      Deleting and importing it again may help; otherwise let us know which activity it is.
-    </Alert>
-  )
-
-  if (!pending && !running) return failureList || null
-  return (
-    <div className="card w-full q-pa-md gap-2">
-      <div className="row items-center justify-between w-full no-wrap gap-3">
-        <div className="row items-center no-wrap gap-2">
-          <Icon name="insights" className="text-primary" />
-          <span>
-            {running
-              ? progress
-                ? `Analysing ${progress.done} of ${progress.total}${progress.name ? ` · ${progress.name}` : ''}`
-                : 'Starting analysis…'
-              : `${pending} ${pending === 1 ? 'activity is' : 'activities are'} not analysed yet, so some charts are incomplete.`}
-          </span>
-        </div>
-        <Button variant="contained" size="small" disabled={running} onClick={analyse}>
-          Analyse now
-        </Button>
-      </div>
-      {running && (
-        <LinearProgress
-          className="w-full"
-          variant={progress?.total ? 'determinate' : 'indeterminate'}
-          value={progress?.total ? (progress.done / progress.total) * 100 : 0}
-        />
-      )}
-      {failureList}
-    </div>
-  )
 }
 
 function ChartPlot({ chart, height = 340 }: { chart: Chart; height?: number }) {
@@ -182,7 +84,7 @@ export function TrainingPage() {
         {rangeToggle}
       </StickyFilters>
 
-      <AnalyseBanner pending={overview.pending} onDone={load} />
+      <AnalyseNow pending={overview.pending} onDone={load} />
 
       {/* ── Fitness & form ── */}
       <SectionHeading icon="trending_up">Fitness &amp; form</SectionHeading>
