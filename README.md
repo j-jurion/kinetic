@@ -226,7 +226,7 @@ Every state-changing API request must carry an `Origin` header equal to
 `KINETIC_PUBLIC_ORIGIN`; this protects the session cookie against cross-site requests.
 
 Personal recordings (`data/`, `uploads/`, `*.fit`) are ignored by Git and are no longer
-tracked; tests use a generated synthetic run (`tests/fit_samples.py`). The app reads FIT files
+tracked; tests use a generated synthetic run (`tests/samples/fit_samples.py`). The app reads FIT files
 from `KINETIC_UPLOAD_DIR` (the Fly volume in production), never from the repository. Earlier
 commits still contain FIT files with GPS tracks, so rewrite the history (e.g.
 `git filter-repo --path data --path uploads --invert-paths`) before making the repository

@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { badgeIcons, badgeTitle, type ActivityBadge } from '../../src/badges'
+import { BRONZE, GOLD } from '../../src/format'
+
+const pr = (distance: number): ActivityBadge => ({ type: 'pr', sport: 'running', distance_meters: distance, seconds: 1200 })
+
+describe('badgeTitle', () => {
+  it('says what a badge stands for', () => {
+    expect(badgeTitle(pr(5000))).toBe('Personal record: 5 km in 20:00')
+    expect(badgeTitle({ type: 'podium', rank: 3 })).toBe('Podium: 3rd overall')
+    expect(badgeTitle({ type: 'friends', count: 3, names: ['Ann', 'Tom', 'Zoe'] })).toBe('With Ann, Tom & Zoe')
+  })
+})
+
+describe('badgeIcons', () => {
+  it('gives one icon per kind of badge: a podium in its medal colour, PRs in gold', () => {
+    const icons = badgeIcons([
+      { type: 'podium', rank: 3 },
+      pr(42195),
+      pr(10000),
+      { type: 'friends', count: 1, names: ['Ann'] },
+    ])
+    expect(icons.map((i) => [i.icon, i.color])).toEqual([
+      ['military_tech', BRONZE],
+      ['rewarded_ads', GOLD],
+      ['group', '#ec4899'],
+    ])
+    expect(icons.map((i) => i.place)).toEqual([3, undefined, undefined])
+    expect(icons[1].title).toBe('Personal record: Marathon in 20:00\nPersonal record: 10 km in 20:00')
+  })
+
+  it('shows nothing without badges', () => {
+    expect(badgeIcons(undefined)).toEqual([])
+  })
+})
