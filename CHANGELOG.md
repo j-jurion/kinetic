@@ -3,9 +3,39 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-10
+
+### Added
+- Training schemes on the campaign page, each played out week by week and projected to race day ([#112](https://github.com/j-jurion/kinetic/pull/112))
+- Race predictions switch between Personal Riegel, VDOT and Marathon volume (Tanda), with an optional Tanda effect and a 52-week prediction chart on Best Efforts ([#117](https://github.com/j-jurion/kinetic/pull/117))
+- A new campaign suggests how long it should run ([#117](https://github.com/j-jurion/kinetic/pull/117)); the length cards show the chance of the target from Steady to Ambitious, and a "Your own" card picks the first day ([#120](https://github.com/j-jurion/kinetic/pull/120))
+- New best effort goals: pick the best effort to beat and get suggested targets faster than it; running ones get a full campaign with schemes, weekly sessions and a prediction ([#120](https://github.com/j-jurion/kinetic/pull/120))
+- A back arrow to the goals page on the goal and campaign pages ([#120](https://github.com/j-jurion/kinetic/pull/120))
+- `docs/prediction-models.md` on the prediction and scheme models ([#117](https://github.com/j-jurion/kinetic/pull/117))
+
+### Changed
+- The schemes are Steady, Committed and Ambitious, found by a search over build-ups within safety limits ([#117](https://github.com/j-jurion/kinetic/pull/117))
+- Every campaign trains for exactly one A goal: it starts from that goal, and B and C goals are added on its page ([#117](https://github.com/j-jurion/kinetic/pull/117))
+- On the timeline, B goals are silver and C goals bronze ([#117](https://github.com/j-jurion/kinetic/pull/117))
+- The changelog has an entry for every pull request, and `CLAUDE.md` asks each new one to add its own ([#121](https://github.com/j-jurion/kinetic/pull/121))
+- Personal record goals are now "New best effort" goals ([#120](https://github.com/j-jurion/kinetic/pull/120))
+- Once a scheme is chosen, all three stay visible, the other two dimmed ([#120](https://github.com/j-jurion/kinetic/pull/120))
+- "Link a goal" is now "Add an existing goal", and the line under the campaign heading is gone ([#120](https://github.com/j-jurion/kinetic/pull/120))
+
+### Removed
+- The activity recordings in `uploads/` are no longer tracked in the repository ([#118](https://github.com/j-jurion/kinetic/pull/118))
+
+## 2026-12-09
+
+### Added
+- The watch's VO2max and training effect, read from Garmin FIT files: tiles on the activity page and a VO2max trend on the Sports page ([#113](https://github.com/j-jurion/kinetic/pull/113))
+
 ## 2026-12-06
 
 ### Added
+- This changelog ([#104](https://github.com/j-jurion/kinetic/pull/104))
+- Search, sport and year filters on the races page ([#107](https://github.com/j-jurion/kinetic/pull/107))
+- Upload .gpx and .tcx files and whole Strava or Apple Health export zips from the activities page and the mobile app ([#109](https://github.com/j-jurion/kinetic/pull/109))
 - Gear: model, API with distance per item, and gear import from Strava and Garmin ([#101](https://github.com/j-jurion/kinetic/pull/101))
 - Map page: period filter, heatmap, map styles and faster drawing ([#99](https://github.com/j-jurion/kinetic/pull/99))
 
@@ -14,9 +44,11 @@ Each entry links to its pull request.
 - Activity badges are spelled out as chips on the detail page ([#97](https://github.com/j-jurion/kinetic/pull/97))
 - Map page keeps only the Streets, Topographic and Satellite styles; the Lines toggle is renamed to Routes ([#102](https://github.com/j-jurion/kinetic/pull/102))
 - Runs are matched to suggested sessions more strictly ([#103](https://github.com/j-jurion/kinetic/pull/103))
+- Only races have race results; the races page lists every race, with its GPS time when no result is entered ([#105](https://github.com/j-jurion/kinetic/pull/105))
 
 ### Fixed
 - The timeline shows every goal when several fall on the same day ([#98](https://github.com/j-jurion/kinetic/pull/98))
+- The same activity dropped twice in one upload is imported once ([#109](https://github.com/j-jurion/kinetic/pull/109))
 
 ## 2026-12-04
 
