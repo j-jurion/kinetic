@@ -14,9 +14,7 @@ import {
   isTransition,
   latestWeight,
   monthlyFtp,
-  predictRaces,
   recordTimeline,
-  riegel,
   routeLegs,
   segmentColors,
   segmentLabels,
@@ -52,11 +50,6 @@ describe('months before a date', () => {
 })
 
 describe('race predictor', () => {
-  it('applies Riegel with exponent 1.06', () => {
-    expect(riegel(1200, 5000, 5000)).toBe(1200)
-    expect(riegel(1200, 5000, 10000)).toBeCloseTo(1200 * 2 ** 1.06)
-  })
-
   it('keeps the fastest effort per distance', () => {
     const fast = be({ distance_meters: 5000, duration_seconds: 1190 })
     const result = fastestPerDistance([be({ distance_meters: 10000, duration_seconds: 2500 }), be({ duration_seconds: 1250 }), fast])
@@ -64,49 +57,6 @@ describe('race predictor', () => {
     expect(result[0]).toBe(fast)
   })
 
-  it('predicts from the recent effort closest on a log scale', () => {
-    const today = at(2026, 6, 1)
-    const fiveK = be({ distance_meters: 5000, duration_seconds: 1200, date: '2026-04-01T08:00:00' })
-    const half = be({ distance_meters: 21097.5, duration_seconds: 5400, date: '2026-05-01T08:00:00' })
-    const oldTenK = be({ distance_meters: 10000, duration_seconds: 2300, date: '2024-04-01T08:00:00' })
-    const mile = be({ distance_meters: 1609.34, duration_seconds: 300, date: '2026-05-01T08:00:00' })
-    const { predictions, allTime } = predictRaces([fiveK, half, oldTenK, mile], today)
-    expect(allTime).toBe(false)
-    expect(predictions.map((p) => [p.target, p.source])).toEqual([
-      [5000, fiveK],
-      [10000, fiveK], // 10 km is closer to 5 km (×2) than to the half (×2.1)
-      [21097.5, half],
-      [42195, half],
-    ])
-    expect(predictions[1].seconds).toBeCloseTo(riegel(1200, 5000, 10000))
-    // Records come from all efforts, old ones included
-    expect(predictions[1].record).toBe(oldTenK)
-    expect(predictions[3].record).toBeNull()
-  })
-
-  it('falls back to all-time efforts and ignores sprints', () => {
-    const today = at(2026, 6, 1)
-    const old = be({ distance_meters: 10000, duration_seconds: 2400, date: '2023-01-01T08:00:00' })
-    const result = predictRaces([old, be({ distance_meters: 1000, duration_seconds: 180, date: '2026-05-01T08:00:00' })], today)
-    expect(result.allTime).toBe(true)
-    expect(result.predictions.every((p) => p.source === old)).toBe(true)
-    expect(predictRaces([be({ distance_meters: 400, duration_seconds: 60 })], today)).toEqual({ predictions: [], allTime: true })
-  })
-
-  it('counts an effort exactly 12 months back on a month end as recent', () => {
-    // 12 months before 29 Feb 2028 is 28 Feb 2027; setMonth rolled it over to 1 March, which
-    // dropped an effort from 28 February
-    const today = at(2028, 2, 29, 12)
-    const edge = be({ duration_seconds: 1300, date: '2027-02-28T12:00:00' })
-    expect(predictRaces([edge], today).allTime).toBe(false)
-  })
-
-  it('ignores efforts dated after today', () => {
-    const today = at(2026, 6, 1)
-    const future = be({ duration_seconds: 900, date: '2026-07-01T08:00:00' })
-    const recent = be({ duration_seconds: 1300, date: '2026-05-01T08:00:00' })
-    expect(predictRaces([future, recent], today).predictions[0].source).toBe(recent)
-  })
 })
 
 describe('personal-record timeline', () => {

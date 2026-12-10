@@ -6,14 +6,16 @@ import { View } from 'react-native'
 import { formatDate } from '@kinetic/shared/format'
 import { formatTimeInput } from '@kinetic/shared/time'
 import { effortSport, PHASE_COLORS } from '@kinetic/shared/campaignTools'
-import { chanceText, hardText, sameScheme, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
+import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, hardText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
 import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/fitnessProjection'
 import type { ProjectionVerdict } from '@kinetic/shared/fitnessProjection'
 import { mainGoal } from '@kinetic/shared/goals'
+import { methodAvailability } from '@kinetic/shared/predictionMethods'
 import { canSuggest, kmText } from '@kinetic/shared/suggestedWeek'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/types'
 import { useNotify } from '../Notify'
+import { MethodPicker, usePredictionMethod, useTandaEffect } from '../MethodPicker'
 import { Button, Caption, Card, SectionHeading, T, useColors } from '../ui'
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
@@ -25,9 +27,13 @@ function useVerdictColor(): (v: ProjectionVerdict) => string {
   return (v) => (v === 'on_track' ? c.positive : v === 'stretch' ? AMBER : c.negative)
 }
 
-/** The weekly distance of a scheme as bars, coloured by phase. */
-function WeekBars({ weeks }: { weeks: SchemeWeek[] }) {
+/**
+ * The weekly distance of a scheme as bars, coloured by phase, against `scale` (the biggest week
+ * of the schemes shown side by side), so a heavier scheme has taller bars.
+ */
+function WeekBars({ weeks, scale }: { weeks: SchemeWeek[]; scale: number }) {
   const most = Math.max(1, ...weeks.map((w) => w.meters))
+  const top = Math.max(most, scale)
   return (
     <View
       style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 48 }}
@@ -39,7 +45,7 @@ function WeekBars({ weeks }: { weeks: SchemeWeek[] }) {
           key={w.week}
           style={{
             flex: 1,
-            height: `${Math.max(6, (w.meters / most) * 100)}%`,
+            height: `${Math.max(6, (w.meters / top) * 100)}%`,
             backgroundColor: PHASE_COLORS[w.phase],
             opacity: w.light ? 0.45 : 0.85,
             borderTopLeftRadius: 2,
@@ -52,41 +58,54 @@ function WeekBars({ weeks }: { weeks: SchemeWeek[] }) {
 }
 
 /** One scheme: its projection against the target, its weeks and what it asks. */
-function SchemeCard({ s, target, chosen, saving, onChoose }: {
+function SchemeCard({ s, target, chosen, saving, onChoose, scale }: {
   s: SuggestedScheme
   target: number | null
   chosen: boolean
   saving: boolean
   onChoose?: () => void
+  /** The biggest week of the schemes shown, for the bars. */
+  scale: number
 }) {
   const c = useColors()
   const verdictColor = useVerdictColor()
   const p = s.projection
   return (
-    <Card style={{ gap: 8, borderTopWidth: 3, borderTopColor: s.verdict ? verdictColor(s.verdict) : c.cardBorder, ...(chosen ? { borderColor: c.primary, borderWidth: 2 } : {}) }}>
+    <Card
+      style={{
+        gap: 8,
+        ...(chosen ? { borderColor: c.primary, borderWidth: 2 } : {}),
+        borderTopWidth: 5,
+        borderTopColor: SCHEME_COLORS[s.scheme.key],
+      }}
+    >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <T style={{ fontWeight: '700', fontSize: 16 }}>{s.label}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: SCHEME_COLORS[s.scheme.key] }} />
+          <T style={{ fontWeight: '700', fontSize: 16, color: SCHEME_COLORS[s.scheme.key] }}>{s.label}</T>
+        </View>
         {s.verdict && <T style={{ fontWeight: '700', fontSize: 12, color: verdictColor(s.verdict) }}>{VERDICT_LABELS[s.verdict]}</T>}
       </View>
       {p ? (
         <View>
-          <T style={{ fontSize: 22, fontWeight: '800' }}>{formatTimeInput(Math.round(p.seconds))}</T>
-          <Caption>
-            Projected on race day, likely {formatTimeInput(Math.round(p.low))}–{formatTimeInput(Math.round(p.high))}
-          </Caption>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+            <T style={{ fontSize: 22, fontWeight: '800' }}>{formatTimeInput(Math.round(p.seconds))}</T>
+            <Caption>{rangeText(p)}</Caption>
+          </View>
+          <Caption>Projected on race day</Caption>
           {target && s.chance !== null && (
-            <T style={{ fontSize: 12 }}>
-              <T style={{ fontSize: 12, fontWeight: '700' }}>{chanceText(s.chance)}</T> chance of {formatTimeInput(target)}
+            <T style={{ fontSize: 14, marginTop: 2 }}>
+              <T style={{ fontSize: 14, fontWeight: '700' }}>{chanceText(s.chance)}</T> chance of {formatTimeInput(target)}
             </T>
           )}
         </View>
       ) : (
-        <Caption>No finish time projected: no efforts of 3 km or more lately.</Caption>
+        <Caption>No finish time projected with this method.</Caption>
       )}
-      <WeekBars weeks={s.weeks} />
+      <WeekBars weeks={s.weeks} scale={scale} />
       <T style={{ fontSize: 13 }}>
         {s.scheme.runs_per_week} runs a week · up to {kmText(s.peakMeters)} a week · long runs up to {kmText(s.longestRun)} · {hardText(s.scheme)} ·
-        up to {Math.round(s.scheme.ramp * 100)}% more a week
+        up to {Math.round(s.scheme.ramp * 100)}% more a week · {kmText(s.totalMeters)} in total to race day
       </T>
       {s.notes.length > 0 && <T style={{ fontSize: 12, color: AMBER }}>{s.notes.join(' ')}</T>}
       {onChoose && <Button title={chosen ? 'Your scheme' : 'Use this scheme'} variant={chosen ? 'outlined' : 'contained'} disabled={chosen || saving} onPress={onChoose} />}
@@ -110,13 +129,20 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   const [changing, setChanging] = useState(false)
   const [saving, setSaving] = useState(false)
   const loaded = !!overview && (!!efforts || !!effortsError)
+  const methods = useMemo(
+    () => (loaded && suggestible ? methodAvailability(main!, overview!.activities, efforts ?? []) : []),
+    [loaded, suggestible, main, overview, efforts],
+  )
+  const method = usePredictionMethod(methods)
+  const tanda = useTandaEffect()
   const suggestions = useMemo(
     () =>
       loaded
-        ? suggestSchemes(campaign, main, overview!.activities, { efforts: efforts ?? [], maxHr: overview!.thresholds.max_hr, chosen: campaign.scheme })
+        ? suggestSchemes(campaign, main, overview!.activities, { efforts: efforts ?? [], maxHr: overview!.thresholds.max_hr, chosen: campaign.scheme, method, tanda })
         : null,
-    [loaded, overview, efforts, campaign, main],
+    [loaded, overview, efforts, campaign, main, method, tanda],
   )
+  const picker = <MethodPicker methods={methods} value={method} />
 
   if (!suggestible || !loaded) return null
   if (!suggestions) {
@@ -142,12 +168,15 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   }
 
   const target = main!.target_seconds
+  // The bars of all schemes on one scale, so their weekly distances compare
+  const scale = Math.max(1, ...(suggestions?.schemes ?? []).flatMap((x) => x.weeks.map((w) => w.meters)))
   const { chosen } = suggestions
   if (chosen && !changing) {
     return (
       <>
         <SectionHeading icon="alt_route" title="Scheme" />
-        <SchemeCard s={chosen} target={target} chosen saving={saving} />
+        {picker}
+        <SchemeCard s={chosen} target={target} chosen saving={saving} scale={scale} />
         <Caption>
           The weekly suggestions follow this scheme. It was played out from your running of the last weeks ({kmText(suggestions.baselineMeters)} a
           week) to {main!.name}
@@ -169,6 +198,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         title={campaign.scheme ? 'Change scheme' : 'Choose a scheme'}
         caption={`Played out week by week from your running lately (${kmText(suggestions.baselineMeters)} a week) to race day: a guide, not a promise.`}
       />
+      {picker}
       {target && !reachable && (
         <T style={{ color: c.negative }}>
           No scheme is on track for {formatTimeInput(target)} by race day.
@@ -176,10 +206,12 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         </T>
       )}
       {suggestions.schemes.map((s) => (
-        <SchemeCard key={s.scheme.key} s={s} target={target} chosen={sameScheme(s.scheme, campaign.scheme)} saving={saving} onChoose={() => save(s.scheme)} />
+        <SchemeCard key={s.scheme.key} s={s} target={target} chosen={sameScheme(s.scheme, campaign.scheme)} saving={saving} onChoose={() => save(s.scheme)} scale={scale} />
       ))}
       <Caption>
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}
+        {suggestions.searched && `${SEARCH_TEXT} `}
+        {`${RANGE_TEXT} `}
         On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase.
       </Caption>
       {campaign.scheme && <Button title="Keep the current scheme" variant="text" onPress={() => setChanging(false)} />}

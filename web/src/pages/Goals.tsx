@@ -8,7 +8,7 @@ import type { TimelineRange } from '@kinetic/shared/goals'
 import type { Campaign, Goal } from '@kinetic/shared/types'
 import { Toggle } from '../components/ChartCard'
 import { EmptyCard, LoadFailed } from '../components/fields'
-import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
+import { ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
 import { CampaignTimeline } from '../components/goals/CampaignTimeline'
 import { GoalCard, GoalIcon } from '../components/goals/GoalCard'
 import { PaceBandDialog } from '../components/goals/CampaignExtras'
@@ -63,7 +63,6 @@ export function GoalsPage() {
   const [error, setError] = useState<string | null>(null)
   const [range, setRange] = useState<TimelineRange>('all')
   const [editingGoal, setEditingGoal] = useState<Goal | null | undefined>(undefined)
-  const [campaignFor, setCampaignFor] = useState<Goal | null | undefined>(undefined)
   const [deleting, setDeleting] = useState<Goal | null>(null)
   const [paceBand, setPaceBand] = useState<Goal | null>(null)
   const friends = useGoalFriends()
@@ -108,9 +107,9 @@ export function GoalsPage() {
       key={g.id}
       goal={g}
       showCampaign
+      link
       onEdit={() => setEditingGoal(g)}
       onDelete={() => setDeleting(g)}
-      onStartCampaign={() => setCampaignFor(g)}
       onPaceBand={() => setPaceBand(g)}
       friends={friends.get(g.id)}
     />
@@ -134,9 +133,6 @@ export function GoalsPage() {
             Add to calendar
           </Button>
         )}
-        <Button variant="outlined" startIcon={<Icon name="route" size={18} />} onClick={() => setCampaignFor(null)}>
-          New campaign
-        </Button>
         <Button variant="contained" startIcon={<Icon name="add" size={18} />} onClick={() => setEditingGoal(null)}>
           New goal
         </Button>
@@ -146,7 +142,7 @@ export function GoalsPage() {
         <EmptyCard icon="sports_score">
           <div className="column items-center gap-2">
             <span>
-              Set a goal — a race in a target time, or a personal record — then start a campaign towards it. Every activity in
+              Set a goal — a race in a target time, or a personal record — then open it to start a campaign towards it. Every activity in
               the campaign&apos;s period counts towards it, and the race is linked as soon as it is synced.
             </span>
             <Button variant="contained" size="small" onClick={() => setEditingGoal(null)}>
@@ -213,17 +209,6 @@ export function GoalsPage() {
         onClose={() => setEditingGoal(undefined)}
         onSaved={(saved) => {
           notify(editingGoal ? 'Goal saved' : `Goal set: ${saved.name}`, 'success')
-          load()
-        }}
-      />
-      <CampaignDialog
-        open={campaignFor !== undefined}
-        campaign={null}
-        goals={goals}
-        goal={campaignFor ?? null}
-        onClose={() => setCampaignFor(undefined)}
-        onSaved={(saved) => {
-          notify(`Campaign started: ${saved.name}`, 'success')
           load()
         }}
       />

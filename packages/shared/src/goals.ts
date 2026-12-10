@@ -19,6 +19,9 @@ export const GOAL_STATUS_LABELS: Record<GoalStatus, string> = {
 
 export const GOAL_KIND_LABELS: Record<GoalKind, string> = { race: 'Race', pr: 'Personal record' }
 
+/** The colours of B and C goals, as medals (A takes the app's own colour). */
+export const PRIORITY_COLORS: Record<'B' | 'C', string> = { B: '#8e99a6', C: '#b07a4a' }
+
 export const PRIORITY_LABELS: Record<GoalPriority, string> = {
   A: 'A — main goal',
   B: 'B — important',
@@ -313,7 +316,8 @@ export function goalForm(goal: Goal | null, campaignId: number | null = null): G
     exactSeconds: null,
     date: goal?.date ? formatDate(goal.date) : '',
     location: goal?.location ?? '',
-    priority: goal?.priority ?? 'A',
+    // A goal set within a campaign joins its A goal
+    priority: goal?.priority ?? (campaignId !== null ? 'B' : 'A'),
     notes: goal?.notes ?? '',
     campaignId: String(goal ? (goal.campaign_id ?? '') : (campaignId ?? '')),
   }
@@ -381,12 +385,13 @@ export function goalPayload(form: GoalForm): { payload: Record<string, unknown> 
 }
 
 export interface CampaignForm {
-  /** Empty: "Road to" the main goal */
+  /** Empty: "Road to" its goal */
   name: string
   start: string
   end: string
   notes: string
-  goalIds: number[]
+  /** The goal a new campaign is made for (its A goal); null when editing. */
+  goalId: number | null
 }
 
 /** Weeks a new campaign runs up to its goal. */
@@ -400,30 +405,55 @@ export function campaignForm(campaign: Campaign | null, goal: Goal | null = null
       start: formatDate(campaign.start_date),
       end: formatDate(campaign.end_date),
       notes: campaign.notes ?? '',
-      goalIds: campaign.goals.map((g) => g.id),
+      goalId: null,
     }
   }
   const goalDay = goal?.date ? parseDate(goal.date) : null
   const end = goalDay ?? addDays(today, DEFAULT_CAMPAIGN_WEEKS * 7 - 1)
   const start = goalDay ? addDays(goalDay, -DEFAULT_CAMPAIGN_WEEKS * 7 + 1) : startOfDay(today)
-  return { name: '', start: formatDate(start), end: formatDate(end), notes: '', goalIds: goal ? [goal.id] : [] }
+  return { name: '', start: formatDate(start), end: formatDate(end), notes: '', goalId: goal?.id ?? null }
 }
 
+/** The API body of a campaign form (with `goal_id` for a new one), or what is wrong with it. */
 export function campaignPayload(form: CampaignForm): { payload: Record<string, unknown> } | { error: string } {
   const start = parseDateInput(form.start)?.slice(0, 10)
   const end = parseDateInput(form.end)?.slice(0, 10)
   if (!start || !end) return { error: 'Use dd-mm-yyyy for the dates' }
   if (end < start) return { error: 'The campaign cannot end before it starts' }
-  if (!form.name.trim() && !form.goalIds.length) return { error: 'Name the campaign or pick a goal for it' }
   return {
     payload: {
       name: form.name.trim() || null,
       start_date: start,
       end_date: end,
       notes: form.notes.trim() || null,
-      goal_ids: form.goalIds,
+      ...(form.goalId !== null ? { goal_id: form.goalId } : {}),
     },
   }
+}
+
+/**
+ * The campaigns a goal may join: only as a B or C goal, and only those whose period holds its
+ * date (`date` as YYYY-MM-DD; a PR goal without a deadline may join any). A goal already in a
+ * campaign keeps it on the list, wherever its date has moved since.
+ */
+export function joinableCampaigns<C extends Pick<Campaign, 'id' | 'start_date' | 'end_date'>>(
+  goal: { priority: GoalPriority; date: string | null; campaignId?: number | null },
+  campaigns: C[],
+): C[] {
+  if (goal.priority === 'A') return []
+  return campaigns.filter(
+    (c) => c.id === goal.campaignId || !goal.date || (goal.date >= c.start_date.slice(0, 10) && goal.date <= c.end_date.slice(0, 10)),
+  )
+}
+
+/**
+ * The priorities a goal may have, `campaignId` the campaign it is set to join: a campaign's A
+ * goal stays A (every campaign has one); a goal joining a campaign is B or C; any other may be
+ * any.
+ */
+export function allowedPriorities(goal: Pick<Goal, 'priority' | 'campaign_id'> | null, campaignId: number | null): GoalPriority[] {
+  if (goal?.priority === 'A' && goal.campaign_id !== null) return ['A']
+  return campaignId !== null ? ['B', 'C'] : ['A', 'B', 'C']
 }
 
 // ── Timeline ─────────────────────────────────────────────────────────────────

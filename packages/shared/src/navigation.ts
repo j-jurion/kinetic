@@ -49,6 +49,7 @@ export function pageTitle(path: string): string {
   if (path.startsWith('/best-efforts')) return 'Best Efforts'
   if (path.startsWith('/sync')) return 'Sync'
   if (path.startsWith('/campaigns/')) return 'Campaign'
+  if (path.startsWith('/goals/')) return 'Campaign'
   const item = NAV_ITEMS.find(([, , to]) => to !== '/' && path.startsWith(to))
   return item ? item[0] : ''
 }

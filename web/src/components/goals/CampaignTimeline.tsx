@@ -74,7 +74,7 @@ export function CampaignTimeline({ campaigns, goals, range }: { campaigns: Campa
           })}
           {layout.markers.map((m) => {
             const g = m.goal
-            const target = g.campaign_id !== null ? `/campaigns/${g.campaign_id}` : null
+            const target = `/goals/${g.id}`
             const props = {
               className: `timeline-marker timeline-marker--${g.priority} timeline-marker--${g.status}`,
               style: { left: `${m.left}%`, top: m.lane * LANE_HEIGHT + LANE_HEIGHT / 2 },

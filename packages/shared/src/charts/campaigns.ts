@@ -157,14 +157,24 @@ export function withPhaseBands(chart: Chart, phases: CampaignPhase[], { labels =
   return withBands(chart, bands, [], labels, 0.08)
 }
 
-/** The predicted finish time over the campaign against the target (a dashed line). */
-export function predictionChart(points: PredictionPoint[], target: number | null): Chart {
-  const title = 'Predicted finish time'
+/** Where a predicted point comes from, for its hover text. */
+const pointSource = (p: PredictionPoint) =>
+  p.source
+    ? `from ${p.source.activity_name}: ${distanceLabel(p.source.distance_meters, 'running')} in ${formatDuration(p.source.duration_seconds)}`
+    : `from ${Math.round((p.weeklyMeters ?? 0) / 1000)} km a week`
+
+/**
+ * The predicted finish time over time against a reference (a dashed line): the target over a
+ * campaign, or the record at the distance on the Best Efforts page.
+ */
+export function predictionChart(
+  points: PredictionPoint[],
+  target: number | null,
+  { title = 'Predicted finish time', targetLabel = 'Target', dateFormat = '%d %b' }: { title?: string; targetLabel?: string; dateFormat?: string } = {},
+): Chart {
   if (!points.length) return [[], noDataLayout(title)]
   const minutes = (s: number) => s / 60
-  const sources = points.map(
-    (p) => `${formatDuration(Math.round(p.seconds))}<br>from ${p.source.activity_name}: ${distanceLabel(p.source.distance_meters, 'running')} in ${formatDuration(p.source.duration_seconds)}`,
-  )
+  const sources = points.map((p) => `${formatDuration(Math.round(p.seconds))}<br>${pointSource(p)}`)
   const values = points.map((p) => minutes(p.seconds))
   const all = target ? [...values, minutes(target)] : values
   const pad = Math.max(2, (Math.max(...all) - Math.min(...all)) * 0.15)
@@ -185,7 +195,7 @@ export function predictionChart(points: PredictionPoint[], target: number | null
     {
       title: { text: title },
       hovermode: 'closest',
-      xaxis: { type: 'date', tickformat: '%d %b' },
+      xaxis: { type: 'date', tickformat: dateFormat },
       yaxis: { title: { text: 'Minutes' }, range: [Math.min(...all) - pad, Math.max(...all) + pad] },
       showlegend: false,
       margin: { l: 55, r: 20, t: 50, b: 40 },
@@ -193,7 +203,7 @@ export function predictionChart(points: PredictionPoint[], target: number | null
         ? [{ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: minutes(target), y1: minutes(target), line: { color: '#22c55e', width: 1.5, dash: 'dash' } }]
         : [],
       annotations: target
-        ? [{ xref: 'paper', x: 1, xanchor: 'right', yref: 'y', y: minutes(target), yanchor: 'bottom', showarrow: false, text: `Target ${formatDuration(target)}`, font: { size: 10, color: '#22c55e' } }]
+        ? [{ xref: 'paper', x: 1, xanchor: 'right', yref: 'y', y: minutes(target), yanchor: 'bottom', showarrow: false, text: `${targetLabel} ${formatDuration(target)}`, font: { size: 10, color: '#22c55e' } }]
         : [],
     },
   ]
