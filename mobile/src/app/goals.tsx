@@ -161,6 +161,7 @@ export default function GoalsScreen() {
       <GoalSheet
         visible={editingGoal !== undefined}
         goal={editingGoal ?? null}
+        campaigns={allCampaigns}
         onClose={() => setEditingGoal(undefined)}
         onSaved={(saved) => {
           notify(editingGoal ? 'Goal saved' : `Goal set: ${saved.name}`, 'success')

@@ -432,13 +432,28 @@ export function campaignPayload(form: CampaignForm): { payload: Record<string, u
 }
 
 /**
- * The priorities a goal may have: a campaign's A goal stays A (every campaign has one), its
- * other goals are B or C; a goal outside a campaign may be any.
+ * The campaigns a goal may join: only as a B or C goal, and only those whose period holds its
+ * date (`date` as YYYY-MM-DD; a PR goal without a deadline may join any). A goal already in a
+ * campaign keeps it on the list, wherever its date has moved since.
+ */
+export function joinableCampaigns<C extends Pick<Campaign, 'id' | 'start_date' | 'end_date'>>(
+  goal: { priority: GoalPriority; date: string | null; campaignId?: number | null },
+  campaigns: C[],
+): C[] {
+  if (goal.priority === 'A') return []
+  return campaigns.filter(
+    (c) => c.id === goal.campaignId || !goal.date || (goal.date >= c.start_date.slice(0, 10) && goal.date <= c.end_date.slice(0, 10)),
+  )
+}
+
+/**
+ * The priorities a goal may have, `campaignId` the campaign it is set to join: a campaign's A
+ * goal stays A (every campaign has one); a goal joining a campaign is B or C; any other may be
+ * any.
  */
 export function allowedPriorities(goal: Pick<Goal, 'priority' | 'campaign_id'> | null, campaignId: number | null): GoalPriority[] {
-  const inCampaign = goal ? goal.campaign_id !== null : campaignId !== null
-  if (!inCampaign) return ['A', 'B', 'C']
-  return goal?.priority === 'A' ? ['A'] : ['B', 'C']
+  if (goal?.priority === 'A' && goal.campaign_id !== null) return ['A']
+  return campaignId !== null ? ['B', 'C'] : ['A', 'B', 'C']
 }
 
 // ── Timeline ─────────────────────────────────────────────────────────────────

@@ -205,6 +205,7 @@ export function GoalsPage() {
       <GoalDialog
         open={editingGoal !== undefined}
         goal={editingGoal ?? null}
+        campaigns={campaigns}
         onClose={() => setEditingGoal(undefined)}
         onSaved={(saved) => {
           notify(editingGoal ? 'Goal saved' : `Goal set: ${saved.name}`, 'success')

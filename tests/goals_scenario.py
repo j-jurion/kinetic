@@ -173,15 +173,14 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
 
     # ── Campaigns ─────────────────────────────────────────────────────────────
     goal_id = goal["id"]
-    # A campaign is made for a goal; without a name, it is the road to it
+    # A campaign is made for an A goal and ends on its date; without a name, it is the road to it
     post("/api/campaigns", {"start_date": "2026-01-05", "end_date": "2026-04-12"}, status=422)
-    post("/api/campaigns", {"start_date": "2026-04-12", "end_date": "2026-01-05",
-                            "goal_id": goal_id}, status=422)
-    campaign = post(
-        "/api/campaigns",
-        {"start_date": "2026-01-05", "end_date": "2026-04-12", "goal_id": goal_id},
-    )
+    post("/api/campaigns", {"start_date": "2026-04-13", "goal_id": goal_id}, status=422)
+    post("/api/campaigns", {"start_date": "2026-01-05", "goal_id": later["id"]},
+         status=422)  # Berlin is a B goal
+    campaign = post("/api/campaigns", {"start_date": "2026-01-05", "goal_id": goal_id})
     assert campaign["name"] == "Road to Rotterdam Marathon", campaign
+    assert campaign["end_date"] == "2026-04-12", campaign
     assert [g["id"] for g in campaign["goals"]] == [goal_id]
     assert campaign["goals"][0]["campaign_name"] == "Road to Rotterdam Marathon"
 
@@ -213,6 +212,13 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     names = [a["name"] for a in client.get(f"/api/campaigns/{campaign['id']}").json()["activities"]]
     assert names[0] == "Before", names
     patch(f"/api/campaigns/{campaign['id']}", {"end_date": "2026-01-01"}, status=422)
+    patch(f"/api/campaigns/{campaign['id']}", {"end_date": "2026-04-19"}, status=422)
+    # The end moves with its A goal's date, which cannot go before the start
+    patch(f"/api/goals/{goal_id}", {"date": "2026-04-19"})
+    assert client.get(f"/api/campaigns/{campaign['id']}").json()["end_date"] == "2026-04-19"
+    patch(f"/api/goals/{goal_id}", {"date": "2026-04-12"})
+    assert client.get(f"/api/campaigns/{campaign['id']}").json()["end_date"] == "2026-04-12"
+    patch(f"/api/goals/{goal_id}", {"date": "2026-01-01"}, status=422)
     patch(f"/api/campaigns/{campaign['id']}", {"name": None}, status=422)
 
     # A chosen scheme is kept as given, can be replaced and taken away; nonsense is refused
@@ -243,19 +249,27 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     assert pr["result_seconds"] is None and pr["status"] == "missed", pr
     patch(f"/api/goals/{pr['id']}", {"priority": "A"}, status=422)
 
-    # An existing B goal is linked to the campaign; the list is ordered by date
-    patch(f"/api/goals/{later['id']}", {"campaign_id": campaign["id"]})
+    # A goal joins only within the period, and only as B or C; the list is ordered by date
+    patch(f"/api/goals/{later['id']}", {"campaign_id": campaign["id"]}, status=422)  # September
+    half = post("/api/goals", {"name": "Half", "distance_meters": 21097.5, "date": "2026-03-15"})
+    patch(f"/api/goals/{half['id']}", {"campaign_id": campaign["id"]}, status=422)  # an A goal
+    patch(f"/api/goals/{half['id']}", {"priority": "B", "campaign_id": campaign["id"]})
     patch(f"/api/goals/{pr['id']}", {"campaign_id": None})
     listed = client.get("/api/campaigns").json()
-    assert [g["name"] for g in listed[0]["goals"]] == ["Rotterdam Marathon", "Berlin"]
+    assert [g["name"] for g in listed[0]["goals"]] == ["Half", "Rotterdam Marathon"]
     with Session(engine) as session:
         assert session.get(Goal, pr["id"]).campaign_id is None
+    # Once in, a B goal may fall outside the period as dates move
+    patch(f"/api/goals/{half['id']}", {"date": "2025-12-01"})
+    assert client.get(f"/api/goals/{half['id']}").json()["campaign_id"] == campaign["id"]
 
-    # A campaign for a B goal makes it the A goal
-    spare = post("/api/goals", {"name": "Spare", "date": "2026-06-01", "priority": "C"})
+    # A campaign for a PR goal without a deadline needs its last day
+    spare = post("/api/goals", {"name": "Spare", "kind": "pr", "distance_meters": 10000,
+                                "target_seconds": 2400})
+    post("/api/campaigns", {"start_date": "2026-05-01", "goal_id": spare["id"]}, status=422)
     spare_campaign = post("/api/campaigns", {"start_date": "2026-05-01", "end_date": "2026-06-01",
                                              "goal_id": spare["id"]})
-    assert spare_campaign["goals"][0]["priority"] == "A", spare_campaign
+    assert spare_campaign["end_date"] == "2026-06-01", spare_campaign
 
     # ── An activity's goals and campaigns ─────────────────────────────────────
     plan = client.get(f"/api/activities/{race}/plan").json()
