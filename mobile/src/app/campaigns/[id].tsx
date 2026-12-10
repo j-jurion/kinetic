@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { Pressable, View } from 'react-native'
-import { formatDate, formatDistance, formatDuration, parseDate } from '@kinetic/shared/format'
+import { formatDate, formatDistance, formatDuration, parseDate, sportLabel } from '@kinetic/shared/format'
 import { campaignPeriod, campaignStateText, campaignWeeks, daysUntil, goalsLoadError, goalSummary, mainGoal } from '@kinetic/shared/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals'
 import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training'
@@ -246,7 +246,7 @@ export default function CampaignScreen() {
       <PageHeader
         kicker={`Campaign · ${focus.kind === 'pr' ? 'New best effort' : 'Race'} · A goal`}
         title={focus.name}
-        subtitle={goalSummary(focus) || undefined}
+        subtitle={[sportLabel(focus.sport), goalSummary(focus)].filter(Boolean).join(' · ')}
       />
       {goalCard(focus)}
       <SectionHeading
@@ -320,6 +320,7 @@ export default function CampaignScreen() {
         visible={editingGoal !== undefined}
         goal={editingGoal ?? null}
         campaignId={campaign.id}
+        campaignSport={focus.sport}
         onClose={() => setEditingGoal(undefined)}
         onSaved={reloadAll}
       />

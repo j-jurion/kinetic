@@ -25,6 +25,7 @@ import {
   parseRecordInput,
   bestPerDistance,
   joinableCampaigns,
+  goalSportsFor,
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
   PR_DISTANCES,
@@ -58,6 +59,8 @@ interface GoalDialogProps {
   goal: Goal | null
   /** The campaign a new goal goes in, as a B or C goal. */
   campaignId?: number | null
+  /** The sport of that campaign (its A goal's): a goal in it is of that sport. */
+  campaignSport?: string | null
   /** Campaigns a B or C goal may join (those whose period holds its date are offered). */
   campaigns?: Campaign[]
   onClose: () => void
@@ -97,25 +100,27 @@ function useRecords(active: boolean, sport: string): Records | null {
 }
 
 /** Set or edit a goal: a race in a target time, or a new best effort. */
-export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, onSaved }: GoalDialogProps) {
+export function GoalDialog({ open, goal, campaignId = null, campaignSport = null, campaigns, onClose, onSaved }: GoalDialogProps) {
   const notify = useNotify()
   const [form, setForm] = useState<GoalForm>(goalForm(null))
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (open) setForm(goalForm(goal, campaignId))
-  }, [open, goal, campaignId])
+    if (open) setForm(goalForm(goal, campaignId, campaignSport))
+  }, [open, goal, campaignId, campaignSport])
 
   // A new distance or sport makes a pace mean another time: the exact time behind it goes
   const set = <K extends keyof GoalForm>(key: K, value: GoalForm[K]) =>
     setForm((f) => ({ ...f, [key]: value, ...(key === 'distance' || key === 'sport' ? { exactSeconds: null } : {}) }))
   const isPr = form.kind === 'pr'
+  // A goal in a campaign is of the campaign's sport
+  const sports = campaignSport ? goalSportsFor(campaignSport, SPORTS) : SPORTS
   const record = isPr ? form.record : null
   const meters = record ? null : parseDistanceInput(form.distance, form.sport)
   const targetInvalid = invalidTime(form.target)
   // Campaigns a B or C goal may join: those whose period holds its date
   const isoDate = parseDateInput(form.date)?.slice(0, 10) ?? null
-  const joinable = campaigns ? joinableCampaigns({ priority: form.priority, date: isoDate, campaignId: goal?.campaign_id }, campaigns) : []
+  const joinable = campaigns ? joinableCampaigns({ priority: form.priority, date: isoDate, sport: form.sport, campaignId: goal?.campaign_id }, campaigns) : []
   // Without a list (a goal set within a campaign) the campaign stays as given
   const chosenCampaign = !campaigns ? form.campaignId : joinable.some((c) => String(c.id) === form.campaignId) ? form.campaignId : ''
   const priorities = allowedPriorities(goal, chosenCampaign ? Number(chosenCampaign) : null)
@@ -189,7 +194,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
         />
         <div className="row no-wrap w-full gap-3">
           <TextField select label="Sport" value={form.sport} onChange={(e) => setSport(e.target.value)} className="flex-1">
-            {SPORTS.map((s) => (
+            {sports.map((s) => (
               <MenuItem key={s} value={s}>
                 {sportLabel(s)}
               </MenuItem>
@@ -361,7 +366,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
         )}
         <div className="row no-wrap w-full gap-3">
           <DateField
-            label={isPr ? 'Deadline (optional)' : 'Race date'}
+            label={isPr ? 'Deadline' : 'Race date'}
             value={form.date}
             onChange={(v) => set('date', v)}
             className="flex-1"
@@ -395,7 +400,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
             disabled={!joinable.length}
             helperText={
               joinable.length
-                ? 'A B or C goal can join a campaign whose period holds its date.'
+                ? 'A B or C goal can join a campaign of its sport whose period holds its date.'
                 : 'No campaign runs on this date. A campaign starts from its A goal.'
             }
             slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
@@ -654,7 +659,7 @@ export function LinkGoalDialog({
     (g) =>
       g.campaign_id === null &&
       (g.status === 'upcoming' || g.status === 'awaiting') &&
-      joinableCampaigns({ priority: g.priority, date: g.date }, [campaign]).length > 0,
+      joinableCampaigns({ priority: g.priority, date: g.date, sport: g.sport }, [campaign]).length > 0,
   )
   const link = async (g: Goal) => {
     try {
@@ -670,7 +675,7 @@ export function LinkGoalDialog({
       <DialogContent className="column gap-2" sx={DIALOG_SX}>
         <div className="text-h6">Add an existing goal</div>
         <div className="text-body2 text-grey-6">
-          B and C goals without a campaign, dated within {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}, can join{' '}
+          B and C goals of its sport without a campaign, dated within {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}, can join{' '}
           {campaign.name}: a race on the way, or a record to chase.
         </div>
         {free.length ? (

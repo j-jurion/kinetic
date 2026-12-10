@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, IconButton, LinearProgress, Tooltip } from '@mui/material'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
-import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format'
+import { formatDate, formatDistance, formatDuration, sportLabel } from '@kinetic/shared/format'
 import { campaignPeriod, campaignStateText, campaignWeeks, daysUntil, goalsLoadError, goalSummary, mainGoal } from '@kinetic/shared/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals'
 import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training'
@@ -267,7 +267,12 @@ export function CampaignPage() {
           back={{ to: '/goals', label: 'Back to goals' }}
           kicker={`Campaign · ${focus.kind === 'pr' ? 'New best effort' : 'Race'} · A goal`}
           title={focus.name}
-          subtitle={goalSummary(focus) || undefined}
+          subtitle={
+            <span className="row items-center no-wrap gap-1">
+              <SportIcon sport={focus.sport} size={18} />
+              {[sportLabel(focus.sport), goalSummary(focus)].filter(Boolean).join(' · ')}
+            </span>
+          }
         >
           <Button variant="outlined" startIcon={<Icon name="edit" size={18} />} onClick={() => setEditingGoal(focus)}>
             Edit goal
@@ -353,6 +358,7 @@ export function CampaignPage() {
         open={editingGoal !== undefined}
         goal={editingGoal ?? null}
         campaignId={campaign.id}
+        campaignSport={focus.sport}
         onClose={() => setEditingGoal(undefined)}
         onSaved={reload}
       />

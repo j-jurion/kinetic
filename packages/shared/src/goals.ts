@@ -318,11 +318,12 @@ export interface GoalForm {
   campaignId: string
 }
 
-export function goalForm(goal: Goal | null, campaignId: number | null = null): GoalForm {
+/** The form of a goal, or of a new one (in a campaign: of the campaign's sport, `campaignSport`). */
+export function goalForm(goal: Goal | null, campaignId: number | null = null, campaignSport: string | null = null): GoalForm {
   return {
     kind: goal?.kind ?? 'race',
     name: goal?.name ?? '',
-    sport: goal?.sport ?? 'running',
+    sport: goal?.sport ?? campaignSport ?? 'running',
     distance: distanceInput(goal?.distance_meters ?? null, goal?.sport ?? 'running'),
     targetMode: 'time',
     target: formatTimeInput(goal?.target_seconds),
@@ -511,8 +512,8 @@ export function goalPayload(form: GoalForm): { payload: Record<string, unknown> 
     const parsed = parseDateInput(form.date)
     if (!parsed) return { error: 'Use dd-mm-yyyy for the date' }
     date = parsed.slice(0, 10)
-  } else if (form.kind === 'race') {
-    return { error: 'A race goal needs the race date' }
+  } else {
+    return { error: form.kind === 'race' ? 'A race goal needs the race date' : 'A new best effort needs a deadline' }
   }
   let target: number | null = null
   let amount: number | null = null
@@ -599,19 +600,34 @@ export function campaignPayload(form: CampaignForm): { payload: Record<string, u
   }
 }
 
+/** Sports that count as one for goals: a trail run is a run (as app/campaigns.py `_FAMILIES`). */
+const GOAL_SPORT_FAMILIES = [
+  ['running', 'trail_running'],
+  ['triathlon', 'duathlon', 'multisport'],
+]
+
+/** Whether two goals' sports are the same for a campaign. */
+export const sameGoalSport = (a: string, b: string) => a === b || GOAL_SPORT_FAMILIES.some((f) => f.includes(a) && f.includes(b))
+
+/** The sports a goal in a campaign of `sport` may have: that sport and its family. */
+export const goalSportsFor = (sport: string, sports: string[]) => sports.filter((s) => sameGoalSport(s, sport))
+
 /**
- * The campaigns a goal may join: only as a B or C goal, and only those whose period holds its
- * date (`date` as YYYY-MM-DD; a PR goal without a deadline may join any). A goal already in a
- * campaign keeps it on the list, wherever its date has moved since.
+ * The campaigns a goal may join: only as a B or C goal, only those of its sport (their A goal's,
+ * when `goals` are known), and only those whose period holds its date (`date` as YYYY-MM-DD; a
+ * PR goal without a deadline may join any). A goal already in a campaign keeps it on the list,
+ * wherever its date has moved since.
  */
-export function joinableCampaigns<C extends Pick<Campaign, 'id' | 'start_date' | 'end_date'>>(
-  goal: { priority: GoalPriority; date: string | null; campaignId?: number | null },
+export function joinableCampaigns<C extends Pick<Campaign, 'id' | 'start_date' | 'end_date'> & { goals?: Pick<Goal, 'priority' | 'date' | 'sport'>[] }>(
+  goal: { priority: GoalPriority; date: string | null; sport?: string; campaignId?: number | null },
   campaigns: C[],
 ): C[] {
   if (goal.priority === 'A') return []
-  return campaigns.filter(
-    (c) => c.id === goal.campaignId || !goal.date || (goal.date >= c.start_date.slice(0, 10) && goal.date <= c.end_date.slice(0, 10)),
-  )
+  return campaigns.filter((c) => {
+    const sport = c.goals ? mainGoal(c.goals)?.sport : undefined
+    if (goal.sport && sport && !sameGoalSport(goal.sport, sport)) return false
+    return c.id === goal.campaignId || !goal.date || (goal.date >= c.start_date.slice(0, 10) && goal.date <= c.end_date.slice(0, 10))
+  })
 }
 
 /**

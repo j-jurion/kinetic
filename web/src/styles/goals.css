@@ -63,8 +63,9 @@
 .timeline-bar {
   position: absolute; height: 28px; min-width: 6px; border-radius: 8px; overflow: hidden;
   display: flex; align-items: center; text-decoration: none; color: var(--text);
-  background: color-mix(in srgb, var(--primary) 22%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  /* The sport of its A goal, set on the bar */
+  background: color-mix(in srgb, var(--sport-color, var(--primary)) 22%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--sport-color, var(--primary)) 45%, transparent);
   transition: box-shadow .15s ease, transform .15s ease;
 }
 .timeline-bar:hover, .timeline-bar:focus-visible, .timeline-bar--hover { box-shadow: var(--card-shadow-hover); transform: translateY(-1px); z-index: 2; }
@@ -72,7 +73,7 @@
 .timeline-bar--finished { background: color-mix(in srgb, var(--grey-5) 18%, var(--surface)); border-color: var(--border); }
 .timeline-bar--finished.timeline-bar--achieved { background: color-mix(in srgb, #22c55e 20%, var(--surface)); border-color: rgba(34, 197, 94, .45); }
 .timeline-bar--finished.timeline-bar--missed { background: color-mix(in srgb, #f59e0b 20%, var(--surface)); border-color: rgba(245, 158, 11, .45); }
-.timeline-bar-progress { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--primary) 40%, transparent); }
+.timeline-bar-progress { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--sport-color, var(--primary)) 40%, transparent); }
 .timeline-bar-label {
   position: relative; padding: 0 8px; font-size: .78rem; font-weight: 700;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
