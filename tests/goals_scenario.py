@@ -171,6 +171,40 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
                                  "target_seconds": 1140, "date": "2020-01-01"})
     assert missed["status"] == "missed", missed
 
+    # Record goals: the most climbing or the longest activity, in one activity of the period
+    hilly = add("Hill run", just_now, distance=21000, seconds=7200)
+    ride = add("Long ride", just_now, distance=120000, seconds=14400, sport=SportType.cycling)
+    with Session(engine) as session:
+        for activity_id, climb in ((hilly, 850), (ride, 1500)):
+            activity = session.get(Activity, activity_id)
+            activity.elevation_gain_meters = climb
+            session.add(activity)
+        session.commit()
+    climb = post("/api/goals", {"name": "Climb 800 m", "kind": "pr", "record": "elevation",
+                                "target_amount": 800})
+    assert climb["status"] == "achieved", climb
+    assert climb["result_amount"] == 850 and climb["result_activity_id"] == hilly, climb
+    assert climb["result_seconds"] is None and climb["distance_meters"] is None, climb
+    # Only the goal's sport counts: the ride is longer, but not a run
+    longest = post("/api/goals", {"name": "30 km", "kind": "pr", "record": "distance",
+                                  "target_amount": 30000})
+    assert longest["status"] == "upcoming" and longest["result_amount"] == 21000, longest
+    long_ride = post("/api/goals", {"name": "100 km ride", "kind": "pr", "sport": "cycling",
+                                    "record": "distance", "target_amount": 100000})
+    assert long_ride["status"] == "achieved" and long_ride["result_activity_id"] == ride
+    # Switching a record goal to a time at a distance clears the record
+    switched = patch(f"/api/goals/{longest['id']}", {"record": None, "target_amount": None,
+                                                     "distance_meters": 5000,
+                                                     "target_seconds": 1200})
+    assert switched["record"] is None and switched["result_seconds"] == 1205, switched
+    post("/api/goals", {"name": "No amount", "kind": "pr", "record": "elevation"}, status=422)
+    post("/api/goals", {"name": "Both", "kind": "pr", "record": "distance", "target_amount": 1,
+                        "distance_meters": 5000, "target_seconds": 1200}, status=422)
+    post("/api/goals", {"name": "Race record", "kind": "race", "date": "2027-01-01",
+                        "record": "distance", "target_amount": 1}, status=422)
+    post("/api/goals", {"name": "Odd record", "kind": "pr", "record": "speed",
+                        "target_amount": 1}, status=422)
+
     # ── Campaigns ─────────────────────────────────────────────────────────────
     goal_id = goal["id"]
     # A campaign is made for an A goal and ends on its date; without a name, it is the road to it

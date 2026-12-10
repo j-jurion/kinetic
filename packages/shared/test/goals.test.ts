@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bestEffortPick,
   bestEffortTargets,
   bestPerDistance,
   goalDayText,
@@ -14,6 +15,10 @@ import {
   daysUntil,
   goalForm,
   goalPayload,
+  goalResultText,
+  goalTargetText,
+  recordMargin,
+  recordTargets,
   goalSummary,
   goalsLoadError,
   mainGoal,
@@ -29,6 +34,7 @@ import {
 } from '../src/goals'
 import type { GoalForm } from '../src/goals'
 import type { BestEffortRow, Campaign, Goal } from '../src/types'
+import { formatDuration } from '../src/format'
 import { at } from './factories'
 
 let nextId = 1
@@ -51,6 +57,9 @@ function goal(fields: Partial<Goal> = {}): Goal {
     marked_race: false,
     created_at: '2026-01-01T00:00:00',
     status: 'upcoming',
+    record: null,
+    target_amount: null,
+    result_amount: null,
     result_seconds: null,
     result_activity_id: null,
     result_date: null,
@@ -200,6 +209,8 @@ describe('goal form', () => {
         sport: 'running',
         distance_meters: 42195,
         target_seconds: 11700,
+        record: null,
+        target_amount: null,
         date: '2026-04-12',
         location: 'Rotterdam',
         priority: 'A',
@@ -265,6 +276,45 @@ describe('new best efforts', () => {
   it('names a new best effort after itself when left unnamed', () => {
     const result = goalPayload(form({ kind: 'pr', name: '', distance: '5', date: '', target: '19:45' }))
     expect('payload' in result && result.payload.name).toBe('5 km in 19:45')
+  })
+})
+
+describe('record goals', () => {
+  it('suggests round amounts beyond the record', () => {
+    expect(recordTargets('elevation', 850, 'running').map((t) => t.meters)).toEqual([900, 950, 1100])
+    expect(recordTargets('elevation', 120, 'running').map((t) => t.meters)).toEqual([130, 140, 150])
+    expect(recordTargets('distance', 21100, 'running').map((t) => t.meters)).toEqual([25000, 30000, 35000])
+    expect(recordTargets('distance', 12000, 'running').map((t) => t.meters)).toEqual([13000, 14000, 15000])
+    expect(recordTargets('distance', 1500, 'swimming').map((t) => t.meters)).toEqual([1600, 1700, 1900])
+  })
+
+  it('makes the API body of a record goal, named after itself', () => {
+    const result = goalPayload(form({ kind: 'pr', name: '', date: '', distance: '5', target: '19:45', record: 'elevation', amount: '900' }))
+    expect('payload' in result && result.payload).toMatchObject({
+      name: 'Climb 900 m in one go',
+      record: 'elevation',
+      target_amount: 900,
+      distance_meters: null,
+      target_seconds: null,
+    })
+    const long = goalPayload(form({ kind: 'pr', name: '', date: '', record: 'distance', amount: '25' }))
+    expect('payload' in long && long.payload).toMatchObject({ name: '25 km in one go', target_amount: 25000 })
+    expect(goalPayload(form({ kind: 'pr', record: 'distance', amount: '' }))).toEqual({ error: 'Set how far to go' })
+    expect(goalPayload(form({ kind: 'pr', record: 'elevation', amount: 'x' }))).toEqual({ error: 'Set how much to climb' })
+    // A race never beats a record
+    const race = goalPayload(form({ distance: '10', record: 'elevation', amount: '900' }))
+    expect('payload' in race && race.payload.record).toBeNull()
+  })
+
+  it('shows targets, results and margins', () => {
+    const climb = goal({ kind: 'pr', record: 'elevation', target_amount: 900, result_amount: 850 })
+    expect(goalTargetText(climb)).toBe('900 m')
+    expect(goalResultText(climb)).toBe('850 m')
+    expect(recordMargin(climb)).toBe(-50)
+    expect(goalTargetText(goal({ kind: 'pr', record: 'distance', target_amount: 25000 }))).toBe('25 km')
+    expect(goalTargetText(goal({ target_seconds: 3600 }))).toBe(formatDuration(3600))
+    expect(goalSummary({ ...climb, date: null, location: null })).toBe('Most elevation')
+    expect(goalForm(climb).amount).toBe('900')
   })
 })
 
@@ -411,5 +461,15 @@ describe('next goals', () => {
     const pr = goal({ kind: 'pr', date: null, priority: 'C', status: 'upcoming' })
     expect(nextGoals([pr], today)).toEqual({ main: pr, sooner: null })
     expect(nextGoals([goal({ status: 'missed' })], today)).toEqual({ main: null, sooner: null })
+  })
+})
+
+describe('bestEffortPick', () => {
+  const pr = (fields: Partial<GoalForm>) => form({ kind: 'pr', ...fields })
+  it('keeps the pick a sport has, else takes its 5 km or the longest activity', () => {
+    expect(bestEffortPick(pr({ distance: '10' }), 'trail_running').distance).toBe('10')
+    expect(bestEffortPick(pr({ distance: '42.195' }), 'cycling').distance).toBe('5')
+    expect(bestEffortPick(pr({ distance: '5' }), 'hiking')).toMatchObject({ sport: 'hiking', record: 'distance' })
+    expect(bestEffortPick(pr({ record: 'elevation' }), 'hiking')).toMatchObject({ sport: 'hiking', record: 'elevation' })
   })
 })

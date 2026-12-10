@@ -45,12 +45,17 @@ _SAME_DISTANCE = 0.5
 # ── Request bodies ────────────────────────────────────────────────────────────
 
 
+GoalRecordIn = Literal["elevation", "distance"]
+
+
 class GoalIn(BaseModel):
     kind: GoalKind = GoalKind.race
     name: str = Field(min_length=1, max_length=200)
     sport: SportType = SportType.running
     distance_meters: Optional[float] = Field(default=None, gt=0)
     target_seconds: Optional[float] = Field(default=None, gt=0)
+    record: Optional[GoalRecordIn] = None
+    target_amount: Optional[float] = Field(default=None, gt=0)
     date: Optional[Date] = None
     location: Optional[str] = Field(default=None, max_length=200)
     priority: GoalPriority = GoalPriority.a
@@ -64,6 +69,8 @@ class GoalUpdate(BaseModel):
     sport: Optional[SportType] = None
     distance_meters: Optional[float] = Field(default=None, gt=0)
     target_seconds: Optional[float] = Field(default=None, gt=0)
+    record: Optional[GoalRecordIn] = None
+    target_amount: Optional[float] = Field(default=None, gt=0)
     date: Optional[Date] = None
     location: Optional[str] = Field(default=None, max_length=200)
     priority: Optional[GoalPriority] = None
@@ -131,7 +138,17 @@ def _fetch_campaign(session, campaign_id: int) -> Campaign:
 def _validate_goal(session, goal: Goal) -> None:
     if goal.kind == GoalKind.race and goal.date is None:
         raise HTTPException(status_code=422, detail="A race goal needs a date")
-    if goal.kind == GoalKind.pr:
+    if goal.kind != GoalKind.pr and goal.record is not None:
+        raise HTTPException(status_code=422, detail="Only a new best effort can beat a record")
+    if goal.kind == GoalKind.pr and goal.record is not None:
+        if goal.target_amount is None:
+            raise HTTPException(status_code=422, detail="A new best effort needs a target")
+        if goal.distance_meters is not None or goal.target_seconds is not None:
+            raise HTTPException(
+                status_code=422,
+                detail="A new best effort beats either a time at a distance or a record",
+            )
+    elif goal.kind == GoalKind.pr:
         if goal.target_seconds is None:
             raise HTTPException(status_code=422, detail="A new best effort needs a target time")
         distances = {

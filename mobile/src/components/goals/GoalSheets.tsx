@@ -13,7 +13,17 @@ import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
   allowedPriorities,
   bestEffortName,
+  bestEffortPick,
   bestEffortTargets,
+  GOAL_RECORDS,
+  GOAL_RECORD_FIELDS,
+  GOAL_RECORD_LABELS,
+  parseRecordInput,
+  recordAmountText,
+  recordGoalName,
+  recordInput,
+  recordTargets,
+  recordUnit,
   bestPerDistance,
   joinableCampaigns,
   GOAL_KIND_LABELS,
@@ -37,7 +47,7 @@ import {
 import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
 import { invalidTime } from '@kinetic/shared/forms'
 import { formatTimeInput, parseTimeInput, TIME_RULE } from '@kinetic/shared/time'
-import type { BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, TrainingOverview } from '@kinetic/shared/types'
+import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalRecord, TrainingOverview } from '@kinetic/shared/types'
 import { api } from '../../lib/api'
 import { useApi } from '../../lib/useApi'
 import { useNotify } from '../Notify'
@@ -77,8 +87,8 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
   const set = <K extends keyof GoalForm>(key: K, value: GoalForm[K]) =>
     setForm((f) => ({ ...f, [key]: value, ...(key === 'distance' || key === 'sport' ? { exactSeconds: null } : {}) }))
   const isPr = form.kind === 'pr'
-  const sports = isPr ? Object.keys(PR_DISTANCES) : SPORTS
-  const meters = parseDistanceInput(form.distance, form.sport)
+  const record = isPr ? form.record : null
+  const meters = record ? null : parseDistanceInput(form.distance, form.sport)
   // A new best effort: the bests to beat (as on the Best Efforts screen), and targets faster than the one picked
   const { data: efforts, error: effortsError } = useApi<BestEffortRow[]>(
     visible && isPr ? `/best-efforts?sport=${encodeURIComponent(effortSport(form.sport))}` : null,
@@ -87,19 +97,29 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
   const best = meters !== null ? (bests?.get(meters) ?? null) : null
   const targets = best ? bestEffortTargets(best.duration_seconds) : []
   const targetSeconds = form.targetMode === 'time' ? parseTimeInput(form.target) : null
-  const autoName = isPr && meters && targetSeconds ? bestEffortName(meters, form.sport, targetSeconds) : null
   const chooseTarget = (seconds: number) => setForm((f) => ({ ...f, targetMode: 'time', target: formatTimeInput(seconds), exactSeconds: null }))
+  // Or a record to beat: the most climbing, or the longest activity
+  const top = (r: GoalRecord) => (visible && isPr ? `/top-activities/${r}?sport=${encodeURIComponent(effortSport(form.sport))}&limit=1` : null)
+  const { data: climbs, error: climbsError } = useApi<Activity[]>(top('elevation'))
+  const { data: longest, error: longestError } = useApi<Activity[]>(top('distance'))
+  const records: Record<GoalRecord, Activity | null> | null =
+    (climbs || climbsError) && (longest || longestError) ? { elevation: climbs?.[0] ?? null, distance: longest?.[0] ?? null } : null
+  const recordTop = record ? (records?.[record] ?? null) : null
+  const recordBest = record && recordTop ? (recordTop[GOAL_RECORD_FIELDS[record]] ?? null) : null
+  const recordAmount = record ? parseRecordInput(record, form.amount, form.sport) : null
+  const autoName = record
+    ? (recordAmount ? recordGoalName(record, recordAmount, form.sport) : null)
+    : isPr && meters && targetSeconds
+      ? bestEffortName(meters, form.sport, targetSeconds)
+      : null
 
-  const setKind = (kind: GoalKind) =>
-    setForm((f) => {
-      if (kind !== 'pr') return { ...f, kind }
-      // A PR is at one of the standard distances of a sport that records best efforts
-      const sport = PR_DISTANCES[f.sport] ? f.sport : 'running'
-      const distances = PR_DISTANCES[sport]
-      const current = parseDistanceInput(f.distance, sport)
-      const distance = distances.find((d) => d === current) ?? distances[1] ?? distances[0]
-      return { ...f, kind, sport, distance: distanceInput(distance, sport) }
-    })
+  // A new best effort keeps to what the sport has: its best-effort distances, or a record
+  const setKind = (kind: GoalKind) => setForm((f) => (kind === 'pr' ? bestEffortPick({ ...f, kind }, f.sport) : { ...f, kind }))
+  const setSport = (sport: string) => setForm((f) => (f.kind === 'pr' ? bestEffortPick(f, sport) : { ...f, sport, exactSeconds: null }))
+  const pickDistance = (d: number) => setForm((f) => ({ ...f, record: null, distance: distanceInput(d, f.sport), exactSeconds: null }))
+  const pickRecord = (r: GoalRecord) => setForm((f) => ({ ...f, record: r, amount: f.record === r ? f.amount : '' }))
+  const tileStyle = (on: boolean) =>
+    ({ width: '31%', flexGrow: 1, gap: 2, padding: 8, borderRadius: 8, borderWidth: on ? 2 : 1, borderColor: on ? c.primary : c.cardBorder }) as const
 
   const save = async () => {
     const result = goalPayload({ ...form, campaignId: chosenCampaign })
@@ -135,8 +155,8 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
         <Select
           label="Sport"
           value={form.sport}
-          options={sports.map((s): [string, string] => [s, sportLabel(s)])}
-          onChange={(sport) => set('sport', sport)}
+          options={SPORTS.map((s): [string, string] => [s, sportLabel(s)])}
+          onChange={setSport}
         />
         {isPr ? null : (
           <Field
@@ -158,14 +178,26 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
               return (
                 <Pressable
                   key={d}
-                  onPress={() => set('distance', distanceInput(d, form.sport))}
+                  onPress={() => pickDistance(d)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  style={{ width: '31%', flexGrow: 1, gap: 2, padding: 8, borderRadius: 8, borderWidth: on ? 2 : 1, borderColor: on ? c.primary : c.cardBorder }}
+                  style={tileStyle(on)}
                 >
                   <T style={{ fontSize: 11, fontWeight: '700' }}>{distanceLabel(d, form.sport)}</T>
                   <T style={{ fontWeight: '700' }}>{!bests ? '…' : b ? formatTimeInput(b.duration_seconds) : '–'}</T>
                   <Caption>{b ? formatPace(d, b.duration_seconds, form.sport) : bests ? 'No effort yet' : ''}</Caption>
+                </Pressable>
+              )
+            })}
+            {GOAL_RECORDS.map((r) => {
+              const on = record === r
+              const best = records?.[r]
+              const value = best?.[GOAL_RECORD_FIELDS[r]]
+              return (
+                <Pressable key={r} onPress={() => pickRecord(r)} accessibilityRole="button" accessibilityState={{ selected: on }} style={tileStyle(on)}>
+                  <T style={{ fontSize: 11, fontWeight: '700' }}>{GOAL_RECORD_LABELS[r]}</T>
+                  <T style={{ fontWeight: '700' }}>{!records ? '…' : value ? recordAmountText(r, value, form.sport) : '–'}</T>
+                  <Caption>{best ? 'In one activity' : records ? 'No activity yet' : ''}</Caption>
                 </Pressable>
               )
             })}
@@ -185,6 +217,38 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
           ))}
         </View>
       )}
+      {record && (
+        <View style={{ gap: 6 }}>
+          <Field
+            label={`${record === 'elevation' ? 'Target climb' : 'Target distance'} (${recordUnit(record, form.sport)})`}
+            keyboardType="decimal-pad"
+            value={form.amount}
+            onChangeText={(v) => set('amount', v)}
+          />
+          {records &&
+            (recordTop && recordBest ? (
+              <>
+                <Caption>
+                  Your best: {recordAmountText(record, recordBest, form.sport)} in {recordTop.name} on {formatDate(recordTop.date)}. Aim for:
+                </Caption>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {recordTargets(record, recordBest, form.sport).map((t) => (
+                    <FilterChip
+                      key={t.label}
+                      label={`${t.label} · ${recordAmountText(record, t.meters, form.sport)}`}
+                      on={recordAmount === t.meters}
+                      color={sportColor(form.sport, c.primary)}
+                      onPress={() => set('amount', recordInput(record, t.meters, form.sport))}
+                    />
+                  ))}
+                </View>
+              </>
+            ) : (
+              <Caption>No {sportLabel(form.sport).toLowerCase()} activity yet: any amount you set is a new best.</Caption>
+            ))}
+        </View>
+      )}
+      {!record && (
       <View style={{ gap: 6 }}>
         <Field
           label={form.targetMode === 'pace' ? `Target pace (M:SS ${paceUnit(form.sport)})` : `Target time${isPr ? '' : ' (optional)'}`}
@@ -202,6 +266,7 @@ export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose
           ]}
         />
       </View>
+      )}
       {isPr && meters !== null && bests && (
         best ? (
           <View style={{ gap: 6 }}>

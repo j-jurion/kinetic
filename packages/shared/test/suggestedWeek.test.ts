@@ -15,7 +15,7 @@ function goal(fields: Partial<Goal> = {}): Goal {
     id: 1, kind: 'race', name: 'Rotterdam Marathon', sport: 'running', distance_meters: MARATHON,
     target_seconds: 3 * 3600 + 15 * 60, date: '2026-04-12', location: 'Rotterdam', priority: 'A', notes: null,
     campaign_id: 7, campaign_name: null, activity_id: null, marked_race: false, created_at: '2026-01-01T00:00:00',
-    status: 'upcoming', result_seconds: null, result_activity_id: null, result_date: null, ...fields,
+    status: 'upcoming', record: null, target_amount: null, result_amount: null, result_seconds: null, result_activity_id: null, result_date: null, ...fields,
   }
 }
 

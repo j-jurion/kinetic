@@ -12,7 +12,17 @@ import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
   allowedPriorities,
   bestEffortName,
+  bestEffortPick,
   bestEffortTargets,
+  GOAL_RECORDS,
+  GOAL_RECORD_FIELDS,
+  GOAL_RECORD_LABELS,
+  recordAmountText,
+  recordGoalName,
+  recordInput,
+  recordTargets,
+  recordUnit,
+  parseRecordInput,
   bestPerDistance,
   joinableCampaigns,
   GOAL_KIND_LABELS,
@@ -36,7 +46,7 @@ import {
 import type { CampaignForm, GoalForm, TargetMode } from '@kinetic/shared/goals'
 import { invalidTime } from '@kinetic/shared/forms'
 import { formatTimeInput, parseTimeInput, TIME_RULE } from '@kinetic/shared/time'
-import type { BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, TrainingOverview } from '@kinetic/shared/types'
+import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalRecord, TrainingOverview } from '@kinetic/shared/types'
 import { Toggle } from './ChartCard'
 import { useNotify } from './Notify'
 
@@ -68,6 +78,24 @@ function useBestEfforts(active: boolean, sport: string): BestEffortRow[] | null 
   return efforts?.group === group ? efforts.rows : null
 }
 
+type Records = Record<GoalRecord, Activity | null>
+
+/** The activity with the most climbing and the longest activity of a sport's group, while `active`; null while loading. */
+function useRecords(active: boolean, sport: string): Records | null {
+  const group = effortSport(sport)
+  const [records, setRecords] = useState<{ group: string; best: Records } | null>(null)
+  useEffect(() => {
+    if (!active || records?.group === group) return
+    const top = (record: GoalRecord) =>
+      api
+        .get<Activity[]>(`/top-activities/${record}${qs({ sport: group, limit: 1 })}`)
+        .then((rows) => rows[0] ?? null)
+        .catch(() => null)
+    Promise.all(GOAL_RECORDS.map(top)).then(([elevation, distance]) => setRecords({ group, best: { elevation, distance } }))
+  }, [active, group, records])
+  return records?.group === group ? records.best : null
+}
+
 /** Set or edit a goal: a race in a target time, or a new best effort. */
 export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, onSaved }: GoalDialogProps) {
   const notify = useNotify()
@@ -82,8 +110,8 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
   const set = <K extends keyof GoalForm>(key: K, value: GoalForm[K]) =>
     setForm((f) => ({ ...f, [key]: value, ...(key === 'distance' || key === 'sport' ? { exactSeconds: null } : {}) }))
   const isPr = form.kind === 'pr'
-  const sports = isPr ? Object.keys(PR_DISTANCES) : SPORTS
-  const meters = parseDistanceInput(form.distance, form.sport)
+  const record = isPr ? form.record : null
+  const meters = record ? null : parseDistanceInput(form.distance, form.sport)
   const targetInvalid = invalidTime(form.target)
   // Campaigns a B or C goal may join: those whose period holds its date
   const isoDate = parseDateInput(form.date)?.slice(0, 10) ?? null
@@ -98,17 +126,21 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
   const targets = best ? bestEffortTargets(best.duration_seconds) : []
   const targetSeconds = form.targetMode === 'time' ? parseTimeInput(form.target) : null
   const chooseTarget = (seconds: number) => setForm((f) => ({ ...f, targetMode: 'time', target: formatTimeInput(seconds), exactSeconds: null }))
+  // Or a record to beat: the most climbing, or the longest activity
+  const records = useRecords(open && isPr, form.sport)
+  const recordBest = record && records?.[record] ? (records[record]![GOAL_RECORD_FIELDS[record]] ?? null) : null
+  const recordAmount = record ? parseRecordInput(record, form.amount, form.sport) : null
+  const autoName = record
+    ? (recordAmount ? recordGoalName(record, recordAmount, form.sport) : null)
+    : isPr && meters && targetSeconds
+      ? bestEffortName(meters, form.sport, targetSeconds)
+      : null
 
-  const setKind = (kind: GoalKind) =>
-    setForm((f) => {
-      if (kind !== 'pr') return { ...f, kind }
-      // A PR is at one of the standard distances of a sport that records best efforts
-      const sport = PR_DISTANCES[f.sport] ? f.sport : 'running'
-      const distances = PR_DISTANCES[sport]
-      const current = parseDistanceInput(f.distance, sport)
-      const distance = distances.find((d) => d === current) ?? distances[1] ?? distances[0]
-      return { ...f, kind, sport, distance: distanceInput(distance, sport) }
-    })
+  // A new best effort keeps to what the sport has: its best-effort distances, or a record
+  const setKind = (kind: GoalKind) => setForm((f) => (kind === 'pr' ? bestEffortPick({ ...f, kind }, f.sport) : { ...f, kind }))
+  const setSport = (sport: string) => setForm((f) => (f.kind === 'pr' ? bestEffortPick(f, sport) : { ...f, sport, exactSeconds: null }))
+  const pickDistance = (d: number) => setForm((f) => ({ ...f, record: null, distance: distanceInput(d, f.sport), exactSeconds: null }))
+  const pickRecord = (r: GoalRecord) => setForm((f) => ({ ...f, record: r, amount: f.record === r ? f.amount : '' }))
 
   const save = async () => {
     const result = goalPayload({ ...form, campaignId: chosenCampaign })
@@ -147,17 +179,17 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
         </div>
         <TextField
           label="Name"
-          placeholder={isPr ? (meters && targetSeconds ? bestEffortName(meters, form.sport, targetSeconds) : 'Sub-20 5K') : 'Rotterdam Marathon'}
+          placeholder={isPr ? autoName || 'Sub-20 5K' : 'Rotterdam Marathon'}
           value={form.name}
           onChange={(e) => set('name', e.target.value)}
-          helperText={isPr && !form.name.trim() && meters && targetSeconds ? `Leave empty for “${bestEffortName(meters, form.sport, targetSeconds)}”` : undefined}
+          helperText={!form.name.trim() && autoName ? `Leave empty for “${autoName}”` : undefined}
           className="w-full"
           autoFocus
           slotProps={{ inputLabel: { shrink: true } }}
         />
         <div className="row no-wrap w-full gap-3">
-          <TextField select label="Sport" value={form.sport} onChange={(e) => set('sport', e.target.value)} className="flex-1">
-            {sports.map((s) => (
+          <TextField select label="Sport" value={form.sport} onChange={(e) => setSport(e.target.value)} className="flex-1">
+            {SPORTS.map((s) => (
               <MenuItem key={s} value={s}>
                 {sportLabel(s)}
               </MenuItem>
@@ -189,11 +221,29 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
                     type="button"
                     className={`campaign-length ${on ? 'campaign-length--on' : ''}`}
                     aria-pressed={on}
-                    onClick={() => set('distance', distanceInput(d, form.sport))}
+                    onClick={() => pickDistance(d)}
                   >
                     <span className="text-caption text-weight-bold">{distanceLabel(d, form.sport)}</span>
                     <span className="text-weight-bold">{!bests ? '…' : b ? formatTimeInput(b.duration_seconds) : '–'}</span>
                     <span className="text-caption text-grey-6">{b ? formatPace(d, b.duration_seconds, form.sport) : bests ? 'No effort yet' : ''}</span>
+                  </button>
+                )
+              })}
+              {GOAL_RECORDS.map((r) => {
+                const on = record === r
+                const top = records?.[r]
+                const value = top?.[GOAL_RECORD_FIELDS[r]]
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    className={`campaign-length ${on ? 'campaign-length--on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() => pickRecord(r)}
+                  >
+                    <span className="text-caption text-weight-bold">{GOAL_RECORD_LABELS[r]}</span>
+                    <span className="text-weight-bold">{!records ? '…' : value ? recordAmountText(r, value, form.sport) : '–'}</span>
+                    <span className="text-caption text-grey-6">{top ? 'In one activity' : records ? 'No activity yet' : ''}</span>
                   </button>
                 )
               })}
@@ -214,7 +264,46 @@ export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, 
             ))}
           </div>
         )}
-        <div className="row no-wrap w-full gap-3 items-start">
+        {record && (
+          <div className="column gap-1 w-full">
+            <TextField
+              label={record === 'elevation' ? 'Target climb' : 'Target distance'}
+              value={form.amount}
+              onChange={(e) => set('amount', e.target.value)}
+              className="w-full"
+              slotProps={{
+                input: { endAdornment: <InputAdornment position="end">{recordUnit(record, form.sport)}</InputAdornment> },
+                htmlInput: { inputMode: 'decimal' },
+              }}
+            />
+            {records &&
+              (recordBest ? (
+                <>
+                  <div className="text-caption text-grey-6">
+                    Your best: {recordAmountText(record, recordBest, form.sport)} in {records[record]!.name} on {formatDate(records[record]!.date)}. Aim for:
+                  </div>
+                  <div className="row gap-2 w-full">
+                    {recordTargets(record, recordBest, form.sport).map((t) => {
+                      const on = recordAmount === t.meters
+                      return (
+                        <Chip
+                          key={t.label}
+                          size="small"
+                          label={`${t.label} · ${recordAmountText(record, t.meters, form.sport)}`}
+                          variant={on ? 'filled' : 'outlined'}
+                          color={on ? 'primary' : 'default'}
+                          onClick={() => set('amount', recordInput(record, t.meters, form.sport))}
+                        />
+                      )
+                    })}
+                  </div>
+                </>
+              ) : (
+                <div className="text-caption text-grey-6">No {sportLabel(form.sport).toLowerCase()} activity yet: any amount you set is a new best.</div>
+              ))}
+          </div>
+        )}
+        <div className="row no-wrap w-full gap-3 items-start" style={record ? { display: 'none' } : undefined}>
           <TextField
             label={form.targetMode === 'pace' ? 'Target pace' : `Target time${isPr ? '' : ' (optional)'}`}
             placeholder={form.targetMode === 'pace' ? 'M:SS' : 'H:MM:SS'}

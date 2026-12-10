@@ -303,7 +303,11 @@ class RaceResultSplit(SQLModel, table=True):
 
 class GoalKind(str, Enum):
     race = "race"  # a race on a date, with a target time
-    pr = "pr"  # a best effort at a standard distance, faster than a target time
+    pr = "pr"  # a new best effort: faster at a standard distance, or a record (GOAL_RECORDS)
+
+
+# Records a new best effort can beat instead of a time: the Activity field to beat, in meters
+GOAL_RECORDS = {"elevation": "elevation_gain_meters", "distance": "distance_meters"}
 
 
 class GoalPriority(str, Enum):
@@ -349,6 +353,10 @@ class Goal(SQLModel, table=True):
     # Race distance; a PR goal is at one of the standard best-effort distances
     distance_meters: Optional[float] = None
     target_seconds: Optional[float] = None
+    # A record goal (a PR goal without a distance): which record (GOAL_RECORDS), and the
+    # meters to reach in one activity. A plain string, so Postgres needs no enum type.
+    record: Optional[str] = Field(default=None, max_length=9)
+    target_amount: Optional[float] = None
     # The race day; for a PR goal an optional deadline
     date: Optional[Date] = None
     location: Optional[str] = None

@@ -11,6 +11,7 @@ Each entry links to its pull request.
 - A new campaign suggests how long it should run ([#117](https://github.com/j-jurion/kinetic/pull/117)); the length cards show the chance of the target from Steady to Ambitious, and a "Your own" card picks the first day ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - New best effort goals: pick the best effort to beat and get suggested targets faster than it; running ones get a full campaign with schemes, weekly sessions and a prediction ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - A back arrow to the goals page on the goal and campaign pages ([#120](https://github.com/j-jurion/kinetic/pull/120))
+- New best effort goals can beat your most elevation or longest activity, with suggested targets beyond your record ([#123](https://github.com/j-jurion/kinetic/pull/123))
 - `docs/prediction-models.md` on the prediction and scheme models ([#117](https://github.com/j-jurion/kinetic/pull/117))
 
 ### Changed
@@ -22,6 +23,8 @@ Each entry links to its pull request.
 - Once a scheme is chosen, all three stay visible, the other two dimmed ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - "Link a goal" is now "Add an existing goal", and the line under the campaign heading is gone ([#120](https://github.com/j-jurion/kinetic/pull/120))
 - "Stop following" sits on the chosen scheme's card instead of under the cards ([#122](https://github.com/j-jurion/kinetic/pull/122))
+- On the timeline, hovering a campaign or its A goal highlights both ([#123](https://github.com/j-jurion/kinetic/pull/123))
+- The race predictor shows the difference with your PR next to the predicted time, green when faster and red when slower ([#123](https://github.com/j-jurion/kinetic/pull/123))
 
 ### Removed
 - The activity recordings in `uploads/` are no longer tracked in the repository ([#118](https://github.com/j-jurion/kinetic/pull/118))
