@@ -17,6 +17,7 @@ Each entry links to its pull request.
 - `docs/prediction-models.md` on the prediction and scheme models ([#117](https://github.com/j-jurion/kinetic/pull/117))
 
 ### Changed
+- A campaign's taper follows how long the main race takes, not its distance: over 2½ hours 3 weeks, over 75 minutes 2, shorter 1 ([#130](https://github.com/j-jurion/kinetic/pull/130))
 - Campaign suggestions read their running rules from a sport profile, so other sports can follow; nothing changes for running ([#129](https://github.com/j-jurion/kinetic/pull/129))
 - The backend code in `app/`, the shared web and mobile code in `packages/shared/src/` and the tests are grouped into folders by area; the `python -m app.…` maintenance commands have new paths (see DEPLOYMENT.md) ([#124](https://github.com/j-jurion/kinetic/pull/124))
 - The schemes are Steady, Committed and Ambitious, found by a search over build-ups within safety limits ([#117](https://github.com/j-jurion/kinetic/pull/117))
