@@ -1,14 +1,22 @@
-// This week's suggested running sessions, ticked off by the runs done: on the campaign page,
+// This week's suggested sessions, ticked off by the runs or swims done: on the campaign page,
 // and on the dashboard for the campaign running now.
 // The same as mobile/src/components/goals/SuggestedWeek.tsx.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, qs } from '../../lib/api'
 import { formatDate } from '@kinetic/shared/format/format'
-import { canPredict, effortSport } from '@kinetic/shared/goals/campaignTools'
+import { effortSport } from '@kinetic/shared/goals/campaignTools'
 import { mainGoal } from '@kinetic/shared/goals/goals'
 import { usePredictionChoice, useTandaEffect } from '../MethodPicker'
-import { HARD_SESSIONS, MATCHING_TEXT, campaignSuggestedWeek, dashboardCampaign, kmText, paceSourceText } from '@kinetic/shared/goals/suggestedWeek'
+import {
+  HARD_SESSIONS,
+  campaignSuggestedWeek,
+  dashboardCampaign,
+  needsEfforts,
+  paceSourceText,
+  progressText,
+  wordingProfile,
+} from '@kinetic/shared/goals/suggestedWeek'
 import type { SuggestedSession, SuggestedWeek } from '@kinetic/shared/goals/suggestedWeek'
 import { addDays } from '@kinetic/shared/training/training'
 import type { BestEffortRow, Campaign, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/core/types'
@@ -26,11 +34,17 @@ const SESSION_ICONS: Record<SuggestedSession['type'], string> = {
   race: 'sports_score',
 }
 
+/** A session's icon: the easy ones show the sport. */
+const sessionIcon = (type: SuggestedSession['type'], sport: string) =>
+  sport === 'swimming' && (type === 'easy' || type === 'shakeout') ? 'pool' : SESSION_ICONS[type]
+
 const excludedOf = (campaign: CampaignDetail) => new Set(campaign.activities.filter((a) => a.excluded).map((a) => a.id))
 
 /** A week's sessions; with `campaign` its name links to the campaign page (on the dashboard). */
 export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWeek; main: Goal | null; campaign?: Pick<Campaign, 'id' | 'name'> }) {
   const done = week.sessions.filter((s) => s.done).length
+  const profile = wordingProfile(main)
+  const vol = profile.volumeText
   return (
     <div className="card w-full suggested-week">
       <div className="row items-center justify-between w-full">
@@ -46,14 +60,14 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
           Week {week.week} · {week.phase} · {formatDate(week.start)} – {formatDate(addDays(week.end, -1))}
         </span>
         <span className="text-caption text-grey-6">
-          {done} of {week.sessions.length} done · {Number((week.doneMeters / 1000).toFixed(1))} of ≈ {kmText(week.plannedMeters)}
+          {done} of {week.sessions.length} done · {progressText(week.doneMeters, week.plannedMeters, profile)}
         </span>
       </div>
       <div className="column w-full">
         {week.sessions.map((s, i) => (
           <div key={i} className={`row items-start no-wrap gap-3 w-full suggested-session ${s.done ? 'suggested-session--done' : ''}`}>
             <Icon
-              name={s.done ? 'check_circle' : SESSION_ICONS[s.type]}
+              name={s.done ? 'check_circle' : sessionIcon(s.type, profile.key)}
               size={22}
               className={s.done ? 'text-positive' : HARD_SESSIONS.has(s.type) ? 'text-primary' : 'text-grey-6'}
             />
@@ -61,12 +75,12 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
               <span className="text-weight-medium">
                 {s.title}
                 {/* The detail starts with the distance, except for hard sessions with a warm-up */}
-                {HARD_SESSIONS.has(s.type) && <span className="text-grey-6"> · {kmText(s.meters)} in all</span>}
+                {HARD_SESSIONS.has(s.type) && <span className="text-grey-6"> · {vol(s.meters)} in all</span>}
               </span>
               <span className="text-caption text-grey-6">{s.detail}</span>
               {s.done && (
                 <span className="text-caption">
-                  Done: <Link to={`/activity/${s.done.id}`}>{s.done.name}</Link> on {formatDate(s.done.date)} ({kmText(s.done.meters)})
+                  Done: <Link to={`/activity/${s.done.id}`}>{s.done.name}</Link> on {formatDate(s.done.date)} ({vol(s.done.meters)})
                 </span>
               )}
             </div>
@@ -75,17 +89,17 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
       </div>
       {week.extra.length > 0 && (
         <div className="text-caption text-grey-6">
-          Also ran:{' '}
+          Also {profile.pastTense}:{' '}
           {week.extra.map((a, i) => (
             <span key={a.id}>
               {i > 0 && ', '}
-              <Link to={`/activity/${a.id}`}>{a.name}</Link> ({kmText(a.meters)})
+              <Link to={`/activity/${a.id}`}>{a.name}</Link> ({vol(a.meters)})
             </span>
           ))}
         </div>
       )}
       <div className="text-caption text-grey-6">
-        {week.notes.join(' ')} {paceSourceText(week.paceSource, main)} {MATCHING_TEXT}
+        {week.notes.join(' ')} {paceSourceText(week.paceSource, main)} {profile.matchingText}
       </div>
     </div>
   )
@@ -96,9 +110,9 @@ export function SuggestedWeekSection({ campaign }: { campaign: CampaignDetail })
   const main = mainGoal(campaign.goals)
   const [overview, setOverview] = useState<TrainingOverview | null>(null)
   const [efforts, setEfforts] = useState<BestEffortRow[] | null>(null)
-  // Without a target the paces come from the predicted finish time
-  const wantsPrediction = !!main && !main.target_seconds && canPredict(main)
-  const effortsFor = wantsPrediction ? effortSport(main!.sport) : null
+  // Without a target the paces come from best efforts: the predicted finish, or a swim's threshold pace
+  const wantsEfforts = needsEfforts(main)
+  const effortsFor = wantsEfforts ? effortSport(main!.sport) : null
   useEffect(() => {
     api.get<TrainingOverview>('/training').then(setOverview).catch(() => setOverview(null))
   }, [])

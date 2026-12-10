@@ -11,7 +11,8 @@ import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/goals/fitnessPr
 import type { ProjectionVerdict } from '@kinetic/shared/goals/fitnessProjection'
 import { goalDayText, mainGoal } from '@kinetic/shared/goals/goals'
 import { methodAvailability } from '@kinetic/shared/goals/predictionMethods'
-import { canSuggest, kmText } from '@kinetic/shared/goals/suggestedWeek'
+import { canSuggest, wordingProfile } from '@kinetic/shared/goals/suggestedWeek'
+import type { SportProfile } from '@kinetic/shared/goals/profiles'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/core/types'
 import { useNotify } from '../Notify'
 import { MethodPicker, usePredictionMethod, useTandaEffect } from '../MethodPicker'
@@ -30,14 +31,15 @@ function useVerdictColor(): (v: ProjectionVerdict) => string {
  * The weekly distance of a scheme as bars, coloured by phase, against `scale` (the biggest week
  * of the schemes shown side by side), so a heavier scheme has taller bars.
  */
-function WeekBars({ weeks, scale }: { weeks: SchemeWeek[]; scale: number }) {
+function WeekBars({ weeks, scale, profile }: { weeks: SchemeWeek[]; scale: number; profile: SportProfile }) {
+  const vol = profile.volumeText
   const most = Math.max(1, ...weeks.map((w) => w.meters))
   const top = Math.max(most, scale)
   return (
     <View
       style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 48 }}
       accessible
-      accessibilityLabel={`Weekly distance from ${kmText(weeks[0]?.meters ?? 0)} up to ${kmText(most)}`}
+      accessibilityLabel={`Weekly distance from ${vol(weeks[0]?.meters ?? 0)} up to ${vol(most)}`}
     >
       {weeks.map((w) => (
         <View
@@ -57,8 +59,10 @@ function WeekBars({ weeks, scale }: { weeks: SchemeWeek[]; scale: number }) {
 }
 
 /** One scheme: its projection against the target, its weeks and what it asks. */
-function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale, day }: {
+function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale, day, profile }: {
   s: SuggestedScheme
+  /** Words the card by sport. */
+  profile: SportProfile
   /** The day trained for, in words: race day or the deadline. */
   day: string
   target: number | null
@@ -105,12 +109,13 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale,
           )}
         </View>
       ) : (
-        <Caption>No finish time projected with this method.</Caption>
+        <Caption>{profile.predicts ? 'No finish time projected with this method.' : `No finish times are projected for ${profile.volumeWord}.`}</Caption>
       )}
-      <WeekBars weeks={s.weeks} scale={scale} />
+      <WeekBars weeks={s.weeks} scale={scale} profile={profile} />
       <T style={{ fontSize: 13 }}>
-        {s.scheme.runs_per_week} runs a week · up to {kmText(s.peakMeters)} a week · long runs up to {kmText(s.longestRun)} · {hardText(s.scheme)} ·
-        up to {Math.round(s.scheme.ramp * 100)}% more a week · {kmText(s.totalMeters)} in total to {day}
+        {profile.sessionsText(s.scheme.runs_per_week)} a week · up to {profile.volumeText(s.peakMeters)} a week · {profile.longWord}s up to{' '}
+        {profile.volumeText(s.longestRun)} · {hardText(s.scheme)} · up to {Math.round(s.scheme.ramp * 100)}% more a week ·{' '}
+        {profile.volumeText(s.totalMeters)} in total to {day}
       </T>
       {s.notes.length > 0 && <T style={{ fontSize: 12, color: AMBER }}>{s.notes.join(' ')}</T>}
       {chosen ? (
@@ -130,6 +135,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   const c = useColors()
   const notify = useNotify()
   const main = mainGoal(campaign.goals)
+  const profile = wordingProfile(main)
   const suggestible = canSuggest(main)
   const { data: overview } = useApi<TrainingOverview>(suggestible ? '/training' : null)
   const { data: efforts, error: effortsError } = useApi<BestEffortRow[]>(
@@ -138,7 +144,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   const [saving, setSaving] = useState(false)
   const loaded = !!overview && (!!efforts || !!effortsError)
   const methods = useMemo(
-    () => (loaded && suggestible ? methodAvailability(main!, overview!.activities, efforts ?? []) : []),
+    () => (loaded && suggestible && profile.predicts ? methodAvailability(main!, overview!.activities, efforts ?? []) : []),
     [loaded, suggestible, main, overview, efforts],
   )
   const method = usePredictionMethod(methods)
@@ -156,7 +162,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   if (!suggestions) {
     return campaign.scheme ? (
       <Card>
-        <T muted>Scheme · {schemeText(campaign.scheme)}</T>
+        <T muted>Scheme · {schemeText(campaign.scheme, profile)}</T>
       </Card>
     ) : null
   }
@@ -192,11 +198,11 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         caption={
           chosen
             ? `The weekly suggestions follow ${chosen.label}: ${chosen.summary}. Pick another scheme below to change it.`
-            : `Played out week by week from your running lately (${kmText(suggestions.baselineMeters)} a week) to ${day}: a guide, not a promise.`
+            : `Played out week by week from your ${profile.volumeWord} lately (${profile.volumeText(suggestions.baselineMeters)} a week) to ${day}: a guide, not a promise.`
         }
       />
-      {picker}
-      {target && !reachable && (
+      {profile.predicts && picker}
+      {profile.predicts && target && !reachable && (
         <T style={{ color: c.negative }}>
           No scheme is on track for {formatTimeInput(target)} by {day}.
           {suggestions.realisticSeconds ? ` A realistic target for this campaign is about ${formatTimeInput(Math.round(suggestions.realisticSeconds))}.` : ''}
@@ -216,14 +222,15 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
             onChoose={() => save(x.scheme)}
             onStop={() => save(null)}
             scale={scale}
+            profile={profile}
           />
         )
       })}
       <Caption>
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}
         {suggestions.searched && `${SEARCH_TEXT} `}
-        {`${RANGE_TEXT} `}
-        On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase.
+        {profile.predicts && `${RANGE_TEXT} On track: at least a 75% chance of making the target. `}
+        Bars are the weekly distance, coloured by phase.
       </Caption>
     </>
   )

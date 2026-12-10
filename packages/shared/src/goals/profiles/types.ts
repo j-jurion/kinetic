@@ -72,6 +72,14 @@ export interface SportProfile {
   volumeText(meters: number): string
   /** "4 runs" */
   sessionsText(count: number): string
+  /** One session: "run" */
+  sessionWord: string
+  /** The week's longest session: "long run" */
+  longWord: string
+  /** Past tense of doing the sport: "ran" */
+  pastTense: string
+  /** How activities tick off sessions, to show under them. */
+  matchingText: string
   /**
    * Whether the finish predictions and the fitness projection (predictionMethods.ts,
    * fitnessProjection.ts) work for this sport. Without them schemes follow the distance and

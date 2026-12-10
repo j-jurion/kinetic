@@ -240,6 +240,12 @@ export function runFits(session: Pick<SuggestedSession, 'minMeters' | 'maxPace'>
   return pace === null || pace <= session.maxPace!
 }
 
+/** How runs tick off sessions, to show under them. */
+export const RUN_MATCHING_TEXT =
+  'A run ticks off a session when it covers at least 70% of an easy run, 80% of a long run or hard session, and for a hard ' +
+  'session averages faster than easy pace (grade-adjusted on hills). Set a run\'s intensity to tempo or interval to tick off ' +
+  'the matching hard session.'
+
 export const RUNNING_PROFILE: SportProfile = {
   key: 'running',
   sports: new Set(['running', 'trail_running']),
@@ -247,6 +253,10 @@ export const RUNNING_PROFILE: SportProfile = {
   pastParticiple: 'run',
   volumeText: kmText,
   sessionsText: (count) => `${count} runs`,
+  sessionWord: 'run',
+  longWord: 'long run',
+  pastTense: 'ran',
+  matchingText: RUN_MATCHING_TEXT,
   predicts: true,
   minWeekMeters: MIN_WEEK_METERS,
   minSessions: MIN_RUNS,
