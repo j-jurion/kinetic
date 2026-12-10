@@ -2,7 +2,7 @@
 // (web/src/components/GoalDialogs.tsx), with the same form logic (packages/shared/src/goals.ts).
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Pressable, View } from 'react-native'
-import { SPORTS, distanceLabel, formatDate, sportColor, sportLabel } from '@kinetic/shared/format'
+import { SPORTS, distanceLabel, formatDate, parseDateInput, sportColor, sportLabel } from '@kinetic/shared/format'
 import { chanceText, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
 import { methodFor } from '@kinetic/shared/predictionMethods'
 import { usePredictionChoice, useTandaEffect } from '../MethodPicker'
@@ -11,6 +11,7 @@ import { effortSport } from '@kinetic/shared/campaignTools'
 import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
   allowedPriorities,
+  joinableCampaigns,
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
   PR_DISTANCES,
@@ -39,12 +40,16 @@ import { Caption, Field, FilterChip, FormSheet, Select, T, Toggle, useColors } f
 import { DateField } from '../DateField'
 
 /** Set or edit a goal: a race in a target time, or a PR. */
-export function GoalSheet({ visible, goal, campaignId = null, onClose, onSaved }: {
+const NO_CAMPAIGN = 'none'
+
+export function GoalSheet({ visible, goal, campaignId = null, campaigns, onClose, onSaved }: {
   visible: boolean
   /** The goal to edit, or null for a new one. */
   goal: Goal | null
   /** The campaign a new goal goes in, as a B or C goal. */
   campaignId?: number | null
+  /** Campaigns a B or C goal may join (those whose period holds its date are offered). */
+  campaigns?: Campaign[]
   onClose: () => void
   onSaved: (goal: Goal) => void
 }) {
@@ -56,7 +61,12 @@ export function GoalSheet({ visible, goal, campaignId = null, onClose, onSaved }
   useEffect(() => {
     if (visible) setForm(goalForm(goal, campaignId))
   }, [visible, goal, campaignId])
-  const priorities = allowedPriorities(goal, campaignId)
+  // Campaigns a B or C goal may join: those whose period holds its date
+  const isoDate = parseDateInput(form.date)?.slice(0, 10) ?? null
+  const joinable = campaigns ? joinableCampaigns({ priority: form.priority, date: isoDate, campaignId: goal?.campaign_id }, campaigns) : []
+  // Without a list (a goal set within a campaign) the campaign stays as given
+  const chosenCampaign = !campaigns ? form.campaignId : joinable.some((cp) => String(cp.id) === form.campaignId) ? form.campaignId : ''
+  const priorities = allowedPriorities(goal, chosenCampaign ? Number(chosenCampaign) : null)
 
   // A new distance or sport makes a pace mean another time: the exact time behind it goes
   const set = <K extends keyof GoalForm>(key: K, value: GoalForm[K]) =>
@@ -77,7 +87,7 @@ export function GoalSheet({ visible, goal, campaignId = null, onClose, onSaved }
     })
 
   const save = async () => {
-    const result = goalPayload(form)
+    const result = goalPayload({ ...form, campaignId: chosenCampaign })
     if ('error' in result) {
       notify(result.error, 'error')
       return
@@ -182,6 +192,21 @@ export function GoalSheet({ visible, goal, campaignId = null, onClose, onSaved }
         )}
       </View>
       {!isPr && <Field label="Location (optional)" value={form.location} onChangeText={(v) => set('location', v)} />}
+      {campaigns && form.priority !== 'A' && (
+        joinable.length ? (
+          <>
+            <Select
+              label="Campaign"
+              value={chosenCampaign || NO_CAMPAIGN}
+              options={[[NO_CAMPAIGN, 'No campaign'], ...joinable.map((cp): [string, string] => [String(cp.id), cp.name])]}
+              onChange={(id) => set('campaignId', id === NO_CAMPAIGN ? '' : id)}
+            />
+            <Caption>A B or C goal can join a campaign whose period holds its date.</Caption>
+          </>
+        ) : (
+          <Caption>No campaign runs on this date. A campaign starts from its A goal.</Caption>
+        )
+      )}
       <Field label="Notes" value={form.notes} onChangeText={(v) => set('notes', v)} multiline />
     </FormSheet>
   )
@@ -230,7 +255,10 @@ export function CampaignSheet({ visible, campaign, goal = null, onClose, onSaved
 
   useEffect(() => {
     if (!visible) return
-    setForm(campaignForm(campaign, goal))
+    const f = campaignForm(campaign, goal)
+    // A campaign ends on its A goal's date
+    const goalDay = (campaign ? mainGoal(campaign.goals) : goal)?.date
+    setForm(goalDay ? { ...f, end: formatDate(goalDay) } : f)
     setDatesTouched(!!campaign)
     setPick(null)
   }, [visible, campaign, goal])
@@ -336,7 +364,15 @@ export function CampaignSheet({ visible, campaign, goal = null, onClose, onSaved
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <DateField label="First day" value={form.start} onChange={setDate('start')} style={{ flex: 1 }} />
-        <DateField label="Last day" value={form.end} onChange={setDate('end')} style={{ flex: 1 }} />
+        {main?.date ? (
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <Caption>Last day</Caption>
+            <T>{formatDate(main.date)}, race day</T>
+            <Caption>Moves with the goal's date</Caption>
+          </View>
+        ) : (
+          <DateField label="Last day" value={form.end} onChange={setDate('end')} style={{ flex: 1 }} />
+        )}
       </View>
       <Field label="Notes" value={form.notes} onChangeText={(v) => setForm((f) => ({ ...f, notes: v }))} multiline />
     </FormSheet>
@@ -344,10 +380,7 @@ export function CampaignSheet({ visible, campaign, goal = null, onClose, onSaved
 }
 
 /** Ask before deleting a goal or campaign, then do it. */
-/**
- * Link a goal without a campaign to a campaign, as one of its B or C goals (an A goal becomes
- * B: the campaign keeps the goal it trains for).
- */
+/** Link a B or C goal without a campaign, dated within its period, to a campaign. */
 export function LinkGoalSheet({ visible, campaign, goals, onClose, onLinked }: {
   visible: boolean
   campaign: Campaign
@@ -358,10 +391,15 @@ export function LinkGoalSheet({ visible, campaign, goals, onClose, onLinked }: {
 }) {
   const notify = useNotify()
   const c = useColors()
-  const free = goals.filter((g) => g.campaign_id === null && (g.status === 'upcoming' || g.status === 'awaiting'))
+  const free = goals.filter(
+    (g) =>
+      g.campaign_id === null &&
+      (g.status === 'upcoming' || g.status === 'awaiting') &&
+      joinableCampaigns({ priority: g.priority, date: g.date }, [campaign]).length > 0,
+  )
   const link = async (g: Goal) => {
     try {
-      await api.patch(`/goals/${g.id}`, { campaign_id: campaign.id, ...(g.priority === 'A' ? { priority: 'B' } : {}) })
+      await api.patch(`/goals/${g.id}`, { campaign_id: campaign.id })
       onClose()
       onLinked()
     } catch (error) {
@@ -370,7 +408,10 @@ export function LinkGoalSheet({ visible, campaign, goals, onClose, onLinked }: {
   }
   return (
     <FormSheet visible={visible} title="Link a goal" onClose={onClose}>
-      <Caption>A goal without a campaign joins {campaign.name} as a B or C goal: a race on the way, or a record to chase.</Caption>
+      <Caption>
+        B and C goals without a campaign, dated within {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}, can join {campaign.name}: a race on
+        the way, or a record to chase.
+      </Caption>
       {free.length ? (
         free.map((g) => (
           <Pressable
@@ -382,13 +423,13 @@ export function LinkGoalSheet({ visible, campaign, goals, onClose, onLinked }: {
           >
             <T style={{ fontWeight: '600' }}>
               {g.name}
-              {g.priority === 'A' ? ' (becomes B)' : ` (${g.priority})`}
+              {` (${g.priority})`}
             </T>
             <Caption>{goalSummary(g) || sportLabel(g.sport)}</Caption>
           </Pressable>
         ))
       ) : (
-        <Caption>Every goal ahead is in a campaign already. Add a new goal instead.</Caption>
+        <Caption>No B or C goal without a campaign falls in this period. Add a new goal instead.</Caption>
       )}
     </FormSheet>
   )

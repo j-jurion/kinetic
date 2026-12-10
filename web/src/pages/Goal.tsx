@@ -3,7 +3,7 @@ import { Button } from '@mui/material'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { goalsLoadError, goalSummary } from '@kinetic/shared/goals'
-import type { Goal } from '@kinetic/shared/types'
+import type { Campaign, Goal } from '@kinetic/shared/types'
 import { EmptyCard, LoadFailed } from '../components/fields'
 import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
 import { GoalCard } from '../components/goals/GoalCard'
@@ -70,8 +70,14 @@ function GoalWithoutCampaign({
   const [starting, setStarting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [paceBand, setPaceBand] = useState(false)
+  const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const friends = useGoalFriends()
+  useEffect(() => {
+    api.get<Campaign[]>('/campaigns').then(setCampaigns).catch(() => {})
+  }, [goal])
   const open = goal.status === 'upcoming' || goal.status === 'awaiting'
+  // Only an A goal starts a campaign; a B or C goal joins one
+  const main = goal.priority === 'A'
 
   return (
     <>
@@ -92,11 +98,18 @@ function GoalWithoutCampaign({
       <EmptyCard icon="route">
         <div className="column items-center gap-2">
           <span>
-            {open
-              ? 'No training campaign towards this goal yet. A campaign plans the weeks up to it: phases, a scheme to train by, suggestions for every week and a projected finish.'
-              : 'This goal had no training campaign.'}
+            {!open
+              ? 'This goal had no training campaign.'
+              : main
+                ? 'No training campaign towards this goal yet. A campaign plans the weeks up to it: phases, a scheme to train by, suggestions for every week and a projected finish. It ends on race day.'
+                : `A ${goal.priority} goal has no campaign of its own: it joins the campaign of an A goal whose period holds its date. Edit the goal to pick one.`}
           </span>
-          {open && (
+          {open && !main && (
+            <Button variant="outlined" size="small" startIcon={<Icon name="edit" size={18} />} onClick={() => setEditing(true)}>
+              Edit goal
+            </Button>
+          )}
+          {open && main && (
             <Button variant="contained" size="small" startIcon={<Icon name="route" size={18} />} onClick={() => setStarting(true)}>
               Start a campaign
             </Button>
@@ -107,6 +120,7 @@ function GoalWithoutCampaign({
       <GoalDialog
         open={editing}
         goal={goal}
+        campaigns={campaigns}
         onClose={() => setEditing(false)}
         onSaved={() => {
           notify('Goal saved', 'success')

@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router'
 import { goalsLoadError, goalSummary } from '@kinetic/shared/goals'
-import type { Goal } from '@kinetic/shared/types'
+import type { Campaign, Goal } from '@kinetic/shared/types'
 import { useNotify } from '../../components/Notify'
 import { GoalCard } from '../../components/goals/GoalCard'
 import { CampaignSheet, GoalSheet, confirmRemove } from '../../components/goals/GoalSheets'
@@ -39,7 +39,10 @@ function GoalWithoutCampaign({ goal, onChanged }: { goal: Goal; onChanged: () =>
   const [starting, setStarting] = useState(false)
   const [paceBand, setPaceBand] = useState(false)
   const friends = useGoalFriends()
+  const campaigns = useApi<Campaign[]>('/campaigns')
   const open = goal.status === 'upcoming' || goal.status === 'awaiting'
+  // Only an A goal starts a campaign; a B or C goal joins one
+  const main = goal.priority === 'A'
   const remove = () =>
     confirmRemove(`Delete '${goal.name}'?`, 'Its race stays marked as a race.', async () => {
       try {
@@ -63,15 +66,19 @@ function GoalWithoutCampaign({ goal, onChanged }: { goal: Goal; onChanged: () =>
       />
       <SectionHeading icon="route" title="Campaign" />
       <Empty icon="route">
-        {open
-          ? 'No training campaign towards this goal yet. A campaign plans the weeks up to it: phases, a scheme to train by, suggestions for every week and a projected finish.'
-          : 'This goal had no training campaign.'}
+        {!open
+          ? 'This goal had no training campaign.'
+          : main
+            ? 'No training campaign towards this goal yet. A campaign plans the weeks up to it: phases, a scheme to train by, suggestions for every week and a projected finish. It ends on race day.'
+            : `A ${goal.priority} goal has no campaign of its own: it joins the campaign of an A goal whose period holds its date. Edit the goal to pick one.`}
       </Empty>
-      {open && <Button title="Start a campaign" icon="route" onPress={() => setStarting(true)} />}
+      {open && main && <Button title="Start a campaign" icon="route" onPress={() => setStarting(true)} />}
+      {open && !main && <Button title="Edit goal" icon="edit" variant="text" onPress={() => setEditing(true)} />}
 
       <GoalSheet
         visible={editing}
         goal={goal}
+        campaigns={campaigns.data ?? []}
         onClose={() => setEditing(false)}
         onSaved={() => {
           notify('Goal saved', 'success')

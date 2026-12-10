@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   allowedPriorities,
+  joinableCampaigns,
   campaignForm,
   campaignPayload,
   campaignPeriod,
@@ -244,9 +245,24 @@ describe('allowedPriorities', () => {
   it("keeps a campaign's A goal A and its other goals B or C", () => {
     expect(allowedPriorities(null, null)).toEqual(['A', 'B', 'C'])
     expect(allowedPriorities(null, 4)).toEqual(['B', 'C'])
-    expect(allowedPriorities(goal({ campaign_id: 4, priority: 'A' }), null)).toEqual(['A'])
-    expect(allowedPriorities(goal({ campaign_id: 4, priority: 'C' }), null)).toEqual(['B', 'C'])
+    expect(allowedPriorities(goal({ campaign_id: 4, priority: 'A' }), 4)).toEqual(['A'])
+    expect(allowedPriorities(goal({ campaign_id: 4, priority: 'C' }), 4)).toEqual(['B', 'C'])
+    // Taken out of its campaign, it may be any
+    expect(allowedPriorities(goal({ campaign_id: 4, priority: 'C' }), null)).toEqual(['A', 'B', 'C'])
     expect(allowedPriorities(goal({ campaign_id: null, priority: 'B' }), null)).toEqual(['A', 'B', 'C'])
+  })
+})
+
+describe('joinableCampaigns', () => {
+  const spring = { id: 1, start_date: '2026-01-05', end_date: '2026-04-12' }
+  const autumn = { id: 2, start_date: '2026-06-01', end_date: '2026-09-27' }
+  it('offers B and C goals the campaigns whose period holds their date', () => {
+    expect(joinableCampaigns({ priority: 'B', date: '2026-03-01' }, [spring, autumn])).toEqual([spring])
+    expect(joinableCampaigns({ priority: 'C', date: '2026-05-01' }, [spring, autumn])).toEqual([])
+    expect(joinableCampaigns({ priority: 'A', date: '2026-03-01' }, [spring, autumn])).toEqual([])
+    // A PR goal without a deadline may join any; a goal keeps its own campaign
+    expect(joinableCampaigns({ priority: 'C', date: null }, [spring, autumn])).toEqual([spring, autumn])
+    expect(joinableCampaigns({ priority: 'B', date: '2025-12-01', campaignId: 1 }, [spring, autumn])).toEqual([spring])
   })
 })
 

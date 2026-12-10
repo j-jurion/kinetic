@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button, Chip, Dialog, DialogContent, InputAdornment, List, ListItemButton, ListItemText, MenuItem, TextField } from '@mui/material'
 import { api, qs } from '../lib/api'
 import { DateField } from './DateField'
-import { SPORTS, distanceLabel, formatDate, sportLabel } from '@kinetic/shared/format'
+import { SPORTS, distanceLabel, formatDate, parseDateInput, sportLabel } from '@kinetic/shared/format'
 import { chanceText, pickedLength, suggestCampaignLength } from '@kinetic/shared/campaignSchemes'
 import { methodFor } from '@kinetic/shared/predictionMethods'
 import { usePredictionChoice, useTandaEffect } from './MethodPicker'
@@ -11,6 +11,7 @@ import { effortSport } from '@kinetic/shared/campaignTools'
 import { canSuggest } from '@kinetic/shared/suggestedWeek'
 import {
   allowedPriorities,
+  joinableCampaigns,
   GOAL_KIND_LABELS,
   PRIORITY_LABELS,
   PR_DISTANCES,
@@ -43,12 +44,14 @@ interface GoalDialogProps {
   goal: Goal | null
   /** The campaign a new goal goes in, as a B or C goal. */
   campaignId?: number | null
+  /** Campaigns a B or C goal may join (those whose period holds its date are offered). */
+  campaigns?: Campaign[]
   onClose: () => void
   onSaved: (goal: Goal) => void
 }
 
 /** Set or edit a goal: a race in a target time, or a PR. */
-export function GoalDialog({ open, goal, campaignId = null, onClose, onSaved }: GoalDialogProps) {
+export function GoalDialog({ open, goal, campaignId = null, campaigns, onClose, onSaved }: GoalDialogProps) {
   const notify = useNotify()
   const [form, setForm] = useState<GoalForm>(goalForm(null))
   const [saving, setSaving] = useState(false)
@@ -64,7 +67,12 @@ export function GoalDialog({ open, goal, campaignId = null, onClose, onSaved }: 
   const sports = isPr ? Object.keys(PR_DISTANCES) : SPORTS
   const meters = parseDistanceInput(form.distance, form.sport)
   const targetInvalid = invalidTime(form.target)
-  const priorities = allowedPriorities(goal, campaignId)
+  // Campaigns a B or C goal may join: those whose period holds its date
+  const isoDate = parseDateInput(form.date)?.slice(0, 10) ?? null
+  const joinable = campaigns ? joinableCampaigns({ priority: form.priority, date: isoDate, campaignId: goal?.campaign_id }, campaigns) : []
+  // Without a list (a goal set within a campaign) the campaign stays as given
+  const chosenCampaign = !campaigns ? form.campaignId : joinable.some((c) => String(c.id) === form.campaignId) ? form.campaignId : ''
+  const priorities = allowedPriorities(goal, chosenCampaign ? Number(chosenCampaign) : null)
 
   const setKind = (kind: GoalKind) =>
     setForm((f) => {
@@ -78,7 +86,7 @@ export function GoalDialog({ open, goal, campaignId = null, onClose, onSaved }: 
     })
 
   const save = async () => {
-    const result = goalPayload(form)
+    const result = goalPayload({ ...form, campaignId: chosenCampaign })
     if ('error' in result) {
       notify(result.error, 'error')
       return
@@ -223,6 +231,29 @@ export function GoalDialog({ open, goal, campaignId = null, onClose, onSaved }: 
         {!isPr && (
           <TextField label="Location (optional)" value={form.location} onChange={(e) => set('location', e.target.value)} className="w-full" />
         )}
+        {campaigns && form.priority !== 'A' && (
+          <TextField
+            select
+            label="Campaign"
+            value={chosenCampaign}
+            onChange={(e) => set('campaignId', e.target.value)}
+            className="w-full"
+            disabled={!joinable.length}
+            helperText={
+              joinable.length
+                ? 'A B or C goal can join a campaign whose period holds its date.'
+                : 'No campaign runs on this date. A campaign starts from its A goal.'
+            }
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+          >
+            <MenuItem value="">No campaign</MenuItem>
+            {joinable.map((c) => (
+              <MenuItem key={c.id} value={String(c.id)}>
+                {c.name} · {formatDate(c.start_date)} – {formatDate(c.end_date)}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
         <TextField label="Notes" value={form.notes} onChange={(e) => set('notes', e.target.value)} multiline minRows={2} className="w-full" />
         <div className="row justify-end gap-2 w-full">
           <Button color="inherit" onClick={onClose}>
@@ -294,7 +325,10 @@ export function CampaignDialog({ open, campaign, goal = null, onClose, onSaved }
 
   useEffect(() => {
     if (!open) return
-    setForm(campaignForm(campaign, goal))
+    const f = campaignForm(campaign, goal)
+    // A campaign ends on its A goal's date
+    const goalDay = (campaign ? mainGoal(campaign.goals) : goal)?.date
+    setForm(goalDay ? { ...f, end: formatDate(goalDay) } : f)
     setDatesTouched(!!campaign)
     setPick(null)
   }, [open, campaign, goal])
@@ -398,9 +432,17 @@ export function CampaignDialog({ open, campaign, goal = null, onClose, onSaved }
             )}
           </div>
         )}
-        <div className="row no-wrap w-full gap-3">
+        <div className="row no-wrap w-full gap-3 items-center">
           <DateField label="First day" value={form.start} onChange={setDate('start')} className="flex-1" />
-          <DateField label="Last day" value={form.end} onChange={setDate('end')} className="flex-1" />
+          {main?.date ? (
+            <div className="column gap-0 flex-1">
+              <span className="text-caption text-grey-6">Last day</span>
+              <span className="text-body1">{formatDate(main.date)}, race day</span>
+              <span className="text-caption text-grey-6">Moves with the goal&apos;s date</span>
+            </div>
+          ) : (
+            <DateField label="Last day" value={form.end} onChange={setDate('end')} className="flex-1" />
+          )}
         </div>
         <TextField label="Notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} multiline minRows={2} className="w-full" />
         <div className="row justify-end gap-2 w-full">
@@ -416,10 +458,7 @@ export function CampaignDialog({ open, campaign, goal = null, onClose, onSaved }
   )
 }
 
-/**
- * Link a goal without a campaign to a campaign, as one of its B or C goals (an A goal becomes
- * B: the campaign keeps the goal it trains for).
- */
+/** Link a B or C goal without a campaign, dated within its period, to a campaign. */
 export function LinkGoalDialog({
   open,
   campaign,
@@ -435,10 +474,15 @@ export function LinkGoalDialog({
   onLinked: () => void
 }) {
   const notify = useNotify()
-  const free = goals.filter((g) => g.campaign_id === null && (g.status === 'upcoming' || g.status === 'awaiting'))
+  const free = goals.filter(
+    (g) =>
+      g.campaign_id === null &&
+      (g.status === 'upcoming' || g.status === 'awaiting') &&
+      joinableCampaigns({ priority: g.priority, date: g.date }, [campaign]).length > 0,
+  )
   const link = async (g: Goal) => {
     try {
-      await api.patch(`/goals/${g.id}`, { campaign_id: campaign.id, ...(g.priority === 'A' ? { priority: 'B' } : {}) })
+      await api.patch(`/goals/${g.id}`, { campaign_id: campaign.id })
       onClose()
       onLinked()
     } catch (error) {
@@ -450,21 +494,22 @@ export function LinkGoalDialog({
       <DialogContent className="column gap-2" sx={DIALOG_SX}>
         <div className="text-h6">Link a goal</div>
         <div className="text-body2 text-grey-6">
-          A goal without a campaign joins {campaign.name} as a B or C goal: a race on the way, or a record to chase.
+          B and C goals without a campaign, dated within {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}, can join{' '}
+          {campaign.name}: a race on the way, or a record to chase.
         </div>
         {free.length ? (
           <List dense className="w-full">
             {free.map((g) => (
               <ListItemButton key={g.id} onClick={() => link(g)}>
                 <ListItemText
-                  primary={`${g.name}${g.priority === 'A' ? ' (becomes B)' : ` (${g.priority})`}`}
+                  primary={`${g.name} (${g.priority})`}
                   secondary={goalSummary(g) || sportLabel(g.sport)}
                 />
               </ListItemButton>
             ))}
           </List>
         ) : (
-          <div className="text-body2 text-grey-6">Every goal ahead is in a campaign already. Add a new goal instead.</div>
+          <div className="text-body2 text-grey-6">No B or C goal without a campaign falls in this period. Add a new goal instead.</div>
         )}
         <div className="row justify-end w-full">
           <Button color="inherit" onClick={onClose}>
