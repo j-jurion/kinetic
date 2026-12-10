@@ -48,8 +48,8 @@ interface Props {
   link?: boolean
   onEdit?: () => void
   onDelete?: () => void
-  /** Offered for a goal without a campaign. */
-  onStartCampaign?: () => void
+  /** Takes a B or C goal out of its campaign. */
+  onUnlink?: () => void
   /** Activities that could be the race of a race goal waiting for one. */
   raceChoices?: Activity[]
   onLinkRace?: (activityId: number) => void
@@ -61,7 +61,7 @@ interface Props {
 }
 
 /** A goal with its target, countdown or result, and what can be done with it. */
-export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onStartCampaign, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
+export function GoalCard({ goal, showCampaign, link, onUnlink, onEdit, onDelete, raceChoices, onLinkRace, onUnlinkRace, friends, onPaceBand }: Props) {
   const pace = targetPace(goal)
   const margin = targetMargin(goal)
   const days = goal.date ? daysUntil(goal.date) : null
@@ -94,7 +94,7 @@ export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onStartCa
           </div>
           {summary && <div className="text-caption text-grey-6">{summary}</div>}
           {showCampaign && goal.campaign_id !== null && (
-            <Link to={page} className="text-caption goal-campaign-link">
+            <Link to={`/campaigns/${goal.campaign_id}`} className="text-caption goal-campaign-link">
               <Icon name="route" size={14} /> {goal.campaign_name}
             </Link>
           )}
@@ -109,6 +109,13 @@ export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onStartCa
             <Tooltip title="Pace band">
               <IconButton size="small" onClick={onPaceBand} aria-label={`Pace band for ${goal.name}`}>
                 <Icon name="speed" size={18} />
+              </IconButton>
+            </Tooltip>
+          )}
+          {onUnlink && (
+            <Tooltip title="Take it out of the campaign">
+              <IconButton size="small" onClick={onUnlink} aria-label={`Take ${goal.name} out of the campaign`}>
+                <Icon name="link_off" size={18} />
               </IconButton>
             </Tooltip>
           )}
@@ -206,11 +213,6 @@ export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onStartCa
             </span>
           )}
         </div>
-      )}
-      {onStartCampaign && goal.campaign_id === null && open && (
-        <Button size="small" startIcon={<Icon name="route" size={18} />} onClick={onStartCampaign}>
-          Start a campaign towards it
-        </Button>
       )}
     </div>
   )

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@mui/material'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { goalsLoadError, goalSummary } from '@kinetic/shared/goals'
-import type { Campaign, Goal } from '@kinetic/shared/types'
+import type { Goal } from '@kinetic/shared/types'
 import { EmptyCard, LoadFailed } from '../components/fields'
 import { CampaignDialog, ConfirmDialog, GoalDialog } from '../components/GoalDialogs'
 import { GoalCard } from '../components/goals/GoalCard'
@@ -14,12 +14,11 @@ import { useNotify } from '../components/Notify'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
 import { PageLoading } from '../components/PageLoading'
 import { useLatestRequest } from '../lib/useLatestRequest'
-import { CampaignView } from './Campaign'
 import '../styles/goals.css'
 
 /**
- * A goal's page: the goal in front and, below it, the campaign that trains towards it (the
- * campaign's own page), or the offer to start one.
+ * A goal: the page of its campaign (which has its A goal in front), or, without a campaign, the
+ * goal with the offer to start one: an empty campaign page.
  */
 export function GoalPage() {
   const { id } = useParams()
@@ -51,7 +50,7 @@ export function GoalPage() {
   if (missing) return <EmptyCard icon="flag">This goal does not exist (any more).</EmptyCard>
   if (error && !goal) return <LoadFailed message={error} onRetry={load} />
   if (!goal || goal.id !== Number(id)) return <PageLoading />
-  if (goal.campaign_id !== null) return <CampaignView key={goal.campaign_id} id={goal.campaign_id} goalId={goal.id} onChanged={load} />
+  if (goal.campaign_id !== null) return <Navigate to={`/campaigns/${goal.campaign_id}`} replace />
   return <GoalWithoutCampaign goal={goal} onChanged={load} onDeleted={() => navigate('/goals')} notify={notify} />
 }
 
@@ -67,22 +66,16 @@ function GoalWithoutCampaign({
   onDeleted: () => void
   notify: ReturnType<typeof useNotify>
 }) {
-  const [goals, setGoals] = useState<Goal[]>([])
-  const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [editing, setEditing] = useState(false)
   const [starting, setStarting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [paceBand, setPaceBand] = useState(false)
   const friends = useGoalFriends()
-  useEffect(() => {
-    api.get<Goal[]>('/goals').then(setGoals).catch(() => {})
-    api.get<Campaign[]>('/campaigns').then(setCampaigns).catch(() => {})
-  }, [goal])
   const open = goal.status === 'upcoming' || goal.status === 'awaiting'
 
   return (
     <>
-      <PageHeader icon="sports_score" kicker={`Goal · ${goal.kind === 'pr' ? 'Personal record' : 'Race'}`} title={goal.name} subtitle={goalSummary(goal) || undefined}>
+      <PageHeader icon="sports_score" kicker={`Campaign · ${goal.kind === 'pr' ? 'Personal record' : 'Race'}`} title={goal.name} subtitle={goalSummary(goal) || undefined}>
         <Button variant="outlined" startIcon={<Icon name="edit" size={18} />} onClick={() => setEditing(true)}>
           Edit goal
         </Button>
@@ -114,7 +107,6 @@ function GoalWithoutCampaign({
       <GoalDialog
         open={editing}
         goal={goal}
-        campaigns={campaigns}
         onClose={() => setEditing(false)}
         onSaved={() => {
           notify('Goal saved', 'success')
@@ -124,7 +116,6 @@ function GoalWithoutCampaign({
       <CampaignDialog
         open={starting}
         campaign={null}
-        goals={goals}
         goal={goal}
         onClose={() => setStarting(false)}
         onSaved={(saved) => {

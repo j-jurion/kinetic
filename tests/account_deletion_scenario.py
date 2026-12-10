@@ -82,7 +82,7 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     assert client.delete(f"/api/goals/{other['id']}/activity", headers=origin).status_code == 200
     campaign = post(
         "/api/campaigns",
-        {"start_date": "2025-12-01", "end_date": "2026-01-01", "goal_ids": [goal["id"]]},
+        {"start_date": "2025-12-01", "end_date": "2026-01-01", "goal_id": goal["id"]},
     ).json()
     assert client.put(
         f"/api/campaigns/{campaign['id']}/exclusions/{run['id']}", headers=origin
