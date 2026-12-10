@@ -3,7 +3,6 @@
 // follow it. The same as web/src/components/goals/Schemes.tsx.
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
-import { formatDate } from '@kinetic/shared/format'
 import { formatTimeInput } from '@kinetic/shared/time'
 import { effortSport, PHASE_COLORS } from '@kinetic/shared/campaignTools'
 import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, hardText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/campaignSchemes'
@@ -58,12 +57,14 @@ function WeekBars({ weeks, scale }: { weeks: SchemeWeek[]; scale: number }) {
 }
 
 /** One scheme: its projection against the target, its weeks and what it asks. */
-function SchemeCard({ s, target, chosen, saving, onChoose, scale, day }: {
+function SchemeCard({ s, target, chosen, muted, saving, onChoose, scale, day }: {
   s: SuggestedScheme
   /** The day trained for, in words: race day or the deadline. */
   day: string
   target: number | null
   chosen: boolean
+  /** Another scheme is chosen: this one is shown toned down. */
+  muted: boolean
   saving: boolean
   onChoose?: () => void
   /** The biggest week of the schemes shown, for the bars. */
@@ -76,7 +77,7 @@ function SchemeCard({ s, target, chosen, saving, onChoose, scale, day }: {
     <Card
       style={{
         gap: 8,
-        ...(chosen ? { borderColor: c.primary, borderWidth: 2 } : {}),
+        ...(muted ? { opacity: 0.55 } : {}),
         borderTopWidth: 5,
         borderTopColor: SCHEME_COLORS[s.scheme.key],
       }}
@@ -128,7 +129,6 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   const { data: efforts, error: effortsError } = useApi<BestEffortRow[]>(
     suggestible ? `/best-efforts?sport=${encodeURIComponent(effortSport(main!.sport))}` : null,
   )
-  const [changing, setChanging] = useState(false)
   const [saving, setSaving] = useState(false)
   const loaded = !!overview && (!!efforts || !!effortsError)
   const methods = useMemo(
@@ -159,7 +159,6 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
     setSaving(true)
     try {
       await api.patch(`/campaigns/${campaign.id}`, { scheme })
-      setChanging(false)
       notify(scheme ? 'The weekly suggestions follow this scheme now' : 'The weekly suggestions follow your recent training again', 'success')
       onChanged()
     } catch (e) {
@@ -174,32 +173,21 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   // The bars of all schemes on one scale, so their weekly distances compare
   const scale = Math.max(1, ...(suggestions?.schemes ?? []).flatMap((x) => x.weeks.map((w) => w.meters)))
   const { chosen } = suggestions
-  if (chosen && !changing) {
-    return (
-      <>
-        <SectionHeading icon="alt_route" title="Scheme" />
-        {picker}
-        <SchemeCard day={day} s={chosen} target={target} chosen saving={saving} scale={scale} />
-        <Caption>
-          The weekly suggestions follow this scheme. It was played out from your running of the last weeks ({kmText(suggestions.baselineMeters)} a
-          week) to {main!.name}
-          {main!.date ? ` on ${formatDate(main!.date)}` : ''}. {suggestions.calibration ? calibrationText(suggestions.calibration) : ''}
-        </Caption>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button title="Change scheme" variant="outlined" onPress={() => setChanging(true)} />
-          <Button title="Stop following it" variant="text" disabled={saving} onPress={() => save(null)} />
-        </View>
-      </>
-    )
-  }
-
-  const reachable = suggestions.schemes.some((s) => s.verdict === 'on_track')
+  // The three suggestions; the chosen scheme in front when it is none of them (played out anew)
+  const following = !!campaign.scheme
+  const matched = suggestions.schemes.some((x) => sameScheme(x.scheme, campaign.scheme))
+  const cards = chosen && !matched ? [chosen, ...suggestions.schemes] : suggestions.schemes
+  const reachable = suggestions.schemes.some((x) => x.verdict === 'on_track')
   return (
     <>
       <SectionHeading
         icon="alt_route"
-        title={campaign.scheme ? 'Change scheme' : 'Choose a scheme'}
-        caption={`Played out week by week from your running lately (${kmText(suggestions.baselineMeters)} a week) to ${day}: a guide, not a promise.`}
+        title={following ? 'Scheme' : 'Choose a scheme'}
+        caption={
+          chosen
+            ? `The weekly suggestions follow ${chosen.label}: ${chosen.summary}. Pick another scheme below to change it.`
+            : `Played out week by week from your running lately (${kmText(suggestions.baselineMeters)} a week) to ${day}: a guide, not a promise.`
+        }
       />
       {picker}
       {target && !reachable && (
@@ -208,16 +196,29 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
           {suggestions.realisticSeconds ? ` A realistic target for this campaign is about ${formatTimeInput(Math.round(suggestions.realisticSeconds))}.` : ''}
         </T>
       )}
-      {suggestions.schemes.map((s) => (
-        <SchemeCard day={day} key={s.scheme.key} s={s} target={target} chosen={sameScheme(s.scheme, campaign.scheme)} saving={saving} onChoose={() => save(s.scheme)} scale={scale} />
-      ))}
+      {cards.map((x, i) => {
+        const isChosen = x === chosen || sameScheme(x.scheme, campaign.scheme)
+        return (
+          <SchemeCard
+            day={day}
+            key={`${x.scheme.key}-${i}`}
+            s={x}
+            target={target}
+            chosen={isChosen}
+            muted={following && !isChosen}
+            saving={saving}
+            onChoose={() => save(x.scheme)}
+            scale={scale}
+          />
+        )
+      })}
       <Caption>
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}
         {suggestions.searched && `${SEARCH_TEXT} `}
         {`${RANGE_TEXT} `}
         On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase.
       </Caption>
-      {campaign.scheme && <Button title="Keep the current scheme" variant="text" onPress={() => setChanging(false)} />}
+      {following && <Button title="Stop following the scheme" variant="text" disabled={saving} onPress={() => save(null)} />}
     </>
   )
 }
