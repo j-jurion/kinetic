@@ -264,6 +264,7 @@ export function CampaignPage() {
     <>
         <PageHeader
           icon="sports_score"
+          back={{ to: '/goals', label: 'Back to goals' }}
           kicker={`Campaign · ${focus.kind === 'pr' ? 'New best effort' : 'Race'} · A goal`}
           title={focus.name}
           subtitle={goalSummary(focus) || undefined}
@@ -319,7 +320,7 @@ export function CampaignPage() {
           Add a B or C goal
         </Button>
         <Button startIcon={<Icon name="link" size={18} />} onClick={() => setLinking(true)}>
-          Link a goal
+          Add an existing goal
         </Button>
       </div>
       <TuneUpRaces races={tuneUps} campaignId={campaign.id} onAdded={reload} />

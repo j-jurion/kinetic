@@ -473,11 +473,11 @@ export function LinkGoalSheet({ visible, campaign, goals, onClose, onLinked }: {
       onClose()
       onLinked()
     } catch (error) {
-      notify(`Failed to link: ${(error as Error).message}`, 'error')
+      notify(`Failed to add the goal: ${(error as Error).message}`, 'error')
     }
   }
   return (
-    <FormSheet visible={visible} title="Link a goal" onClose={onClose}>
+    <FormSheet visible={visible} title="Add an existing goal" onClose={onClose}>
       <Caption>
         B and C goals without a campaign, dated within {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}, can join {campaign.name}: a race on
         the way, or a record to chase.

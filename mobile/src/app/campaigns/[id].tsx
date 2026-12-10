@@ -291,7 +291,7 @@ export default function CampaignScreen() {
       {others.map(goalCard)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         <Button title="Add a B or C goal" icon="add" variant="text" onPress={() => setEditingGoal(null)} />
-        <Button title="Link a goal" icon="link" variant="text" onPress={() => setLinking(true)} />
+        <Button title="Add an existing goal" icon="link" variant="text" onPress={() => setLinking(true)} />
       </View>
       <TuneUpRaces races={tuneUps} campaignId={campaign.id} onAdded={reloadAll} />
       {main && canPredict(main) && period.state !== 'upcoming' && (

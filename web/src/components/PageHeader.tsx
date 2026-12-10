@@ -1,6 +1,17 @@
-import { Link } from 'react-router-dom'
+import { IconButton } from '@mui/material'
+import { Link, useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { Icon } from './icons'
+
+/** The arrow back to a page, as on the activity and gear pages. */
+function BackArrow({ to, label }: { to: string; label: string }) {
+  const navigate = useNavigate()
+  return (
+    <IconButton size="small" onClick={() => navigate(to)} aria-label={label} title={label}>
+      <Icon name="arrow_back" />
+    </IconButton>
+  )
+}
 
 /**
  * The header at the top of a page: icon badge, kicker, title, subtitle and actions on the right.
@@ -12,9 +23,12 @@ export function PageHeader({
   kicker,
   subtitle,
   variant = 'default',
+  back,
   children,
 }: {
   icon: string
+  /** A back arrow before the icon, to this page. */
+  back?: { to: string; label: string }
   title: string
   kicker?: string
   subtitle?: ReactNode
@@ -25,6 +39,7 @@ export function PageHeader({
   return (
     <header className={`page-header ${variant === 'race' ? 'page-header--race' : ''}`}>
       <div className="page-header-main">
+        {back && <BackArrow {...back} />}
         <div className="page-header-icon">
           <Icon name={icon} size={26} />
         </div>
