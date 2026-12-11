@@ -3,6 +3,11 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-11
+
+### Changed
+- A friend added to any part of a multisport event is added to the whole event and all its legs; removing them from the event removes them everywhere, removing them from a leg only from that leg ([#135](https://github.com/j-jurion/kinetic/pull/135))
+
 ## 2026-12-10
 
 ### Added
