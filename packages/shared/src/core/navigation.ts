@@ -34,7 +34,6 @@ export const NAV_SECTIONS: [string, NavItem[]][] = [
     'Account',
     [
       ['Friends', 'people', '/friends'],
-      ['Gear', 'backpack', '/gear'],
       ['Sync', 'sync', '/sync'],
     ],
   ],

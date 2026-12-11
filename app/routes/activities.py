@@ -40,7 +40,6 @@ from app.routes.races import delete_race_result_rows, race_result_dump
 from app.social.friends import friend_rows
 from app.training.badges import activity_badges, with_badges
 from app.training.campaigns import forget_activity
-from app.training.gear import apply_default_gear, require_gear
 from app.training.race_efforts import (
     effort_fields,
     is_replaced,
@@ -75,8 +74,6 @@ class ActivityCreate(BaseModel):
     calories: Optional[int] = None
     notes: Optional[str] = None
     friend_ids: Optional[list[int]] = None
-    # Omitted: the default gear of the sport; null: no gear
-    gear_id: Optional[int] = None
 
 
 class ActivityUpdate(BaseModel):
@@ -97,7 +94,6 @@ class ActivityUpdate(BaseModel):
     calories: Optional[int] = None
     notes: Optional[str] = None
     friend_ids: Optional[list[int]] = None
-    gear_id: Optional[int] = None
 
 
 # ── Activities ────────────────────────────────────────────────────────────────
@@ -110,11 +106,9 @@ def _activities_query(
     since: Optional[date] = None,
     until: Optional[date] = None,
     q: Optional[str] = None,
-    gear: Optional[int] = None,
 ):
     """The activities a list shows: without a sport filter only top-level activities (a
     multisport event stands for its legs); with one, the legs of that sport on their own.
-    ``gear`` keeps the activities (legs included) done with that gear.
     ``since`` and ``until`` keep the activities from and to those days, both included, and
     ``q`` those whose name or notes contain every word of it (case ignored)."""
     stmt = select(Activity)
@@ -137,11 +131,9 @@ def _activities_query(
             )
         )
     sport_types = sport_filter(sport)
-    if gear is not None:
-        stmt = stmt.where(Activity.gear_id == gear)
     if sport_types:
         stmt = stmt.where(col(Activity.sport).in_(sport_types))
-    elif gear is None:
+    else:
         stmt = stmt.where(col(Activity.parent_id).is_(None))
     return in_year(stmt, Activity.date, year)
 
@@ -163,7 +155,6 @@ def list_activities(
     since: Optional[date] = None,
     until: Optional[date] = None,
     q: Optional[str] = None,
-    gear: Optional[int] = None,
     limit: Optional[int] = Query(default=None, ge=1, le=500),
     before: Optional[str] = None,
 ) -> list[dict]:
@@ -172,14 +163,13 @@ def list_activities(
     Without a sport filter only top-level activities are listed (a multisport event stands
     for its legs); with a filter, legs of that sport are listed on their own. ``friend``
     keeps the activities that friend is tagged on, ``since`` and ``until`` those from and to
-    a day (both included), ``q`` those whose name or notes contain every word of it,
-    ``gear`` those done with that gear (multisport legs included).
+    a day (both included) and ``q`` those whose name or notes contain every word of it.
 
     Without ``limit`` every activity is listed. With it, a page of at most ``limit``; the next
     page starts after the last one: pass its date and id as ``before="<date>,<id>"``.
     """
     with Session(engine) as session:
-        stmt = _activities_query(sport, year, friend, since, until, q, gear)
+        stmt = _activities_query(sport, year, friend, since, until, q)
         if before is not None:
             when, activity_id = _parse_cursor(before)
             stmt = stmt.where(
@@ -208,13 +198,12 @@ def activity_totals(
     since: Optional[date] = None,
     until: Optional[date] = None,
     q: Optional[str] = None,
-    gear: Optional[int] = None,
 ) -> dict:
     """Count, distance, time and climbing of the activities ``/activities`` lists with the same
     filters, so a paged list can show the totals of all of them. A multisport leg counts only
     when its event is not listed as well."""
     with Session(engine) as session:
-        listed = _activities_query(sport, year, friend, since, until, q, gear).subquery()
+        listed = _activities_query(sport, year, friend, since, until, q).subquery()
         row = session.exec(
             select(
                 func.count(listed.c.id),
@@ -255,11 +244,8 @@ def _set_activity_friends(session, activity_id: int, friend_ids: list[int]) -> N
 @router.post("/activities", status_code=201)
 def create_activity(data: ActivityCreate) -> dict:
     with Session(engine) as session:
-        require_gear(session, data.gear_id)
         activity = Activity(**data.model_dump(exclude={"friend_ids"}))
         session.add(activity)
-        if "gear_id" not in data.model_fields_set:
-            apply_default_gear(session, [activity])
         session.commit()
         session.refresh(activity)
         if data.friend_ids is not None:
@@ -279,8 +265,6 @@ def get_activity(activity_id: int) -> dict:
 def update_activity(activity_id: int, data: ActivityUpdate) -> dict:
     with Session(engine) as session:
         activity = fetch_activity(session, activity_id)
-        if "gear_id" in data.model_fields_set:
-            require_gear(session, data.gear_id)
         for key, value in data.model_dump(exclude_unset=True, exclude={"friend_ids"}).items():
             setattr(activity, key, value)
         # Race results belong to races only: untagging a race drops its result
@@ -362,17 +346,15 @@ async def import_activity_file(
     name: Optional[str] = Form(None),
     activity_type: Optional[str] = Form(None),
     description: Optional[str] = Form(None),
-    gear: Optional[str] = Form(None),
     since: Optional[str] = Form(None),
     until: Optional[str] = Form(None),
 ) -> dict:
     """One activity file from a Strava export (or any .fit/.gpx/.tcx, optionally gzipped).
 
-    The name, type, description and gear come from the export's activities.csv. Returns
+    The name, type and description come from the export's activities.csv. Returns
     ``{"status": "imported", "activity": {...}}`` or ``{"status": "skipped"}`` when an
-    activity of the same sport already starts within a minute of it (which then gets the
-    gear if it has none), or when it starts before ``since`` or at/after ``until`` (ISO 8601
-    moments, both optional).
+    activity of the same sport already starts within a minute of it, or when it starts before
+    ``since`` or at/after ``until`` (ISO 8601 moments, both optional).
     """
     filename = file.filename or ""
     try:
@@ -384,7 +366,7 @@ async def import_activity_file(
         raise HTTPException(status_code=413, detail="File is too large")
     try:
         result = await run_in_thread(
-            strava.import_file, filename, content, name, activity_type, description, window, gear
+            strava.import_file, filename, content, name, activity_type, description, window
         )
     except Exception as exc:
         message = public_message(exc, "it is not a readable activity", "File import failed")
