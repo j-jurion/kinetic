@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from app.core.formatting import DATE_FORMAT
-from app.core.models import Activity, ActivityKind, BestEffort, Lap, SportType
+from app.core.models import Activity, ActivityKind, BestEffort, Lap, SportType, SwimLocation
 
 _SEMICIRCLES_TO_DEG = 180.0 / (2**31)
 
@@ -106,6 +106,28 @@ def resolve_sport(sport_raw: Optional[str], sub_sport_raw: Optional[str] = None)
     if refined:
         return refined
     return SPORT_MAP.get(sport, SportType.other)
+
+
+def swim_details(session: dict) -> tuple[Optional[str], Optional[float]]:
+    """Where a FIT session swam (a SwimLocation value) and the pool's length in metres.
+
+    Garmin tags pool swims ``lap_swimming`` with the pool's length and open-water swims
+    ``open_water``; a swim with a pool length but no such tag was in a pool too. Anything else
+    is unknown. (None, None) for a session that is not a swim.
+    """
+    sport = str(session.get("sport") or "").lower()
+    sub_sport = str(session.get("sub_sport") or "").lower()
+    if resolve_sport(sport, sub_sport) != SportType.swimming:
+        return None, None
+    raw_length = session.get("pool_length")
+    pool_length = (
+        float(raw_length) if isinstance(raw_length, (int, float)) and raw_length > 0 else None
+    )
+    if sub_sport == "open_water" or "open_water" in sport:
+        return SwimLocation.open_water.value, None
+    if sub_sport == "lap_swimming" or pool_length is not None:
+        return SwimLocation.pool.value, pool_length
+    return SwimLocation.unknown.value, None
 
 
 def _safe_val(record: dict, key: str) -> Optional[float | int | str | datetime]:
@@ -235,6 +257,7 @@ def _build_single_activity(
         calories=int(calories) if calories is not None else None,
         fit_file_path=str(fit_path),
     )
+    activity.swim_location, activity.pool_length_meters = swim_details(session_data)
 
     laps: list[Lap] = []
     for i, lr in enumerate(lap_records):
@@ -389,6 +412,7 @@ def _build_multisport(
             calories=int(session["total_calories"]) if session.get("total_calories") else None,
             fit_file_path=str(fit_path),
         )
+        child.swim_location, child.pool_length_meters = swim_details(session)
 
         # Partition GPS points by session time window
         if start_time:

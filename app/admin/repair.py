@@ -13,9 +13,13 @@ that arrived in one batch after a pause) as covered ground, which gave best effo
 
 Earlier versions also let any activity have a race result. Only races have one now, so
 ``repair_race_results_without_race`` tags the activities that already have one as races.
+
+Earlier versions did not keep whether a swim was in a pool or in open water, nor the pool's
+length. ``repair_swim_locations`` reads them from the FIT file of every swim without them.
 """
 
 import re
+from typing import Optional
 
 from loguru import logger
 from sqlalchemy import func
@@ -32,9 +36,11 @@ from app.core.models import (
     RaceResult,
     RaceResultSplit,
     SportType,
+    SwimLocation,
 )
 from app.core.ownership import current_owner
-from app.fit.fit_parser import MAX_EFFORT_SPEED_MS, parse_fit_file
+from app.fit.fit_parser import MAX_EFFORT_SPEED_MS, parse_fit_file, resolve_sport, swim_details
+from app.fit.fit_summary import file_summaries
 from app.fit.streams import fit_path_for
 
 MULTISPORT = (SportType.triathlon, SportType.duathlon, SportType.multisport)
@@ -253,3 +259,54 @@ def repair_race_results_without_race() -> int:
     if activities:
         logger.info("Tagged {} activities with a race result as races", len(activities))
     return len(activities)
+
+
+def _swim_session(sessions: list[dict]) -> Optional[dict]:
+    """The swim of a file's sessions: the only session, or the first swim of a multisport file."""
+    swims = [
+        s
+        for s in sessions
+        if resolve_sport(s.get("sport"), s.get("sub_sport")) == SportType.swimming
+    ]
+    return swims[0] if swims else None
+
+
+def swim_location_from_file(activity: Activity) -> tuple[str, Optional[float]]:
+    """Where a stored swim was and its pool length, from its FIT file; unknown without one."""
+    path = fit_path_for(activity.fit_file_path)
+    if path is None:
+        return SwimLocation.unknown.value, None
+    sessions, _ = file_summaries(path)
+    swim = _swim_session(sessions)
+    if swim is None:
+        return SwimLocation.unknown.value, None
+    location, length = swim_details(swim)
+    return location or SwimLocation.unknown.value, length
+
+
+def repair_swim_locations() -> int:
+    """Fill in where every swim (multisport legs included) of every account was, and its pool
+    length, from its FIT file; returns how many swims were looked at. Swims already done are
+    skipped, so this reads each file once."""
+    with Session(engine) as session:
+        ids = session.exec(
+            select(Activity.id)
+            .where(Activity.sport == SportType.swimming)
+            .where(col(Activity.swim_location).is_(None))
+        ).all()
+    for activity_id in ids:
+        with Session(engine) as session:
+            activity = session.get(Activity, activity_id)
+            if activity is None:
+                continue
+            try:
+                location, length = swim_location_from_file(activity)
+            except Exception:
+                logger.exception("Could not read where swim {} was", activity_id)
+                location, length = SwimLocation.unknown.value, None
+            activity.swim_location, activity.pool_length_meters = location, length
+            session.add(activity)
+            session.commit()
+    if ids:
+        logger.info("Filled in where {} swims were", len(ids))
+    return len(ids)
