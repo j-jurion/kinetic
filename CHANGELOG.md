@@ -11,6 +11,9 @@ Each entry links to its pull request.
 ### Changed
 - Friends of a multisport event are added and removed on the main activity only, and go to all its legs; the legs show them without editing ([#135](https://github.com/j-jurion/kinetic/pull/135))
 
+### Removed
+- Gear: the Gear pages, the gear picker and card on activities, and gear import from Strava and Garmin; existing gear is deleted from the database ([#136](https://github.com/j-jurion/kinetic/pull/136))
+
 ## 2026-12-10
 
 ### Added

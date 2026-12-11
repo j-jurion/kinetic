@@ -304,18 +304,6 @@ def _naive_utc(moment: datetime) -> datetime:
     return moment
 
 
-def _gear_on_duplicate(start: datetime, sport: SportType, gear: str) -> None:
-    """Give the named gear to the activity already here that a skipped file duplicates."""
-    from app.training.gear import set_activity_gear
-
-    for activity_id in apple_health.activities_near(start, sport):
-        with Session(engine) as session:
-            activity = session.get(Activity, activity_id)
-            if activity is not None and set_activity_gear(session, activity, gear):
-                session.commit()
-                return
-
-
 def import_file(
     filename: str,
     content: bytes,
@@ -323,15 +311,11 @@ def import_file(
     activity_type: Optional[str] = None,
     description: Optional[str] = None,
     window: tuple[Optional[datetime], Optional[datetime]] = (None, None),
-    gear: Optional[str] = None,
 ) -> dict[str, Any]:
     """Import one Strava activity file; ``{"status": "imported"|"skipped", "id": ...}``.
 
     ``window`` is an optional (since, until) range in naive UTC; a file that starts before
     ``since`` or at/after ``until`` is skipped. A file without a start time is imported.
-    ``gear`` names the activity's gear (activities.csv "Activity Gear"): it is added when
-    missing and given to the activity, or to the one already here that the file duplicates,
-    unless that one has gear already.
     """
     from app.integrations.garmin_sync import import_fit_bytes
 
@@ -354,10 +338,8 @@ def import_file(
         return {"status": "skipped", "id": None}
     with _import_lock:
         if start is not None and apple_health.activity_exists_near(start, sport):
-            if gear and gear.strip():
-                _gear_on_duplicate(start, sport, gear)
             return {"status": "skipped", "id": None}
-        activity_id = import_fit_bytes(fit_bytes, name=name, gear=gear)
+        activity_id = import_fit_bytes(fit_bytes, name=name)
     description = (description or "").replace("\r\n", "\n").strip()
     if description:
         with Session(engine) as session:

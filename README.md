@@ -39,8 +39,6 @@ Activity tracking web app: a React (Vite) frontend in `web/` on top of a FastAPI
   for the campaign running now
 - Race predictor, personal-record timeline, power curve and FTP; triathlon race breakdown
 - Friends management
-- Gear (shoes, bikes, other): total distance, wear towards a replacement distance, default gear
-  per sport, retiring and removing; see [Gear](#gear)
 - Dark / light mode toggle
 
 ### Training metrics
@@ -88,22 +86,6 @@ instead, many at once. FIT files are imported as they are; GPX and TCX files are
 a FIT file (`app/integrations/strava.py`) like Apple Watch workouts. As with Apple Health, a file is skipped
 when an activity of the same sport already starts within a minute of it, so importing an export
 again, or activities that also came in from Garmin, adds nothing.
-
-### Gear
-
-The **Gear** page lists shoes, bikes and other gear with their total distance (a starting
-distance plus their activities), use, and wear towards an optional replacement distance; gear can
-be added, edited, retired and removed (its activities stay, without gear). An activity has at most
-one piece of gear, picked on its page or in its edit dialog; new activities get the default gear
-of their sport (the one active piece of gear listing that sport). Garmin's FIT files do not
-record gear, so it comes from:
-
-- **Strava exports**: `shoes.csv` and `bikes.csv` add the gear with brand, model and default
-  sports, and the *Activity Gear* column of `activities.csv` gives each activity its gear, also an
-  activity already imported from Garmin that the file duplicates (if it has no gear yet).
-- **Garmin Connect**: every sync copies the account's gear and which activities use it
-  (`app/training/gear.py`). Gear already in Kinetic keeps your edits, and activities that have gear keep
-  it, except the ones the sync just imported.
 
 ## Setup
 

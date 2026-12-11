@@ -4,14 +4,13 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, View } from 'react-native'
 import * as DocumentPicker from 'expo-document-picker'
 import { INTENSITIES, KINDS, SPORTS, kindLabel, sportLabel } from '@kinetic/shared/format/format'
-import { DEFAULT_GEAR, activityForm, activityPayload } from '@kinetic/shared/format/forms'
+import { activityForm, activityPayload } from '@kinetic/shared/format/forms'
 import type { ActivityForm } from '@kinetic/shared/format/forms'
-import type { Activity, Friend, Gear } from '@kinetic/shared/core/types'
+import type { Activity, Friend } from '@kinetic/shared/core/types'
 import { ApiError } from '@kinetic/shared/core/api'
 import { api } from '../lib/api'
-import { importStravaActivities, importStravaGear, openStravaZip, type PickedFile } from '../lib/stravaExport'
+import { importStravaActivities, openStravaZip, type PickedFile } from '../lib/stravaExport'
 import { FriendPicker } from './FriendPicker'
-import { GearSelect } from './GearSheets'
 import { Icon } from './Icon'
 import { useNotify } from './Notify'
 import { Button, Caption, Field, FormSheet, Select, T, useColors } from './ui'
@@ -28,7 +27,6 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
   const [form, setForm] = useState<ActivityForm>(() => activityForm(null))
   const [friends, setFriends] = useState<Friend[]>([])
   const [selected, setSelected] = useState<number[]>([])
-  const [gear, setGear] = useState<Gear[]>([])
   const [saving, setSaving] = useState(false)
   // A multisport leg takes its friends from the event: they are edited there
   const isLeg = !!activity?.parent_id
@@ -38,7 +36,6 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
     setForm(activityForm(activity))
     setSelected([])
     api.get<Friend[]>('/friends').then(setFriends, () => setFriends([]))
-    api.get<Gear[]>('/gear').then(setGear, () => setGear([]))
     if (activity) {
       api.get<Friend[]>(`/activities/${activity.id}/friends`).then((list) => setSelected(list.map((f) => f.id)), () => setSelected([]))
     }
@@ -101,9 +98,6 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
         {number('Avg speed (m/s)', 'avgSpeed')}
       </View>
       <Field label="Notes" value={form.notes} onChangeText={set('notes')} multiline />
-      {(gear.length > 0 || (!!form.gear && form.gear !== DEFAULT_GEAR)) && (
-        <GearSelect gear={gear} sport={form.sport} value={form.gear} withDefault={!activity} onChange={set('gear')} />
-      )}
       {!isLeg && (
         <View style={{ gap: 6 }}>
           <T muted style={{ fontSize: 11, fontWeight: '600' }}>Friends</T>
@@ -187,7 +181,6 @@ export function UploadSheet({ visible, onClose }: { visible: boolean; onClose: (
     try {
       const zip = await openStravaZip(file.uri)
       close = zip.close
-      await importStravaGear(zip.gear)
       const summary = await importStravaActivities(zip.activities, {
         range: { sinceMs: null, untilMs: null },
         onProgress: (progress) => update(key, { detail: progress.message }),
