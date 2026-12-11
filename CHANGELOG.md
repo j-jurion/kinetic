@@ -7,6 +7,7 @@ Each entry links to its pull request.
 
 ### Added
 - An activity calendar on the dashboard: the current month with a sport-coloured icon for each activity on its day, the month's totals, and arrows to look back at earlier months ([#137](https://github.com/j-jurion/kinetic/pull/137))
+- Goals and training campaigns in the dashboard calendar: goals flagged on their date in their priority's colour, campaigns as bars along the days they run ([#137](https://github.com/j-jurion/kinetic/pull/137))
 
 ### Changed
 - Friends of a multisport event are added and removed on the main activity only, and go to all its legs; the legs show them without editing ([#135](https://github.com/j-jurion/kinetic/pull/135))
