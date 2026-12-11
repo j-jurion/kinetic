@@ -23,6 +23,7 @@ from sqlmodel import Session, col, select
 from app.core.database import engine
 from app.core.models import Activity, ActivityFriend, Friend, SportType, TogetherDismissal
 from app.core.ownership import UserSession, current_owner
+from app.core.queries import multisport_event_ids
 
 router = APIRouter()
 
@@ -205,13 +206,10 @@ def list_together() -> list[dict]:
 
 @router.post("/friends/together/confirm", status_code=204)
 def confirm_together(answer: TogetherAnswer) -> None:
-    """Tag the friend on the activity, and on its multisport legs."""
-    _check_owned(answer)
+    """Tag the friend on the activity's whole multisport event (or on the activity alone)."""
+    activity = _check_owned(answer)
     with UserSession(engine) as session:
-        ids = [answer.activity_id] + list(
-            session.exec(select(Activity.id).where(Activity.parent_id == answer.activity_id)).all()
-        )
-        for activity_id in ids:
+        for activity_id in multisport_event_ids(session, activity):
             if not session.get(ActivityFriend, (activity_id, answer.friend_id)):
                 session.add(ActivityFriend(activity_id=activity_id, friend_id=answer.friend_id))
         session.commit()

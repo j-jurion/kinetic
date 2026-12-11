@@ -30,6 +30,8 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
   const [selected, setSelected] = useState<number[]>([])
   const [gear, setGear] = useState<Gear[]>([])
   const [saving, setSaving] = useState(false)
+  // A multisport leg takes its friends from the event: they are edited there
+  const isLeg = !!activity?.parent_id
 
   useEffect(() => {
     if (!visible) return
@@ -44,7 +46,7 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
 
   const set = (key: keyof ActivityForm) => (value: string) => setForm((f) => ({ ...f, [key]: value }))
   const save = async () => {
-    const result = activityPayload(form, friends.length ? selected : null)
+    const result = activityPayload(form, friends.length && !isLeg ? selected : null)
     if ('error' in result) {
       notify(result.error, 'error')
       return
@@ -102,18 +104,20 @@ export function ActivityEditSheet({ visible, activity, onClose, onSaved }: {
       {(gear.length > 0 || (!!form.gear && form.gear !== DEFAULT_GEAR)) && (
         <GearSelect gear={gear} sport={form.sport} value={form.gear} withDefault={!activity} onChange={set('gear')} />
       )}
-      <View style={{ gap: 6 }}>
-        <T muted style={{ fontSize: 11, fontWeight: '600' }}>Friends</T>
-        <FriendPicker
-          friends={friends}
-          selected={selected}
-          onToggle={(f) => setSelected((list) => (list.includes(f.id) ? list.filter((id) => id !== f.id) : [...list, f.id]))}
-          onCreated={(f) => {
-            setFriends((all) => [...all, f])
-            setSelected((list) => [...list, f.id])
-          }}
-        />
-      </View>
+      {!isLeg && (
+        <View style={{ gap: 6 }}>
+          <T muted style={{ fontSize: 11, fontWeight: '600' }}>Friends</T>
+          <FriendPicker
+            friends={friends}
+            selected={selected}
+            onToggle={(f) => setSelected((list) => (list.includes(f.id) ? list.filter((id) => id !== f.id) : [...list, f.id]))}
+            onCreated={(f) => {
+              setFriends((all) => [...all, f])
+              setSelected((list) => [...list, f.id])
+            }}
+          />
+        </View>
+      )}
     </FormSheet>
   )
 }

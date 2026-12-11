@@ -32,6 +32,8 @@ interface EditProps {
 export function ActivityEditDialog({ open, activity, onClose, onSaved }: EditProps) {
   const notify = useNotify()
   const isEdit = activity !== null
+  // A multisport leg takes its friends from the event: they are edited there
+  const isLeg = !!activity?.parent_id
   const [form, setForm] = useState<Record<string, string>>({})
   const [friends, setFriends] = useState<Friend[]>([])
   const [selected, setSelected] = useState<Friend[]>([])
@@ -54,7 +56,7 @@ export function ActivityEditDialog({ open, activity, onClose, onSaved }: EditPro
     setForm((f) => ({ ...f, [key]: e.target.value }))
 
   const save = async () => {
-    const result = activityPayload(form as ActivityForm, friends.length ? selected.map((f) => f.id) : null)
+    const result = activityPayload(form as ActivityForm, friends.length && !isLeg ? selected.map((f) => f.id) : null)
     if ('error' in result) {
       notify(result.error, 'error')
       return
@@ -155,14 +157,16 @@ export function ActivityEditDialog({ open, activity, onClose, onSaved }: EditPro
             className="w-full"
           />
         )}
-        <FriendPicker
-          className="w-full"
-          friends={friends}
-          value={selected}
-          onChange={setSelected}
-          onCreated={(friend) => setFriends((all) => [...all, friend])}
-          placeholder={selected.length ? '' : 'Type a name to add someone new'}
-        />
+        {!isLeg && (
+          <FriendPicker
+            className="w-full"
+            friends={friends}
+            value={selected}
+            onChange={setSelected}
+            onCreated={(friend) => setFriends((all) => [...all, friend])}
+            placeholder={selected.length ? '' : 'Type a name to add someone new'}
+          />
+        )}
         <div className="row justify-end gap-2 q-mt-md w-full">
           <Button color="inherit" onClick={onClose}>Cancel</Button>
           <Button variant="contained" onClick={save} disabled={saving}>
