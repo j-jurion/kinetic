@@ -23,6 +23,7 @@ import {
   withPowerCurve,
 } from '../../src/training/performance'
 import { availablePowerSports, pickPowerSport, wattsPerKg } from '../../src/training/powerStats'
+import { SPORT_COLORS } from '../../src/format/format'
 import type { MultisportEvent, RaceRow } from '../../src/core/types'
 import { activity, at, bestEffort as be, trainingActivity as ta } from '../factories'
 
@@ -173,12 +174,13 @@ describe('multisport breakdown', () => {
     expect(isTransition('Run')).toBe(false)
   })
 
-  it('colours repeated disciplines lighter the second time', () => {
+  it('colours each discipline in its sport colour, repeated ones too', () => {
     const colors = segmentColors(['Run 1', 'T1', 'Bike', 'T2', 'Run 2', 'Kayak'])
-    expect(colors[0]).toBe(KIND_COLORS.run)
+    expect(colors[0]).toBe(SPORT_COLORS.running)
     expect(colors[1]).toBe(KIND_COLORS.t1)
+    expect(colors[2]).toBe(SPORT_COLORS.cycling)
     expect(colors[3]).toBe(KIND_COLORS.t2)
-    expect(colors[4]).not.toBe(colors[0])
+    expect(colors[4]).toBe(colors[0])
     expect(colors[5]).toBe(OTHER_COLORS[0])
   })
 
