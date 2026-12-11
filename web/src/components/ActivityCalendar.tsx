@@ -18,6 +18,26 @@ const MAX_ICONS = 3
 const CAMPAIGN_COLORS = ['var(--primary)', '#8b5cf6', '#0ea5e9', '#14b8a6']
 const NO_GOALS: Goal[] = []
 const NO_CAMPAIGNS: Campaign[] = []
+/** Set while the campaigns are hidden from the calendar, in this browser. */
+const HIDE_CAMPAIGNS_KEY = 'kinetic-calendar-hide-campaigns'
+
+function savedShowCampaigns(): boolean {
+  try {
+    return localStorage.getItem(HIDE_CAMPAIGNS_KEY) === null
+  } catch {
+    // Storage blocked: shown, the default
+    return true
+  }
+}
+
+function saveShowCampaigns(show: boolean): void {
+  try {
+    if (show) localStorage.removeItem(HIDE_CAMPAIGNS_KEY)
+    else localStorage.setItem(HIDE_CAMPAIGNS_KEY, '1')
+  } catch {
+    // Storage blocked: the choice lasts until the page is left
+  }
+}
 
 const shortDate = (value: string) =>
   parseDate(value)?.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) ?? value
@@ -151,7 +171,16 @@ export function ActivityCalendar({ activities, earliest, goals = NO_GOALS, campa
   const today = new Date()
   const current = new Date(today.getFullYear(), today.getMonth(), 1)
   const [month, setMonth] = useState(current)
-  const cal = useMemo(() => monthCalendar(activities, month, { goals, campaigns }), [activities, month, goals, campaigns])
+  const [showCampaigns, setShowCampaigns] = useState(savedShowCampaigns)
+  const toggleCampaigns = () => {
+    saveShowCampaigns(!showCampaigns)
+    setShowCampaigns(!showCampaigns)
+  }
+  const shownCampaigns = showCampaigns ? campaigns : NO_CAMPAIGNS
+  const cal = useMemo(
+    () => monthCalendar(activities, month, { goals, campaigns: shownCampaigns }),
+    [activities, month, goals, shownCampaigns],
+  )
   const first = new Date(earliest.getFullYear(), earliest.getMonth(), 1)
   const last = lastPlannedMonth(goals, campaigns, today) ?? current
   const canBack = month > first
@@ -169,6 +198,19 @@ export function ActivityCalendar({ activities, earliest, goals = NO_GOALS, campa
           <span className="card-title">{title}</span>
         </div>
         <div className="row items-center no-wrap gap-1">
+          {campaigns.length > 0 && (
+            <button
+              type="button"
+              className="calendar-toggle"
+              aria-pressed={showCampaigns}
+              aria-label="Training campaigns"
+              onClick={toggleCampaigns}
+              title={showCampaigns ? 'Hide training campaigns' : 'Show training campaigns'}
+            >
+              <Icon name={showCampaigns ? 'visibility' : 'visibility_off'} size={16} />
+              <span className="calendar-toggle-text">Campaigns</span>
+            </button>
+          )}
           {month.getTime() !== current.getTime() && (
             <button type="button" className="calendar-today" onClick={() => setMonth(current)}>
               Today
