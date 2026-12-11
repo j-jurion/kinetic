@@ -7,12 +7,9 @@ import type { Activity, RaceResult } from '../core/types'
 // ── Activity ──
 
 export type ActivityForm = Record<
-  'name' | 'date' | 'sport' | 'kind' | 'intensity' | 'duration' | 'distance' | 'avgHr' | 'calories' | 'elevation' | 'avgSpeed' | 'notes' | 'gear',
+  'name' | 'date' | 'sport' | 'kind' | 'intensity' | 'duration' | 'distance' | 'avgHr' | 'calories' | 'elevation' | 'avgSpeed' | 'notes',
   string
 >
-
-/** The gear field of a new activity: the server picks the default gear of its sport. */
-export const DEFAULT_GEAR = 'default'
 
 /** The form values for an activity, or for a new one. */
 export function activityForm(a: Activity | null): ActivityForm {
@@ -30,8 +27,6 @@ export function activityForm(a: Activity | null): ActivityForm {
     elevation: String(a?.elevation_gain_meters ?? 0),
     avgSpeed: String(a?.avg_speed_ms ?? 0),
     notes: a?.notes ?? '',
-    // A gear id, '' for none, or DEFAULT_GEAR
-    gear: a ? String(a.gear_id ?? '') : DEFAULT_GEAR,
   }
 }
 
@@ -62,7 +57,6 @@ export function activityPayload(
       avg_speed_ms: numberOrNull(form.avgSpeed),
       notes: form.notes || null,
       ...(friendIds ? { friend_ids: friendIds } : {}),
-      ...(form.gear === DEFAULT_GEAR || form.gear === undefined ? {} : { gear_id: form.gear ? Number(form.gear) : null }),
     },
   }
 }

@@ -17,8 +17,6 @@ import { BestEffortsPage } from './pages/BestEfforts'
 import { TopActivitiesPage } from './pages/TopActivities'
 import { FriendsPage } from './pages/Friends'
 import { FriendDetailPage } from './pages/FriendDetail'
-import { GearPage } from './pages/Gear'
-import { GearDetailPage } from './pages/GearDetail'
 import { SyncPage } from './pages/Sync'
 import { GoalsPage } from './pages/Goals'
 import { PageLoading } from './components/PageLoading'
@@ -63,8 +61,6 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/best-efforts/:distance" element={<Suspense fallback={<PageLoading />}><BestEffortDistancePage /></Suspense>} />
                 <Route path="/friends" element={<FriendsPage />} />
                 <Route path="/friends/:id" element={<FriendDetailPage />} />
-                <Route path="/gear" element={<GearPage />} />
-                <Route path="/gear/:id" element={<GearDetailPage />} />
                 <Route path="/sync" element={<SyncPage />} />
                 <Route path="*" element={<div className="text-grey-6 q-mt-xl">Page not found.</div>} />
               </Route>

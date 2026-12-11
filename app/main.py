@@ -26,7 +26,6 @@ from app.core.database import create_db_and_tables, lock_down_postgres_tables
 from app.routes import router
 from app.social.friends import router as friends_router
 from app.social.together import router as together_router
-from app.training.gear import router as gear_router
 
 # Endpoints that stream progress as JSON lines while they work
 STREAMING_PATHS = {"/api/garmin/sync", "/api/training/analyse"}
@@ -80,7 +79,6 @@ fastapi_app.include_router(router, prefix="/api")
 # Before the friends router, whose /friends/{friend_id} would take /friends/together
 fastapi_app.include_router(together_router, prefix="/api")
 fastapi_app.include_router(friends_router, prefix="/api")
-fastapi_app.include_router(gear_router, prefix="/api")
 
 
 @fastapi_app.get("/api/health")
