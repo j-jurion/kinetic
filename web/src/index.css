@@ -275,19 +275,13 @@ a.card-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .leaflet-container { z-index: 0; font-family: 'Inter', 'Roboto', sans-serif; }
 
 /* ── Page helpers ──────────────────────────────────────────────────────── */
-.dashboard-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
 .dashboard-panel { gap: .75rem; }
 .dashboard-more { display: inline-flex; align-items: center; gap: 2px; font-size: .8rem; font-weight: 600; color: var(--primary-text); text-decoration: none; white-space: nowrap; }
 .dashboard-more .material-icons { transition: transform .15s ease; }
 .dashboard-more:hover .material-icons { transform: translateX(2px); }
 .dashboard-more:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
-.dashboard-panel .activity-row { box-shadow: none; }
-.dashboard-record { padding: 8px 6px; border-radius: 10px; }
-.dashboard-record:hover { background: var(--surface-2); }
-.dashboard-record-time { font-weight: 800; font-variant-numeric: tabular-nums; }
 .stat-delta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: .72rem; color: var(--text-muted); }
 .stat-delta .material-icons { vertical-align: -2px; }
-@media (max-width: 1100px) { .dashboard-grid { grid-template-columns: 1fr; } }
 /* Activity calendar on the dashboard: a month grid with a sport-coloured icon per activity */
 .calendar-nav { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; transition: background .15s ease; }
 .calendar-nav:hover:not(:disabled) { background: var(--hover); }
