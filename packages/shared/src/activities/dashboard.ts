@@ -85,3 +85,70 @@ export function greeting(today = new Date()): string {
   if (hour < 18) return 'Good afternoon'
   return 'Good evening'
 }
+
+export interface CalendarDay {
+  date: Date
+  /** False for the days of the previous and next month that fill the first and last week. */
+  inMonth: boolean
+  isToday: boolean
+  /** Its activities, earliest first. */
+  activities: ActivityRow[]
+}
+
+export interface MonthCalendar {
+  /** The first day of the month. */
+  month: Date
+  /** Monday to Sunday rows, covering the whole month. */
+  weeks: CalendarDay[][]
+  /** How many activities, active days and metres in the month itself. */
+  count: number
+  activeDays: number
+  meters: number
+  /** The sports done this month, most frequent first. */
+  sports: string[]
+}
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+
+/** The month of `month` (any day in it) as Monday-first weeks, with each day's activities. */
+export function monthCalendar(activities: ActivityRow[], month: Date, today = new Date()): MonthCalendar {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1)
+  const next = new Date(month.getFullYear(), month.getMonth() + 1, 1)
+  const byDay = new Map<string, ActivityRow[]>()
+  for (const activity of activities) {
+    const date = parseDate(activity.date)
+    if (!date) continue
+    const key = dayKey(date)
+    const list = byDay.get(key)
+    if (list) list.push(activity)
+    else byDay.set(key, [activity])
+  }
+  for (const list of byDay.values()) list.sort((a, b) => a.date.localeCompare(b.date))
+
+  const weeks: CalendarDay[][] = []
+  const sportCount = new Map<string, number>()
+  let count = 0
+  let activeDays = 0
+  let meters = 0
+  const todayKey = dayKey(today)
+  for (let day = weekStart(first); day < next; ) {
+    const week: CalendarDay[] = []
+    for (let i = 0; i < 7; i++) {
+      const dayActivities = byDay.get(dayKey(day)) ?? []
+      const inMonth = day.getMonth() === first.getMonth()
+      if (inMonth && dayActivities.length) {
+        activeDays += 1
+        for (const a of dayActivities) {
+          count += 1
+          meters += a.distance_meters ?? 0
+          sportCount.set(a.sport, (sportCount.get(a.sport) ?? 0) + 1)
+        }
+      }
+      week.push({ date: day, inMonth, isToday: dayKey(day) === todayKey, activities: dayActivities })
+      day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+    }
+    weeks.push(week)
+  }
+  const sports = [...sportCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([s]) => s)
+  return { month: first, weeks, count, activeDays, meters, sports }
+}
