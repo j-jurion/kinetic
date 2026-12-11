@@ -202,7 +202,18 @@ function RaceResultsCard({
   )
 }
 
-function FriendsCard({ activityId, current, onChange }: { activityId: number; current: Friend[]; onChange: () => void }) {
+/** The friends of an activity; on a multisport leg they are shown only, and edited on the event. */
+function FriendsCard({
+  activityId,
+  current,
+  editable,
+  onChange,
+}: {
+  activityId: number
+  current: Friend[]
+  editable: boolean
+  onChange: () => void
+}) {
   const notify = useNotify()
   const [all, setAll] = useState<Friend[]>([])
 
@@ -240,28 +251,36 @@ function FriendsCard({ activityId, current, onChange }: { activityId: number; cu
                   </span>
                 </div>
               </Link>
-              <IconButton
-                size="small"
-                onClick={() => update(current.filter((c) => c.id !== f.id))}
-                aria-label={`Remove ${f.name} from this activity`}
-              >
-                <Icon name="close" size={16} className="text-grey-6" />
-              </IconButton>
+              {editable && (
+                <IconButton
+                  size="small"
+                  onClick={() => update(current.filter((c) => c.id !== f.id))}
+                  aria-label={`Remove ${f.name} from this activity`}
+                >
+                  <Icon name="close" size={16} className="text-grey-6" />
+                </IconButton>
+              )}
             </div>
           ))}
         </div>
       )}
-      <FriendPicker
-        className="w-full"
-        friends={all}
-        value={current}
-        onChange={update}
-        onCreated={(friend) => setAll((friends) => [...friends, friend])}
-        label=""
-        placeholder={current.length ? 'Add another friend' : 'Who did you do this with? Type a name to add someone new'}
-        size="small"
-        hideSelected
-      />
+      {editable ? (
+        <FriendPicker
+          className="w-full"
+          friends={all}
+          value={current}
+          onChange={update}
+          onCreated={(friend) => setAll((friends) => [...friends, friend])}
+          label=""
+          placeholder={current.length ? 'Add another friend' : 'Who did you do this with? Type a name to add someone new'}
+          size="small"
+          hideSelected
+        />
+      ) : (
+        <div className="text-caption text-grey-6">
+          {current.length ? 'Friends are added and removed on the main activity.' : 'No friends yet. Add them on the main activity.'}
+        </div>
+      )}
     </div>
   )
 }
@@ -506,7 +525,7 @@ export function ActivityDetailPage() {
       )}
 
       <ActivityGearCard activity={a} onChange={load} />
-      <FriendsCard activityId={activityId} current={detail.friends} onChange={load} />
+      <FriendsCard activityId={activityId} current={detail.friends} editable={!a.parent_id} onChange={load} />
 
       <ActivityEditDialog open={editing} activity={a} onClose={() => setEditing(false)} onSaved={load} />
       <ConfirmDeleteDialog
