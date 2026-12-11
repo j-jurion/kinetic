@@ -4,9 +4,8 @@ import { Link } from 'react-router-dom'
 import { api, qs } from '../lib/api'
 import { km } from '@kinetic/shared/activities/activityList'
 import type { Totals } from '@kinetic/shared/activities/activityList'
-import { change, dashboardSince, dashboardSummary, greeting, latestRecords } from '@kinetic/shared/activities/dashboard'
+import { change, dashboardSince, dashboardSummary, greeting } from '@kinetic/shared/activities/dashboard'
 import type { Period } from '@kinetic/shared/activities/dashboard'
-import { distanceLabel, distanceSlug, filteredUrl, formatDate, formatDuration, sportLabel } from '@kinetic/shared/format/format'
 import { formBand } from '@kinetic/shared/training/training'
 import type { FormBand } from '@kinetic/shared/training/training'
 import { TRAINING_CAPTIONS, signed, trainingView } from '@kinetic/shared/training/trainingPage'
@@ -17,13 +16,12 @@ import { usePredictionChoice, useTandaEffect } from '../components/MethodPicker'
 import type { ActivityRow, BestEffortRow, Campaign, Goal, TrainingOverview } from '@kinetic/shared/core/types'
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { useBackgroundJobs } from '../lib/backgroundJobs'
-import { ActivityRowCard } from '../components/ActivityMonths'
 import { ActivityCalendar } from '../components/ActivityCalendar'
 import { ChartCard } from '../components/ChartCard'
 import { NextGoalCard } from '../components/goals/NextGoalCard'
 import { DashboardWeek } from '../components/goals/SuggestedWeek'
 import { EmptyCard, Stat } from '../components/fields'
-import { Icon, SportIcon } from '../components/icons'
+import { Icon } from '../components/icons'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
 import { Plot } from '../components/Plot'
 import { PageLoading } from '../components/PageLoading'
@@ -135,27 +133,6 @@ function Panel({ icon, title, more, children }: { icon: string; title: string; m
   )
 }
 
-function RecordRow({ effort }: { effort: BestEffortRow }) {
-  const sport = effort.sport === 'trail_running' ? 'running' : effort.sport
-  return (
-    <Link
-      to={filteredUrl(`/best-efforts/${distanceSlug(effort.distance_meters)}`, effort.sport === 'trail_running' ? 'all_running' : sport)}
-      className="row items-center no-wrap gap-3 w-full card-link dashboard-record"
-    >
-      <SportIcon sport={effort.sport} size={20} />
-      <div className="column gap-0 min-w-0 flex-1">
-        <span className="text-weight-bold ellipsis">
-          {distanceLabel(effort.distance_meters, sport)} · {sportLabel(sport)}
-        </span>
-        <span className="text-caption text-grey-6 ellipsis">
-          {effort.activity_name} · {formatDate(effort.date)}
-        </span>
-      </div>
-      <span className="dashboard-record-time">{formatDuration(effort.duration_seconds)}</span>
-    </Link>
-  )
-}
-
 export function DashboardPage() {
   const [activities, setActivities] = useState<ActivityRow[] | null>(null)
   const [training, setTraining] = useState<TrainingOverview | null>(null)
@@ -185,7 +162,6 @@ export function DashboardPage() {
 
   const summary = useMemo(() => (activities ? dashboardSummary(activities) : null), [activities])
   const view = useMemo(() => (training ? trainingView(training, '3m') : null), [training])
-  const records = useMemo(() => (efforts ? latestRecords(efforts) : null), [efforts])
   const band = view?.now ? formBand(view.now.tsb) : null
   const next = useMemo(() => (plan ? nextGoals(plan.goals) : null), [plan])
   // Waits for the training too, so the weekly distance is in it from the start
@@ -214,26 +190,27 @@ export function DashboardPage() {
 
       {summary && activities && activities.length > 0 && (
         <>
+          {/* The week at a glance: its numbers, the goal it builds to, its sessions and the month around it */}
           <SectionHeading icon="date_range">This week</SectionHeading>
           <PeriodStats period={summary.week} previousLabel="last week" />
-        </>
-      )}
-
-      {plan && next?.main && activities && (
-        <>
-          <SectionHeading icon="sports_score" more={['Goals', '/goals']}>
-            Next goal
-          </SectionHeading>
-          <NextGoalCard
-            goal={next.main}
-            sooner={next.sooner}
-            campaigns={plan.campaigns}
-            prediction={predicted ? predictionSummary(next.main, predicted) : null}
+          {plan && next?.main && (
+            <NextGoalCard
+              goal={next.main}
+              sooner={next.sooner}
+              campaigns={plan.campaigns}
+              prediction={predicted ? predictionSummary(next.main, predicted) : null}
+            />
+          )}
+          {plan && <DashboardWeek campaigns={plan.campaigns} next={next?.main ?? null} training={training} efforts={efforts} />}
+          {/* The activities only go back to 1 January last year (dashboardSince), and so does the calendar */}
+          <ActivityCalendar
+            activities={activities}
+            earliest={new Date(today.getFullYear() - 1, 0, 1)}
+            goals={plan?.goals}
+            campaigns={plan?.campaigns}
           />
         </>
       )}
-
-      {plan && activities && <DashboardWeek campaigns={plan.campaigns} next={next?.main ?? null} training={training} efforts={efforts} />}
 
       {view && (
         <>
@@ -264,36 +241,9 @@ export function DashboardPage() {
       )}
 
       {summary && activities && activities.length > 0 && (
-        <div className="w-full dashboard-grid">
-          <Panel icon="history" title="Recent activities" more={['All activities', '/activities']}>
-            <div className="column w-full gap-2">
-              {summary.recent.map((a) => (
-                <ActivityRowCard key={a.id} activity={a} />
-              ))}
-            </div>
-          </Panel>
-          <div className="column w-full gap-4">
-            {/* The activities only go back to 1 January last year (dashboardSince), and so does the calendar */}
-            <ActivityCalendar
-              activities={activities}
-              earliest={new Date(today.getFullYear() - 1, 0, 1)}
-              goals={plan?.goals}
-              campaigns={plan?.campaigns}
-            />
-            <Panel icon="calendar_today" title={`${today.getFullYear()} so far`} more={['Graphs', '/graphs']}>
-              <PeriodStats period={summary.year} previousLabel={`by now in ${today.getFullYear() - 1}`} />
-            </Panel>
-            {records && records.length > 0 && (
-              <Panel icon="emoji_events" title="Latest records" more={['Best efforts', '/best-efforts']}>
-                <div className="column w-full gap-1">
-                  {records.map((effort) => (
-                    <RecordRow key={effort.id} effort={effort} />
-                  ))}
-                </div>
-              </Panel>
-            )}
-          </div>
-        </div>
+        <Panel icon="calendar_today" title={`${today.getFullYear()} so far`} more={['Graphs', '/graphs']}>
+          <PeriodStats period={summary.year} previousLabel={`by now in ${today.getFullYear() - 1}`} />
+        </Panel>
       )}
     </>
   )

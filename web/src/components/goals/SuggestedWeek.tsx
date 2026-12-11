@@ -161,12 +161,5 @@ export function DashboardWeek({ campaigns, next, training, efforts }: {
   }, [chosen, detail, training, efforts, choice, tanda])
 
   if (!chosen || !week || week.kind !== 'week') return null
-  return (
-    <>
-      <SectionHeading icon="event_note" more={['Campaign', `/campaigns/${chosen.id}`]}>
-        This week&apos;s sessions
-      </SectionHeading>
-      <SuggestedWeekCard week={week} main={mainGoal(detail!.goals)} campaign={chosen} />
-    </>
-  )
+  return <SuggestedWeekCard week={week} main={mainGoal(detail!.goals)} campaign={chosen} />
 }
