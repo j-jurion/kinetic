@@ -134,7 +134,7 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     assert sorted(f["username"] for f in client.get("/api/friends").json()) == ["alice", "carol"]
     assert client.get("/api/friend-requests").json() == {"incoming": [], "outgoing": []}
 
-    # A friend tagged on any part of a multisport event is tagged on the whole event
+    # Friends are set on a multisport event as a whole, never on one of its legs
     as_user("carol")
     with Session(engine) as session:
         carol_id = session.query(User).filter_by(username="carol").one().id
@@ -169,18 +169,23 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
         return {f["id"] for f in client.get(f"/api/activities/{activity_id}/friends").json()}
 
     event = (tri, swim, bike, leg_run)
-    put = client.put(f"/api/activities/{bike}/friends/{dave}", headers=origin)
+    put = client.put(f"/api/activities/{tri}/friends/{dave}", headers=origin)
     assert put.status_code == 204
     assert [tagged(a) for a in event] == [{dave}] * 4
     assert tagged(solo) == set()
-    # Untagging a leg leaves the rest of the event; untagging the event clears every leg
-    client.delete(f"/api/activities/{swim}/friends/{dave}", headers=origin)
-    assert [tagged(a) for a in event] == [{dave}, set(), {dave}, {dave}]
+    for leg in (swim, bike, leg_run):
+        link = f"/api/activities/{leg}/friends"
+        assert client.put(f"{link}/{erin}", headers=origin).status_code == 400
+        assert client.delete(f"{link}/{dave}", headers=origin).status_code == 400
+        edit = client.patch(f"/api/activities/{leg}", json={"friend_ids": [erin]}, headers=origin)
+        assert edit.status_code == 400
+    # Other edits of a leg still work
+    renamed = client.patch(f"/api/activities/{swim}", json={"name": "Lake swim"}, headers=origin)
+    assert renamed.status_code == 200
+    assert [tagged(a) for a in event] == [{dave}] * 4
+    client.patch(f"/api/activities/{tri}", json={"friend_ids": [dave, erin]}, headers=origin)
+    assert [tagged(a) for a in event] == [{dave, erin}] * 4
     client.delete(f"/api/activities/{tri}/friends/{dave}", headers=origin)
-    assert [tagged(a) for a in event] == [set()] * 4
-    # Replacing a leg's friends adds the new ones to the whole event
-    client.patch(f"/api/activities/{tri}", json={"friend_ids": [dave]}, headers=origin)
-    client.patch(f"/api/activities/{leg_run}", json={"friend_ids": [erin]}, headers=origin)
-    assert [tagged(a) for a in event] == [{dave, erin}, {dave, erin}, {dave, erin}, {erin}]
+    assert [tagged(a) for a in event] == [{erin}] * 4
 
 print("ok")
