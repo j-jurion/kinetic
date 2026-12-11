@@ -1,29 +1,39 @@
-// Suggested running sessions for the current week of a campaign, shared by the web and mobile
-// apps. Rule-based and computed from what is already known (the campaign's phase, the main
-// goal's race pace, the recent running and the form), so nothing is stored: the suggestions
-// follow the training as it happens, and runs done this week tick their session off.
+// Suggested sessions for the current week of a campaign, shared by the web and mobile apps.
+// Rule-based and computed from what is already known (the campaign's phase, the main goal's
+// race pace, the recent volume and the form), so nothing is stored: the suggestions follow the
+// training as it happens, and activities done this week tick their session off. What differs
+// per sport (the numbers and the sessions themselves) comes from the main goal's sport profile
+// (profiles/).
 
-import { formatTimeInput } from '../format/time'
 import { formatDuration, parseDate } from '../format/format'
 import { campaignPeriod, campaignWeekStart, mainGoal } from './goals'
 import { campaignPhases, phaseOn, predictToday } from './campaignTools'
 import { methodFor } from './predictionMethods'
 import type { PredictionMethod } from './predictionMethods'
 import type { PhaseName } from './campaignTools'
-import { RIEGEL_EXPONENT } from '../training/performance'
 import { addDays, dayKey, fitnessSeries, formBand, startOfDay } from '../training/training'
 import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } from '../core/types'
+import { canSuggest, profileFor, RUNNING_PROFILE } from './profiles'
+import type { SportProfile } from './profiles'
+import type { FitActivity } from './profiles/types'
+import type { SessionDone, SessionType, SuggestedSession } from './profiles/sessions'
 
-/** Weeks of running before this one that the volume and the number of runs come from. */
+export { canSuggest } from './profiles'
+export { HARD_SESSIONS, MATCH_SHARE, SESSION_LABELS } from './profiles/sessions'
+export type { SessionDone, SessionType, SuggestedSession } from './profiles/sessions'
+export { kmText } from './profiles/running'
+
+/** Weeks before this one that the volume and the number of sessions come from. */
 export const HISTORY_WEEKS = 4
-/** Weekly distance rise in base and build weeks: below the ramp rate that counts as steep. */
-export const BASE_RAMP = 0.07
-export const BUILD_RAMP = 0.05
 
 /** A phase's weekly rise: the scheme's ramp in base weeks and 2 points less in build weeks. */
-export function phaseRamp(phase: PhaseName, scheme: Pick<CampaignScheme, 'ramp'> | null): number {
+export function phaseRamp(
+  phase: PhaseName,
+  scheme: Pick<CampaignScheme, 'ramp'> | null,
+  profile: Pick<SportProfile, 'baseRamp' | 'buildRamp'> = RUNNING_PROFILE,
+): number {
   if (phase !== 'Base' && phase !== 'Build') return 0
-  if (!scheme) return phase === 'Base' ? BASE_RAMP : BUILD_RAMP
+  if (!scheme) return phase === 'Base' ? profile.baseRamp : profile.buildRamp
   return phase === 'Base' ? scheme.ramp : Math.max(0.03, scheme.ramp - 0.02)
 }
 
@@ -32,81 +42,12 @@ export function rampedVolume(level: number, ramp: number, peak: number | null): 
   if (peak === null) return level * (1 + ramp)
   return level >= peak ? level : Math.min(peak, level * (1 + ramp))
 }
-/** Every this many weeks a base or build week is lighter, to absorb the training. */
-export const LIGHT_WEEK_EVERY = 4
-export const LIGHT_WEEK_FACTOR = 0.8
-/** Taper volume by weeks before race week: race week, the week before, two weeks before. */
-export const TAPER_FACTORS = [0.5, 0.7, 0.85]
-/** Weekly distance suggested without any running in the weeks before. */
-export const MIN_WEEK_METERS = 15000
-/** Runs per week, whatever the history says. */
-export const MIN_RUNS = 3
-export const MAX_RUNS = 6
-/** Share of the week's distance that goes to the long run: more as race day comes closer. */
-export const LONG_SHARE: Record<PhaseName, number> = { Base: 0.3, Build: 0.32, Peak: 0.35, Taper: 0.3 }
-/** Warm-up plus cool-down around a hard session. */
-const WARM_UP = 2000
-const MIN_EASY = 4000
-/** Pace assumed for distances when the goal has no pace: 5:30 /km. */
-const FALLBACK_PACE = 330
-/** Races up to this distance get interval work; longer ones race-pace runs. */
-const SHORT_RACE = 10500
-
-export type SessionType = 'easy' | 'long' | 'tempo' | 'intervals' | 'race_pace' | 'recovery' | 'shakeout' | 'race'
-
-export const SESSION_LABELS: Record<SessionType, string> = {
-  easy: 'Easy run',
-  long: 'Long run',
-  tempo: 'Tempo run',
-  intervals: 'Intervals',
-  race_pace: 'Race pace',
-  recovery: 'Recovery run',
-  shakeout: 'Shakeout',
-  race: 'Race',
-}
-
-/** Hard sessions, which want an easy day between them. */
-export const HARD_SESSIONS = new Set<SessionType>(['tempo', 'intervals', 'race_pace'])
-
-/** Share of a session's planned distance a run must cover to tick it off. */
-export const MATCH_SHARE: Record<SessionType, number> = {
-  easy: 0.7,
-  recovery: 0.7,
-  shakeout: 0.7,
-  long: 0.8,
-  tempo: 0.8,
-  intervals: 0.8,
-  race_pace: 0.8,
-  race: 0.9,
-}
 
 /** How runs tick off sessions, to show under them. */
 export const MATCHING_TEXT =
   'A run ticks off a session when it covers at least 70% of an easy run, 80% of a long run or hard session, and for a hard ' +
   'session averages faster than easy pace (grade-adjusted on hills). Set a run\'s intensity to tempo or interval to tick off ' +
   'the matching hard session.'
-
-export interface SessionDone {
-  id: number
-  name: string
-  date: string
-  meters: number
-}
-
-export interface SuggestedSession {
-  type: SessionType
-  title: string
-  /** Planned distance, warm-up and cool-down included. */
-  meters: number
-  /** What to run: "8 km at 5:20–5:50 /km". */
-  detail: string
-  /** The least distance a run needs to tick it off (MATCH_SHARE of `meters`). */
-  minMeters: number
-  /** For a hard session with paces, the slowest average pace in s/km that ticks it off: the fast end of easy pace. */
-  maxPace: number | null
-  /** The run this week that did it, or null while still to do. */
-  done: SessionDone | null
-}
 
 export interface SuggestedWeek {
   kind: 'week'
@@ -115,14 +56,14 @@ export interface SuggestedWeek {
   start: Date
   end: Date
   phase: PhaseName
-  /** Planned running distance this week: the sessions together. */
+  /** Planned distance this week: the sessions together. */
   plannedMeters: number
-  /** Running distance done this week so far. */
+  /** Distance done this week so far, in the profile's sports. */
   doneMeters: number
-  /** Average weekly running distance of the HISTORY_WEEKS before. */
+  /** Average weekly distance of the HISTORY_WEEKS before. */
   baselineMeters: number
   sessions: SuggestedSession[]
-  /** Runs this week that match no session. */
+  /** Activities this week that match no session. */
   extra: SessionDone[]
   /** Where the paces come from, or null without any (efforts in words instead). */
   paceSource: 'target' | 'prediction' | null
@@ -136,64 +77,18 @@ export interface NoSuggestions {
   reason: string
 }
 
-const RUNNING = new Set(['running', 'trail_running'])
-
-/** Whether a goal can lead suggested sessions: a running race or PR over a distance. */
-export const canSuggest = (goal: Pick<Goal, 'kind' | 'sport' | 'distance_meters'> | null) =>
-  !!goal && RUNNING.has(goal.sport) && !!goal.distance_meters
-
-// ── Paces ────────────────────────────────────────────────────────────────────
-
-/** Seconds per km. */
-type Pace = number
-
-/** "4:20–4:30 /km" */
-export function paceRange(low: Pace, high: Pace): string {
-  const text = (p: Pace) => formatTimeInput(Math.round(p))
-  const a = text(Math.min(low, high))
-  const b = text(Math.max(low, high))
-  return a === b ? `${a} /km` : `${a}–${b} /km`
-}
-
-/** Training paces from a race pace, through Riegel's formula for the other distances. */
-export function trainingPaces(racePace: Pace, raceMeters: number) {
-  const at = (meters: number) => racePace * (meters / raceMeters) ** (RIEGEL_EXPONENT - 1)
-  const marathon = at(42195)
-  return {
-    race: [racePace * 0.99, racePace * 1.01] as const,
-    // Threshold: what could be raced for about an hour
-    threshold: [at(15000) * 0.99, at(15000) * 1.02] as const,
-    // VO2max work: 5 km race pace
-    interval: [at(5000) * 0.98, at(5000) * 1.01] as const,
-    easy: [marathon * 1.12, marathon * 1.25] as const,
-    recovery: [marathon * 1.25, marathon * 1.35] as const,
-  }
-}
-
-type Paces = ReturnType<typeof trainingPaces>
-
-/** "11.5 km": distances in suggestions, to a tenth at most. */
-export const kmText = (meters: number) => `${Number((meters / 1000).toFixed(1))} km`
-const km = kmText
-/** Rounded to half kilometres. */
-const half = (meters: number) => Math.round(meters / 500) * 500
-
-/** The long run of a week: a share of its distance, at least 8 km, at most 32 km and at most 1.1 × the race. */
-export function longRunMeters(weekMeters: number, phase: PhaseName, raceMeters: number): number {
-  const cap = Math.min(32000, Math.max(16000, raceMeters * 1.1))
-  return half(Math.min(cap, Math.max(8000, weekMeters * LONG_SHARE[phase])))
-}
-
 // ── History ──────────────────────────────────────────────────────────────────
 
-const isRunning = (a: Pick<TrainingActivity, 'sport'>) => RUNNING.has(a.sport)
-
-/** Running distance and the days with a run, per week of the HISTORY_WEEKS before `start`. */
-export function runningHistory(activities: TrainingActivity[], start: Date): { meters: number; days: number }[] {
+/** Distance in the profile's sports and the days with such an activity, per week of the HISTORY_WEEKS before `start`. */
+export function volumeHistory(
+  activities: TrainingActivity[],
+  start: Date,
+  profile: Pick<SportProfile, 'sports'> = RUNNING_PROFILE,
+): { meters: number; days: number }[] {
   const weeks = Array.from({ length: HISTORY_WEEKS }, () => ({ meters: 0, days: new Set<string>() }))
   const from = addDays(start, -HISTORY_WEEKS * 7)
   for (const a of activities) {
-    if (!isRunning(a)) continue
+    if (!profile.sports.has(a.sport)) continue
     const d = parseDate(a.date)
     if (!d || d < from || d >= start) continue
     const week = weeks[Math.floor((startOfDay(d).getTime() - from.getTime()) / (7 * 86400000))]
@@ -225,19 +120,17 @@ export interface SuggestOptions {
 }
 
 /**
- * The suggested running sessions for the current week of a campaign, a week being 7 days from
- * the campaign's first day:
+ * The suggested sessions for the current week of a campaign, a week being 7 days from the
+ * campaign's first day, following the profile of the main goal's sport:
  *
- * - The distance follows the phase: base weeks add BASE_RAMP and build weeks BUILD_RAMP to the
- *   average of the HISTORY_WEEKS before (every LIGHT_WEEK_EVERY-th week lighter), peak weeks
- *   hold it, and taper weeks come down from the volume before the taper (TAPER_FACTORS).
- * - The number of runs is the usual number of days with a run lately, MIN_RUNS to MAX_RUNS.
- * - Base is easy running with strides, build adds a tempo run, peak race-specific work
- *   (intervals for races up to 10 km, race-pace runs for longer ones), the taper keeps a short
- *   race-pace session, and race week is a shakeout and the race.
+ * - The distance follows the phase: base weeks add the profile's base ramp and build weeks its
+ *   build ramp to the average of the HISTORY_WEEKS before (every few weeks lighter), peak weeks
+ *   hold it, and taper weeks come down from the volume before the taper.
+ * - The number of sessions is the usual number of days with one lately, within the profile's.
+ * - The profile plans the sessions from the phase (see profiles/running.ts).
  * - Paces come from the main goal's target, or else the predicted finish time.
- * - When the form is overreaching, the hard sessions become recovery runs.
- * - Runs done this week tick off sessions: by their kind first, then by distance.
+ * - When the form is overreaching, the hard sessions become recovery sessions.
+ * - Activities done this week tick off sessions: by their kind first, then by distance.
  *
  * Null when the campaign is not running now.
  */
@@ -250,7 +143,8 @@ export function suggestedWeek(
   const today = options.today ?? new Date()
   const period = campaignPeriod(campaign, today)
   if (period.state !== 'active') return null
-  if (!canSuggest(main)) {
+  const profile = profileFor(main)
+  if (!profile) {
     return { kind: 'none', reason: 'Make a running race or PR over a distance the main goal to get suggested sessions for each week.' }
   }
   const goal = main!
@@ -258,6 +152,7 @@ export function suggestedWeek(
   const phases = campaignPhases(campaign, goal)
   const phase = phaseOn(phases, today)
   if (!phase) return null
+  const vol = profile.volumeText
 
   const week = period.week
   const start = campaignWeekStart(campaign, week)
@@ -270,50 +165,52 @@ export function suggestedWeek(
   // Paces
   const raceSeconds = goal.target_seconds || options.predictedSeconds || null
   const paceSource = goal.target_seconds ? 'target' : options.predictedSeconds ? 'prediction' : null
-  const paces = raceSeconds ? trainingPaces(raceSeconds / (raceMeters / 1000), raceMeters) : null
-  const pace = (which: keyof Paces, words: string) => (paces ? paceRange(...paces[which]) : words)
-  const metersFor = (minutes: number, which: keyof Paces) => (minutes * 60 * 1000) / (paces ? average([...paces[which]]) : FALLBACK_PACE)
 
   // Volume
-  const history = runningHistory(activities, start)
+  const history = volumeHistory(activities, start, profile)
   const baseline = average(history.map((w) => w.meters))
   let target: number
   if (phase.name === 'Taper') {
     const taperStart = campaignWeekStart(campaign, phase.firstWeek)
-    const before = average(runningHistory(activities, taperStart).map((w) => w.meters))
+    const before = average(volumeHistory(activities, taperStart, profile).map((w) => w.meters))
     const weeksToRace = period.totalWeeks - week
-    const factor = TAPER_FACTORS[Math.min(weeksToRace, TAPER_FACTORS.length - 1)]
+    const factors = profile.taperFactors
+    const factor = factors[Math.min(weeksToRace, factors.length - 1)]
     target = before * factor
-    notes.push(`Taper: about ${Math.round(factor * 100)}% of the ${km(before)} a week before the taper, to arrive fresh.`)
+    notes.push(`Taper: about ${Math.round(factor * 100)}% of the ${vol(before)} a week before the taper, to arrive fresh.`)
   } else if (phase.name === 'Peak') {
     target = baseline
-    notes.push(`Peak: hold the ${km(baseline)} a week of the last ${HISTORY_WEEKS} weeks and make the sessions count.`)
+    notes.push(`Peak: hold the ${vol(baseline)} a week of the last ${HISTORY_WEEKS} weeks and make the sessions count.`)
   } else {
-    const ramp = phaseRamp(phase.name, scheme)
-    if (week % LIGHT_WEEK_EVERY === 0) {
-      target = baseline * LIGHT_WEEK_FACTOR
-      notes.push(`A lighter week: every ${ordinalWeek(LIGHT_WEEK_EVERY)} week drops to ${Math.round(LIGHT_WEEK_FACTOR * 100)}% to absorb the training.`)
+    const ramp = phaseRamp(phase.name, scheme, profile)
+    if (week % profile.lightWeekEvery === 0) {
+      target = baseline * profile.lightWeekFactor
+      notes.push(
+        `A lighter week: every ${ordinalWeek(profile.lightWeekEvery)} week drops to ${Math.round(profile.lightWeekFactor * 100)}% to absorb the training.`,
+      )
     } else {
       target = rampedVolume(baseline, ramp, scheme?.peak_weekly_meters ?? null)
       if (scheme && baseline >= scheme.peak_weekly_meters) {
-        notes.push(`${phase.name}: hold the ${km(baseline)} a week of the last ${HISTORY_WEEKS} weeks, at or above the peak of your scheme.`)
+        notes.push(`${phase.name}: hold the ${vol(baseline)} a week of the last ${HISTORY_WEEKS} weeks, at or above the peak of your scheme.`)
       } else if (scheme && target >= scheme.peak_weekly_meters) {
-        notes.push(`${phase.name}: ${km(target)}, the peak of your scheme.`)
+        notes.push(`${phase.name}: ${vol(target)}, the peak of your scheme.`)
       } else {
-        notes.push(`${phase.name}: ${Math.round(ramp * 100)}% more than the ${km(baseline)} a week of the last ${HISTORY_WEEKS} weeks.`)
+        notes.push(`${phase.name}: ${Math.round(ramp * 100)}% more than the ${vol(baseline)} a week of the last ${HISTORY_WEEKS} weeks.`)
       }
     }
   }
   // The taper comes down on purpose; any other week starts from a minimum
-  if (target < MIN_WEEK_METERS && phase.name !== 'Taper') {
-    if (baseline < MIN_WEEK_METERS) notes.push(`Little running in the last ${HISTORY_WEEKS} weeks: start with ${km(MIN_WEEK_METERS)} and build from there.`)
-    target = MIN_WEEK_METERS
+  const least = profile.minWeekMeters
+  if (target < least && phase.name !== 'Taper') {
+    if (baseline < least) notes.push(`Little ${profile.volumeWord} in the last ${HISTORY_WEEKS} weeks: start with ${vol(least)} and build from there.`)
+    target = least
   }
 
-  const runDays = history.map((w) => w.days).filter((d) => d > 0)
-  const runs = scheme
-    ? Math.min(MAX_RUNS, Math.max(MIN_RUNS, scheme.runs_per_week))
-    : Math.min(MAX_RUNS, Math.max(MIN_RUNS, runDays.length ? Math.round(median(runDays)) : MIN_RUNS))
+  const { minSessions, maxSessions } = profile
+  const activeDays = history.map((w) => w.days).filter((d) => d > 0)
+  const count = scheme
+    ? Math.min(maxSessions, Math.max(minSessions, scheme.runs_per_week))
+    : Math.min(maxSessions, Math.max(minSessions, activeDays.length ? Math.round(median(activeDays)) : minSessions))
 
   // Form
   const series = fitnessSeries(activities, today)
@@ -321,101 +218,31 @@ export function suggestedWeek(
   const overreaching = tsb !== null && formBand(tsb) === 'Overreaching' && !raceWeek
 
   // Sessions
-  const sessions: Omit<SuggestedSession, 'done'>[] = []
-  const add = (type: SessionType, meters: number, detail: string, title = SESSION_LABELS[type]) =>
-    sessions.push({
-      type,
-      title,
-      meters: half(meters),
-      detail,
-      minMeters: half(meters) * MATCH_SHARE[type],
-      maxPace: HARD_SESSIONS.has(type) && paces ? paces.easy[0] : null,
-    })
-  const weekInPhase = week - phase.firstWeek
-  const short = raceMeters <= SHORT_RACE
+  const planned = profile.buildWeek({
+    goal,
+    raceMeters,
+    phase: phase.name,
+    weekInPhase: week - phase.firstWeek,
+    raceWeek,
+    target,
+    sessions: count,
+    scheme,
+    overreaching,
+    tsb,
+    raceSeconds,
+  })
+  const sessions = planned.sessions
+  notes.push(...planned.notes)
 
-  if (raceWeek) {
-    add('shakeout', 4000, `4 km easy (${pace('easy', 'conversational')}) with 4 × 20 s strides, a day or two before the race`)
-    const easyRuns = Math.max(1, runs - 2)
-    const easyMeters = half(Math.max(MIN_EASY, (target - 4000) / easyRuns))
-    for (let i = 0; i < easyRuns; i++) add('easy', easyMeters, `${km(easyMeters)} at ${pace('easy', 'an easy, conversational effort')}`)
-    const targetText = goal.target_seconds ? `, target ${formatTimeInput(goal.target_seconds)}` : ''
-    add('race', raceMeters, `${km(raceMeters)} at ${pace('race', 'race effort')}${targetText}`, goal.name)
-    notes.push('Race week: keep it short and easy; the work is done.')
-  } else {
-    const hard: [SessionType, number, string][] = []
-    const tempo = (minutes: number): [SessionType, number, string] => [
-      'tempo',
-      2 * WARM_UP + metersFor(minutes, 'threshold'),
-      `2 km easy, ${minutes} min at ${pace('threshold', 'a comfortably hard effort')}, 2 km easy`,
-    ]
-    // The race-specific session: intervals for short races, race pace for longer ones
-    const specific = (reps: number, raceKm: number): [SessionType, number, string] =>
-      short
-        ? [
-            'intervals',
-            2 * WARM_UP + reps * 1000 + (reps - 1) * 400,
-            `2 km easy, ${reps} × 1 km at ${pace('interval', 'a hard but even effort')} with 400 m jogging, 2 km easy`,
-          ]
-        : ['race_pace', 2 * WARM_UP + raceKm * 1000, `2 km easy, ${raceKm} km at ${pace('race', 'race effort')}, 2 km easy`]
-    const raceKm = (extra: number) => Math.min(14, Math.max(5, Math.round((raceMeters * 0.3) / 1000) + extra))
-    if (phase.name === 'Build') {
-      hard.push(tempo(Math.min(35, 20 + 5 * weekInPhase)))
-      if ((scheme?.hard_build ?? 1) >= 2 && runs >= 4) hard.push(specific(4, raceKm(-2)))
-    } else if (phase.name === 'Peak') {
-      hard.push(specific(Math.min(6, 4 + weekInPhase), raceKm(weekInPhase)))
-      if ((scheme?.hard_peak ?? 2) >= 2 && runs >= 4) hard.push(tempo(30))
-    } else if (phase.name === 'Taper') {
-      const [reps, rep] = short ? [4, 1000] : [3, 2000]
-      hard.push([
-        'race_pace',
-        2 * WARM_UP + reps * rep + (reps - 1) * 400,
-        `2 km easy, ${reps} × ${km(rep)} at ${pace('race', 'race effort')} with 400 m jogging, 2 km easy`,
-      ])
-    }
-
-    // Long run
-    const longMeters = longRunMeters(target, phase.name, raceMeters)
-    const finish = phase.name === 'Peak' && !short ? half(Math.min(longMeters * 0.3, raceMeters * 0.25)) : 0
-    add(
-      'long',
-      longMeters,
-      finish
-        ? `${km(longMeters)} at ${pace('easy', 'an easy effort')}, the last ${km(finish)} at ${pace('race', 'race effort')}`
-        : `${km(longMeters)} at ${pace('easy', 'an easy, conversational effort')}`,
-    )
-
-    if (overreaching) {
-      notes.push(`Your form is ${Math.round(tsb!)} (overreaching): the hard sessions are recovery runs this week. Get back to them when you feel fresh.`)
-      for (let i = 0; i < hard.length; i++) add('recovery', 5000, `5 km at ${pace('recovery', 'a very easy effort')}`)
-    } else {
-      for (const [type, meters, detail] of hard) add(type, meters, detail)
-    }
-
-    const easyRuns = Math.max(0, runs - 1 - hard.length)
-    const left = target - sessions.reduce((s, x) => s + x.meters, 0)
-    const easyMeters = half(Math.max(MIN_EASY, left / Math.max(1, easyRuns)))
-    for (let i = 0; i < easyRuns; i++) {
-      const strides = phase.name === 'Base' && i === 0
-      add(
-        'easy',
-        easyMeters,
-        `${km(easyMeters)} at ${pace('easy', 'an easy, conversational effort')}${strides ? ', then 6 × 20 s strides' : ''}`,
-        strides ? 'Easy run with strides' : SESSION_LABELS.easy,
-      )
-    }
-    if (hard.length && !overreaching) notes.push('Keep an easy day between the hard sessions.')
-  }
-
-  // This week's runs
+  // This week's activities in the sport
   const excluded = options.excludedIds ?? new Set<number>()
   const thisWeek = activities
     .filter((a) => {
       const d = parseDate(a.date)
-      return isRunning(a) && d && d >= start && d < end && !excluded.has(a.id) && !(a.parent_id !== null && excluded.has(a.parent_id))
+      return profile.sports.has(a.sport) && d && d >= start && d < end && !excluded.has(a.id) && !(a.parent_id !== null && excluded.has(a.parent_id))
     })
     .sort((a, b) => a.date.localeCompare(b.date))
-  const { done, extra } = matchRuns(sessions, thisWeek)
+  const { done, extra } = matchRuns(sessions, thisWeek, profile)
 
   return {
     kind: 'week',
@@ -443,52 +270,28 @@ const KIND_SESSIONS: Record<string, SessionType[]> = {
   recovery: ['recovery', 'shakeout', 'easy'],
 }
 const EASY_INTENSITIES = new Set(['easy', 'recovery'])
-/** The sessions a run names: a race by its kind (unless run easy), any other run by its intensity. */
+/** The sessions an activity names: a race by its kind (unless done easy), any other by its intensity. */
 const sessionsOf = (run: Pick<TrainingActivity, 'kind' | 'intensity'>) =>
   KIND_SESSIONS[run.kind === 'race' && !EASY_INTENSITIES.has(run.intensity ?? '') ? 'race' : (run.intensity ?? '')]
 const EASY_SESSIONS: SessionType[] = ['easy', 'shakeout', 'recovery']
 
-type MatchRun = Pick<
-  TrainingActivity,
-  'id' | 'name' | 'date' | 'kind' | 'intensity' | 'distance_meters' | 'avg_speed_ms' | 'moving_seconds' | 'grade_adjusted_speed'
->
-
-/** A run's average pace in s/km, grade-adjusted when known (trail runs), or null without one. */
-export function runPace(run: Pick<MatchRun, 'distance_meters' | 'avg_speed_ms' | 'moving_seconds' | 'grade_adjusted_speed'>): number | null {
-  const speed =
-    run.grade_adjusted_speed && run.grade_adjusted_speed > 0
-      ? run.grade_adjusted_speed
-      : run.avg_speed_ms && run.avg_speed_ms > 0
-        ? run.avg_speed_ms
-        : run.distance_meters && run.moving_seconds > 0
-          ? run.distance_meters / run.moving_seconds
-          : null
-  return speed ? 1000 / speed : null
-}
+type MatchRun = Pick<TrainingActivity, 'id' | 'name' | 'date' | 'kind' | 'intensity'> & FitActivity
 
 /**
- * Whether a run does a session: it covers the session's least distance, and for a hard
- * session averages faster than easy pace (when both paces are known).
- */
-export function runFits(session: Pick<SuggestedSession, 'minMeters' | 'maxPace'>, run: Parameters<typeof runPace>[0]): boolean {
-  if ((run.distance_meters || 0) < session.minMeters) return false
-  const pace = session.maxPace === null ? null : runPace(run)
-  return pace === null || pace <= session.maxPace!
-}
-
-/**
- * Which run did which session: first runs whose kind or intensity names a session (a race, a
- * tempo run), then the rest as a long run or an easy session. A run only does a session it
- * fits (runFits): far enough, and fast enough for a hard one. Runs left over are extra.
+ * Which activity did which session: first those whose kind or intensity names a session (a
+ * race, a tempo run), then the rest as a long or an easy session. An activity only does a
+ * session it fits (the profile's `fits`): far enough, and fast enough for a hard one. Those left
+ * over are extra.
  */
 export function matchRuns(
   sessions: Pick<SuggestedSession, 'type' | 'meters' | 'minMeters' | 'maxPace'>[],
   runs: MatchRun[],
+  profile: Pick<SportProfile, 'fits'> = RUNNING_PROFILE,
 ): { done: (SessionDone | null)[]; extra: SessionDone[] } {
   const done: (SessionDone | null)[] = sessions.map(() => null)
   const take = (types: SessionType[], run: MatchRun): boolean => {
     for (const type of types) {
-      const i = sessions.findIndex((s, j) => s.type === type && !done[j] && runFits(s, run))
+      const i = sessions.findIndex((s, j) => s.type === type && !done[j] && profile.fits(s, run))
       if (i >= 0) {
         done[i] = { id: run.id, name: run.name, date: run.date, meters: run.distance_meters || 0 }
         return true
@@ -496,8 +299,8 @@ export function matchRuns(
     }
     return false
   }
-  // Named runs first, so a run without a name cannot take the session a named one was for. A
-  // run named as a hard one that does not fit its session does not count as an easy one either.
+  // Named activities first, so one without a name cannot take the session a named one was for.
+  // One named as hard that does not fit its session does not count as an easy one either.
   const named = runs.filter((run) => sessionsOf(run))
   const unmatched = new Set(named.filter((run) => !take(sessionsOf(run), run)).map((run) => run.id))
   for (const run of runs) if (!sessionsOf(run) && !take(['long', ...EASY_SESSIONS], run)) unmatched.add(run.id)
