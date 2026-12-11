@@ -25,3 +25,15 @@ def multisport_parent_sports(
     """Map multisport parent id → its sport, used to label the legs of an event."""
     parents = multisport_parents(session, parent_ids)
     return {parent_id: parent.sport.value for parent_id, parent in parents.items()}
+
+
+def multisport_event_ids(session: Session, activity: Activity) -> list[int]:
+    """The ids of a whole multisport event: its parent first, then its legs.
+
+    ``activity`` may be the parent or one of its legs; any other activity is its own event.
+    """
+    root_id = activity.parent_id or activity.id
+    if root_id is None:
+        return []
+    legs = session.exec(select(Activity.id).where(Activity.parent_id == root_id)).all()
+    return [root_id, *(leg for leg in legs if leg is not None)]

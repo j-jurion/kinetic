@@ -102,7 +102,18 @@ function RaceResultCard({ result, onEdit, onDelete }: { result: RaceResult | nul
   )
 }
 
-function FriendsCard({ activityId, current, onChange }: { activityId: number; current: Friend[]; onChange: () => void }) {
+/** The friends of an activity; on a multisport leg they are shown only, and edited on the event. */
+function FriendsCard({
+  activityId,
+  current,
+  editable,
+  onChange,
+}: {
+  activityId: number
+  current: Friend[]
+  editable: boolean
+  onChange: () => void
+}) {
   const c = useColors()
   const notify = useNotify()
   const { data: all, reload } = useApi<Friend[]>('/friends')
@@ -121,7 +132,7 @@ function FriendsCard({ activityId, current, onChange }: { activityId: number; cu
 
   return (
     <Card>
-      <CardTitle right={<IconButton icon={adding ? 'expand_less' : 'person_add'} color={c.primaryText} onPress={() => setAdding((a) => !a)} label={adding ? 'Stop adding friends' : 'Add a friend'} />}>
+      <CardTitle right={editable ? <IconButton icon={adding ? 'expand_less' : 'person_add'} color={c.primaryText} onPress={() => setAdding((a) => !a)} label={adding ? 'Stop adding friends' : 'Add a friend'} /> : undefined}>
         Friends
       </CardTitle>
       {current.map((f) => (
@@ -136,11 +147,14 @@ function FriendsCard({ activityId, current, onChange }: { activityId: number; cu
             <T style={{ fontWeight: '600' }} numberOfLines={1}>{f.name}</T>
             <T style={{ fontSize: 12, color: f.username ? c.primaryText : c.muted }} numberOfLines={1}>{accountLabel(f)}</T>
           </View>
-          <IconButton icon="close" size={18} onPress={() => remove(f)} label={`Remove ${f.name}`} />
+          {editable && <IconButton icon="close" size={18} onPress={() => remove(f)} label={`Remove ${f.name}`} />}
         </Pressable>
       ))}
-      {current.length === 0 && !adding && <Caption>Who did you do this with? Tap + to tag a friend.</Caption>}
-      {adding && (
+      {!editable && (
+        <Caption>{current.length ? 'Friends are added and removed on the main activity.' : 'No friends yet. Add them on the main activity.'}</Caption>
+      )}
+      {editable && current.length === 0 && !adding && <Caption>Who did you do this with? Tap + to tag a friend.</Caption>}
+      {editable && adding && (
         <FriendPicker
           friends={all ?? []}
           selected={current.map((f) => f.id)}
@@ -334,7 +348,7 @@ export default function ActivityScreen() {
         </Card>
       )}
 
-      <FriendsCard activityId={activityId} current={detail.friends} onChange={reload} />
+      <FriendsCard activityId={activityId} current={detail.friends} editable={!a.parent_id} onChange={reload} />
 
       <ActivityEditSheet visible={editing} activity={a} onClose={() => setEditing(false)} onSaved={reload} />
       <RaceResultSheet
