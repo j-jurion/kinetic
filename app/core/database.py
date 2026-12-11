@@ -106,9 +106,19 @@ def create_db_and_tables() -> None:
         if "target_amount" not in goal_columns:
             conn.execute(sqlalchemy.text("ALTER TABLE goal ADD COLUMN target_amount FLOAT"))
         _add_garmin_id_index(conn)
+        _drop_gear(conn, existing)
         conn.commit()
         _split_activity_kinds(conn)
         _backfill_route_shapes(conn)
+
+
+def _drop_gear(conn, activity_columns: set[str]) -> None:
+    """Drop the gear table and activity.gear_id, left over from the removed gear feature."""
+    if "gear_id" in activity_columns:
+        # SQLite will not drop a column that is indexed; Postgres drops the index with it
+        conn.execute(sqlalchemy.text("DROP INDEX IF EXISTS ix_activity_gear_id"))
+        conn.execute(sqlalchemy.text("ALTER TABLE activity DROP COLUMN gear_id"))
+    conn.execute(sqlalchemy.text("DROP TABLE IF EXISTS gear"))
 
 
 def _add_intensity_column(conn) -> None:

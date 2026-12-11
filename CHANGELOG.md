@@ -6,7 +6,7 @@ Each entry links to its pull request.
 ## 2026-12-11
 
 ### Removed
-- Gear: the Gear pages, the gear picker and card on activities, and gear import from Strava and Garmin ([#136](https://github.com/j-jurion/kinetic/pull/136))
+- Gear: the Gear pages, the gear picker and card on activities, and gear import from Strava and Garmin; existing gear is deleted from the database ([#136](https://github.com/j-jurion/kinetic/pull/136))
 
 ## 2026-12-10
 
