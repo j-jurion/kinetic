@@ -25,7 +25,7 @@ from app.core.models import (
     SportType,
 )
 from app.core.ownership import UserSession as Session
-from app.core.queries import multisport_parent_sports
+from app.core.queries import multisport_event_ids, multisport_parent_sports
 from app.fit import fit_files, streams
 from app.integrations import garmin_sync, strava
 from app.routes.common import (
@@ -235,21 +235,42 @@ def activity_totals(
     }
 
 
-def _set_activity_friends(session, activity_id: int, friend_ids: list[int]) -> None:
-    """Replace the friends of an activity and of its multisport legs."""
+def _set_activity_friends(session, activity: Activity, friend_ids: list[int]) -> None:
+    """Replace the friends of an activity, keeping its multisport event in step.
+
+    On a multisport parent the list replaces the friends of the parent and all its legs. On a
+    leg it replaces the leg's friends, and a friend newly added there is also added to the
+    parent and the other legs: whoever joined part of the event took part in all of it.
+    """
     owned = {f.id for f in session.exec(select(Friend)).all()}
     unknown = set(friend_ids) - owned
     if unknown:
         raise HTTPException(status_code=400, detail="Unknown friend")
-    child_ids = session.exec(select(Activity.id).where(Activity.parent_id == activity_id)).all()
-    for target_id in [activity_id, *child_ids]:
+    activity_id = require_id(activity.id)
+    wanted = list(dict.fromkeys(friend_ids))
+    event_ids = multisport_event_ids(session, activity)
+    replaced = event_ids if activity.parent_id is None else [activity_id]
+    before = set(
+        session.exec(
+            select(ActivityFriend.friend_id).where(ActivityFriend.activity_id == activity_id)
+        ).all()
+    )
+    for target_id in replaced:
         for link in session.exec(
             select(ActivityFriend).where(ActivityFriend.activity_id == target_id)
         ).all():
             session.delete(link)
-        session.flush()
-        for friend_id in dict.fromkeys(friend_ids):
+    session.flush()
+    for target_id in replaced:
+        for friend_id in wanted:
             session.add(ActivityFriend(activity_id=target_id, friend_id=friend_id))
+    added = [friend_id for friend_id in wanted if friend_id not in before]
+    for target_id in event_ids:
+        if target_id in replaced:
+            continue
+        for friend_id in added:
+            if not session.get(ActivityFriend, (target_id, friend_id)):
+                session.add(ActivityFriend(activity_id=target_id, friend_id=friend_id))
 
 
 @router.post("/activities", status_code=201)
@@ -263,7 +284,7 @@ def create_activity(data: ActivityCreate) -> dict:
         session.commit()
         session.refresh(activity)
         if data.friend_ids is not None:
-            _set_activity_friends(session, require_id(activity.id), data.friend_ids)
+            _set_activity_friends(session, activity, data.friend_ids)
             session.commit()
             session.refresh(activity)
         return activity_dump(activity)
@@ -289,7 +310,7 @@ def update_activity(activity_id: int, data: ActivityUpdate) -> dict:
         activity.updated_at = datetime.now(timezone.utc)
         session.add(activity)
         if data.friend_ids is not None:
-            _set_activity_friends(session, activity_id, data.friend_ids)
+            _set_activity_friends(session, activity, data.friend_ids)
         session.commit()
         session.refresh(activity)
         return activity_dump(activity)
@@ -533,18 +554,26 @@ def list_activity_friends(activity_id: int) -> list[dict]:
 @router.put("/activities/{activity_id}/friends/{friend_id}", status_code=204)
 def add_activity_friend(activity_id: int, friend_id: int) -> None:
     with Session(engine) as session:
-        fetch_activity(session, activity_id)
+        activity = fetch_activity(session, activity_id)
         if not session.get(Friend, friend_id):
             raise HTTPException(status_code=404, detail="Friend not found")
-        if not session.get(ActivityFriend, (activity_id, friend_id)):
-            session.add(ActivityFriend(activity_id=activity_id, friend_id=friend_id))
-            session.commit()
+        # A friend on any part of a multisport event is on the whole event
+        for target_id in multisport_event_ids(session, activity):
+            if not session.get(ActivityFriend, (target_id, friend_id)):
+                session.add(ActivityFriend(activity_id=target_id, friend_id=friend_id))
+        session.commit()
 
 
 @router.delete("/activities/{activity_id}/friends/{friend_id}", status_code=204)
 def remove_activity_friend(activity_id: int, friend_id: int) -> None:
+    """Untag a friend: from a multisport parent, off the whole event; from a leg, that leg."""
     with Session(engine) as session:
-        link = session.get(ActivityFriend, (activity_id, friend_id))
-        if link:
-            session.delete(link)
-            session.commit()
+        activity = fetch_activity(session, activity_id)
+        targets = multisport_event_ids(session, activity) if activity.parent_id is None else [
+            activity_id
+        ]
+        for target_id in targets:
+            link = session.get(ActivityFriend, (target_id, friend_id))
+            if link:
+                session.delete(link)
+        session.commit()

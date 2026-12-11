@@ -1,10 +1,13 @@
 """Friend requests between accounts, run in an isolated process and database."""
 
+from datetime import datetime
+
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.accounts.auth import COOKIE_NAME, User, password_hash
 from app.core.database import engine
+from app.core.models import Activity, SportType
 from app.main import fastapi_app
 
 origin = {"Origin": "http://localhost:5173"}
@@ -130,5 +133,54 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     as_user("bob")
     assert sorted(f["username"] for f in client.get("/api/friends").json()) == ["alice", "carol"]
     assert client.get("/api/friend-requests").json() == {"incoming": [], "outgoing": []}
+
+    # A friend tagged on any part of a multisport event is tagged on the whole event
+    as_user("carol")
+    with Session(engine) as session:
+        carol_id = session.query(User).filter_by(username="carol").one().id
+
+        def add(name, sport, parent_id=None):
+            activity = Activity(
+                owner_id=carol_id,
+                name=name,
+                sport=sport,
+                parent_id=parent_id,
+                date=datetime(2026, 6, 1, 8),
+                duration_seconds=600,
+            )
+            session.add(activity)
+            session.commit()
+            return activity.id
+
+        tri = add("Triathlon", SportType.triathlon)
+        swim, bike, leg_run = (
+            add(n, s, tri)
+            for n, s in (
+                ("Swim", SportType.swimming),
+                ("Bike", SportType.cycling),
+                ("Run", SportType.running),
+            )
+        )
+        solo = add("Solo run", SportType.running)
+    dave = post("/api/friends", {"name": "Dave"}).json()["id"]
+    erin = post("/api/friends", {"name": "Erin"}).json()["id"]
+
+    def tagged(activity_id):
+        return {f["id"] for f in client.get(f"/api/activities/{activity_id}/friends").json()}
+
+    event = (tri, swim, bike, leg_run)
+    put = client.put(f"/api/activities/{bike}/friends/{dave}", headers=origin)
+    assert put.status_code == 204
+    assert [tagged(a) for a in event] == [{dave}] * 4
+    assert tagged(solo) == set()
+    # Untagging a leg leaves the rest of the event; untagging the event clears every leg
+    client.delete(f"/api/activities/{swim}/friends/{dave}", headers=origin)
+    assert [tagged(a) for a in event] == [{dave}, set(), {dave}, {dave}]
+    client.delete(f"/api/activities/{tri}/friends/{dave}", headers=origin)
+    assert [tagged(a) for a in event] == [set()] * 4
+    # Replacing a leg's friends adds the new ones to the whole event
+    client.patch(f"/api/activities/{tri}", json={"friend_ids": [dave]}, headers=origin)
+    client.patch(f"/api/activities/{leg_run}", json={"friend_ids": [erin]}, headers=origin)
+    assert [tagged(a) for a in event] == [{dave, erin}, {dave, erin}, {dave, erin}, {erin}]
 
 print("ok")
