@@ -288,6 +288,78 @@ a.card-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .stat-delta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: .72rem; color: var(--text-muted); }
 .stat-delta .material-icons { vertical-align: -2px; }
 @media (max-width: 1100px) { .dashboard-grid { grid-template-columns: 1fr; } }
+/* Activity calendar on the dashboard: a month grid with a sport-coloured icon per activity */
+.calendar-nav { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; transition: background .15s ease; }
+.calendar-nav:hover:not(:disabled) { background: var(--hover); }
+.calendar-nav:disabled { opacity: .35; cursor: default; }
+.calendar-nav:focus-visible, .calendar-today:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.calendar-today { height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--primary-text); font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
+.calendar-today:hover { background: var(--primary-soft); }
+.calendar-summary { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .8rem; color: var(--text-muted); }
+.calendar-summary strong { color: var(--text); font-weight: 700; }
+.calendar-grid { --cal-gap: 4px; --lanes: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--cal-gap); width: 100%; }
+.calendar-weekday { padding-bottom: 2px; text-align: center; font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.calendar-day { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 68px; padding: 5px 5px calc(5px + var(--lanes) * 6px); border-radius: 10px; background: var(--surface-2); border: 1px solid transparent; transition: border-color .15s ease; }
+.calendar-day--active { background: linear-gradient(160deg, var(--primary-soft), var(--surface-2) 70%); }
+.calendar-day--outside { background: transparent; opacity: .4; }
+.calendar-day--today { border-color: var(--primary); }
+.calendar-day--today .calendar-date { background: var(--primary); color: #fff; }
+.calendar-date { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; font-size: .72rem; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.calendar-day--active .calendar-date { color: var(--text); }
+.calendar-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.calendar-day-head { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.calendar-day-head .calendar-date { margin-right: auto; }
+/* An A goal's day: race day stands out */
+.calendar-day--race { background: color-mix(in srgb, var(--primary) 14%, var(--surface-2)); border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.calendar-goal { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; color: #fff; text-decoration: none; transition: transform .12s ease; }
+.calendar-goal:hover { transform: scale(1.15); }
+.calendar-goal:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.calendar-goal--A { background: var(--primary); box-shadow: 0 2px 6px color-mix(in srgb, var(--primary) 45%, transparent); }
+.calendar-goal--B { background: var(--goal-silver); }
+.calendar-goal--C { background: var(--goal-bronze); }
+.calendar-goal--achieved { background: var(--positive); }
+.calendar-goal--missed { background: var(--grey-5); }
+/* A campaign: a bar along the bottom of its days, joined across the gaps of a week */
+.calendar-campaign { position: absolute; bottom: calc(4px + var(--lane) * 6px); left: calc(-1px - var(--cal-gap) / 2); right: calc(-1px - var(--cal-gap) / 2); height: 4px; background: var(--campaign); opacity: .85; }
+.calendar-campaign:hover { opacity: 1; height: 6px; }
+.calendar-campaign--monday { left: -1px; }
+.calendar-campaign--sunday { right: -1px; }
+.calendar-campaign--start { left: 5px; border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
+.calendar-campaign--end { right: 5px; border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
+.calendar-day--outside .calendar-campaign { opacity: .6; }
+.calendar-chip { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--sport) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sport) 35%, transparent); text-decoration: none; transition: transform .12s ease, background .12s ease; }
+.calendar-chip:hover { transform: scale(1.15); background: color-mix(in srgb, var(--sport) 28%, transparent); }
+.calendar-chip:focus-visible { outline: 2px solid var(--sport); outline-offset: 1px; }
+.calendar-more { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 5px; border-radius: 12px; background: var(--hover); font-size: .68rem; font-weight: 700; color: var(--text-muted); cursor: default; }
+.calendar-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-top: 2px; font-size: .75rem; color: var(--text-muted); }
+.calendar-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.calendar-legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.calendar-legend--campaigns { flex-direction: column; gap: 4px; }
+.calendar-legend-campaign { min-width: 0; color: var(--text); font-weight: 600; text-decoration: none; }
+.calendar-legend-campaign:hover { color: var(--primary-text); }
+.calendar-legend-campaign:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.calendar-legend-bar { flex: none; width: 16px; height: 4px; border-radius: 2px; }
+.calendar-legend-dates { flex: none; font-weight: 400; color: var(--text-muted); }
+.calendar { container-type: inline-size; }
+/* In the dashboard's side column (or on a phone) the days are narrow: smaller chips, two a row */
+@container (max-width: 560px) {
+  .calendar-grid { --cal-gap: 3px; }
+  .calendar-day { min-height: 60px; padding: 4px 4px calc(4px + var(--lanes) * 6px); gap: 3px; }
+  .calendar-goal { width: 17px; height: 17px; border-radius: 5px; }
+  .calendar-goal .material-icons { font-size: 11px !important; }
+  .calendar-chips { gap: 2px; }
+  .calendar-chip { width: 20px; height: 20px; }
+  .calendar-chip img, .calendar-chip .material-icons { width: 13px !important; height: 13px !important; font-size: 13px !important; }
+  .calendar-more { height: 20px; padding: 0 4px; font-size: .62rem; }
+}
+@container (max-width: 380px) {
+  .calendar-grid { --cal-gap: 2px; }
+  .calendar-day { min-height: 50px; padding: 2px 2px calc(3px + var(--lanes) * 6px); border-radius: 8px; }
+  .calendar-day-head { flex-wrap: wrap; }
+  .calendar-chip { width: 17px; height: 17px; }
+  .calendar-chip img, .calendar-chip .material-icons { width: 11px !important; height: 11px !important; font-size: 11px !important; }
+  .calendar-weekday { font-size: .6rem; letter-spacing: 0; }
+}
 .graphs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 @media (max-width: 760px) {
   .graphs-grid { grid-template-columns: 1fr; }

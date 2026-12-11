@@ -18,6 +18,7 @@ import type { ActivityRow, BestEffortRow, Campaign, Goal, TrainingOverview } fro
 import { useLatestRequest } from '../lib/useLatestRequest'
 import { useBackgroundJobs } from '../lib/backgroundJobs'
 import { ActivityRowCard } from '../components/ActivityMonths'
+import { ActivityCalendar } from '../components/ActivityCalendar'
 import { ChartCard } from '../components/ChartCard'
 import { NextGoalCard } from '../components/goals/NextGoalCard'
 import { DashboardWeek } from '../components/goals/SuggestedWeek'
@@ -272,6 +273,13 @@ export function DashboardPage() {
             </div>
           </Panel>
           <div className="column w-full gap-4">
+            {/* The activities only go back to 1 January last year (dashboardSince), and so does the calendar */}
+            <ActivityCalendar
+              activities={activities}
+              earliest={new Date(today.getFullYear() - 1, 0, 1)}
+              goals={plan?.goals}
+              campaigns={plan?.campaigns}
+            />
             <Panel icon="calendar_today" title={`${today.getFullYear()} so far`} more={['Graphs', '/graphs']}>
               <PeriodStats period={summary.year} previousLabel={`by now in ${today.getFullYear() - 1}`} />
             </Panel>
