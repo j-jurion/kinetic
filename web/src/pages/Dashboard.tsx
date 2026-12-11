@@ -274,7 +274,12 @@ export function DashboardPage() {
           </Panel>
           <div className="column w-full gap-4">
             {/* The activities only go back to 1 January last year (dashboardSince), and so does the calendar */}
-            <ActivityCalendar activities={activities} earliest={new Date(today.getFullYear() - 1, 0, 1)} />
+            <ActivityCalendar
+              activities={activities}
+              earliest={new Date(today.getFullYear() - 1, 0, 1)}
+              goals={plan?.goals}
+              campaigns={plan?.campaigns}
+            />
             <Panel icon="calendar_today" title={`${today.getFullYear()} so far`} more={['Graphs', '/graphs']}>
               <PeriodStats period={summary.year} previousLabel={`by now in ${today.getFullYear() - 1}`} />
             </Panel>
