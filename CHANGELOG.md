@@ -3,6 +3,11 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-14
+
+### Added
+- "Analyse now" on the mobile Sync screen, under a new Analysis heading, always available; activities that could not be analysed stay listed and open their page ([#141](https://github.com/j-jurion/kinetic/pull/141))
+
 ## 2026-12-11
 
 ### Added
