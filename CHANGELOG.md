@@ -13,6 +13,7 @@ Each entry links to its pull request.
 ### Changed
 - Friends of a multisport event are added and removed on the main activity only, and go to all its legs; the legs show them without editing ([#135](https://github.com/j-jurion/kinetic/pull/135))
 - The dashboard's week numbers, next goal, this week's sessions and calendar sit under one "This week" heading ([#138](https://github.com/j-jurion/kinetic/pull/138))
+- Multisport bar charts and route maps show each leg in its sport's activity colour, and a second run or ride keeps the same colour as the first ([#140](https://github.com/j-jurion/kinetic/pull/140))
 
 ### Removed
 - Gear: the Gear pages, the gear picker and card on activities, and gear import from Strava and Garmin; existing gear is deleted from the database ([#136](https://github.com/j-jurion/kinetic/pull/136))
