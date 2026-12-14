@@ -3,6 +3,12 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-14
+
+### Added
+- A period filter on the mobile map: all time, the last 30 days or 12 months, this year, last year or your own dates ([#143](https://github.com/j-jurion/kinetic/pull/143))
+- A heatmap on the mobile map, with brighter roads where you went more often; tap a road for its activities ([#143](https://github.com/j-jurion/kinetic/pull/143))
+
 ## 2026-12-11
 
 ### Added
