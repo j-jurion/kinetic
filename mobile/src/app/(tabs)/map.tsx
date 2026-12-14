@@ -2,46 +2,67 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { router } from 'expo-router'
 import { Pressable, View } from 'react-native'
 import { qs } from '@kinetic/shared/core/api'
-import { formatDate, formatDistance, formatDuration, sportColor, sportLabel } from '@kinetic/shared/format/format'
-import { RECENT_AREA_MAX_ZOOM, recentArea } from '@kinetic/shared/maps/mapView'
+import { formatDate, formatDistance, formatDuration, parseDateInput, sportColor, sportLabel } from '@kinetic/shared/format/format'
+import { MAP_PERIODS, RECENT_AREA_MAX_ZOOM, periodRange, recentArea } from '@kinetic/shared/maps/mapView'
+import type { MapMode, MapPeriod } from '@kinetic/shared/maps/mapView'
 import type { MapData, MapRoute } from '@kinetic/shared/core/types'
+import { DateField } from '../../components/DateField'
 import { Icon, SportIcon } from '../../components/Icon'
 import { LeafletView } from '../../components/LeafletView'
 import type { MapSpec } from '../../components/LeafletView'
-import { Button, Caption, Card, FilterChip, LoadFailed, Loading, T, loadErrorText, useColors } from '../../components/ui'
+import { Button, Caption, Card, FilterChip, LoadFailed, Loading, Select, T, Toggle, loadErrorText, useColors } from '../../components/ui'
 import { api } from '../../lib/api'
 
-/** Every route on one map, coloured by sport; tap a route to list the activities under it. */
+/** A dd-mm-yyyy date field's value as YYYY-MM-DD, or '' while it is empty or unfinished. */
+const isoDay = (value: string) => parseDateInput(value)?.slice(0, 10) ?? ''
+
+const MODES: [MapMode, string][] = [
+  ['lines', 'Routes'],
+  ['heat', 'Heatmap'],
+]
+
+/**
+ * Every route on one map, coloured by sport or as a heatmap of the roads used most, for a period;
+ * tap a route to list the activities under it. The same filters as web/src/pages/Map.tsx.
+ */
 export default function MapScreen() {
   const c = useColors()
   const [available, setAvailable] = useState<string[] | null>(null)
-  const [selected, setSelected] = useState<string[]>([])
+  // The sports drawn; null for every sport that has a route
+  const [sports, setSports] = useState<string[] | null>(null)
+  const [period, setPeriod] = useState<MapPeriod>('all')
+  // A custom period's days, as the date fields hold them (dd-mm-yyyy)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [mode, setMode] = useState<MapMode>('lines')
   const [data, setData] = useState<MapData | null>(null)
   const [tapped, setTapped] = useState<MapRoute[]>([])
-
   const [loadError, setLoadError] = useState<Error | null>(null)
+
+  const selected = sports ?? available ?? []
+  const { since, until } = periodRange({ period, since: isoDay(from), until: isoDay(to) })
+  const sportsKey = sports?.join(',') ?? null
+
+  // Each change supersedes the previous request, so a slow answer never replaces newer routes.
+  // An empty sports list still answers which sports exist.
+  const latest = useRef(0)
   const load = useCallback(() => {
+    const id = ++latest.current
     setLoadError(null)
-    api.get<MapData>('/map').then(
+    setTapped([])
+    api.get<MapData>(`/map${qs({ sports: sportsKey ?? undefined, since, until })}`).then(
       (result) => {
+        if (id !== latest.current) return
         setAvailable(result.available)
-        setSelected(result.available)
         setData(result)
       },
-      (error: Error) => setLoadError(error),
+      (error: Error) => id === latest.current && setLoadError(error),
     )
-  }, [])
+  }, [sportsKey, since, until])
   useEffect(load, [load])
 
-  // Each selection supersedes the previous one, so a slow answer never replaces newer routes
-  const latest = useRef(0)
-  const select = (next: string[]) => {
-    const id = ++latest.current
-    setSelected(next)
-    setTapped([])
-    if (!next.length) return setData(null)
-    api.get<MapData>(`/map${qs({ sports: next.join(',') })}`).then((result) => id === latest.current && setData(result))
-  }
+  // Every sport selected is the default
+  const select = (next: string[]) => setSports(available && next.length === available.length ? null : next)
   const toggle = (sport: string) =>
     select(selected.includes(sport) ? selected.filter((s) => s !== sport) : (available ?? []).filter((s) => s === sport || selected.includes(s)))
 
@@ -49,6 +70,7 @@ export default function MapScreen() {
     const routes = selected.length ? data?.routes ?? [] : []
     return {
       lines: routes.map((r) => ({ coords: r.coords, color: sportColor(r.sport, '#6b7280'), weight: 3, opacity: 0.75, id: r.id })),
+      heat: mode === 'heat',
       pinSmall: true,
       // Open on the area of the latest activity; a button zooms out to every route
       focus: recentArea(routes),
@@ -56,17 +78,18 @@ export default function MapScreen() {
       // A filter change keeps the map where it is
       keepView: true,
     }
-  }, [data, selected])
+  }, [data, selected, mode])
   const byId = useMemo(() => new Map((data?.routes ?? []).map((r) => [r.id, r])), [data])
 
   if (loadError && !available) return <LoadFailed message={loadErrorText('The map', loadError)} onRetry={load} />
   if (!available) return <Loading />
-  const summary =
-    selected.length && data
-      ? [`${data.counts.drawn} of ${data.counts.total} activities drawn`, data.counts.without_gps ? `${data.counts.without_gps} have no GPS data` : '']
-          .filter(Boolean)
-          .join(' · ')
-      : 'No activity types selected.'
+  let summary = 'No activity types selected.'
+  if (selected.length && data) {
+    const parts = [`${data.counts.drawn} of ${data.counts.total} activities drawn`]
+    if (data.counts.without_gps) parts.push(`${data.counts.without_gps} have no GPS data`)
+    parts.push(mode === 'heat' ? 'brighter roads were travelled more often; tap one for its activities' : 'tap a route for its activities')
+    summary = data.counts.drawn === 0 ? 'No routes in this period.' : parts.join(' · ')
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background, padding: 12, gap: 10 }}>
@@ -89,6 +112,17 @@ export default function MapScreen() {
         <Button title="None" variant="text" color={c.muted} onPress={() => select([])} />
       </View>
 
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <Select label="Period" value={period} options={MAP_PERIODS} onChange={setPeriod} style={{ flex: 1 }} />
+        <Toggle<MapMode> value={mode} options={MODES} onChange={setMode} />
+      </View>
+      {period === 'custom' && (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <DateField label="From" value={from} onChange={setFrom} optional style={{ flex: 1 }} />
+          <DateField label="To" value={to} onChange={setTo} optional style={{ flex: 1 }} />
+        </View>
+      )}
+
       {!available.length ? (
         <Caption>No activities with GPS data yet.</Caption>
       ) : (
@@ -97,7 +131,14 @@ export default function MapScreen() {
           <LeafletView spec={spec} height="100%" label="Map of all activities; tap a route to list the activities under it. They are also listed on the Activities tab." onTap={(ids) => setTapped(ids.map((id) => byId.get(id)).filter((r): r is MapRoute => !!r))} />
         </View>
       )}
-      <Caption>{summary} · tap a route for its activities</Caption>
+      {loadError && available ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <T style={{ flex: 1, fontSize: 12, color: c.negative }}>{loadErrorText('The map', loadError)}</T>
+          <Button title="Try again" variant="text" onPress={load} />
+        </View>
+      ) : (
+        <Caption>{summary}</Caption>
+      )}
 
       {tapped.length > 0 && (
         <Card style={{ position: 'absolute', left: 12, right: 12, bottom: 12, maxHeight: '45%', gap: 4 }}>
