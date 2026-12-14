@@ -1,5 +1,5 @@
 // This week's suggested running sessions, ticked off by the runs done: on the campaign screen,
-// and on the Insights tab for the campaign running now.
+// and on the dashboard for the campaign running now.
 // The same as web/src/components/goals/SuggestedWeek.tsx.
 import { useMemo } from 'react'
 import { Pressable, View } from 'react-native'
@@ -14,7 +14,6 @@ import { addDays } from '@kinetic/shared/training/training'
 import type { BestEffortRow, Campaign, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/core/types'
 import { Icon } from '../Icon'
 import { Caption, Card, SectionHeading, T, useColors } from '../ui'
-import { MoreLink } from '../NavList'
 import { useApi } from '../../lib/useApi'
 
 const SESSION_ICONS: Record<SuggestedSession['type'], string> = {
@@ -30,15 +29,22 @@ const SESSION_ICONS: Record<SuggestedSession['type'], string> = {
 
 const excludedOf = (campaign: CampaignDetail) => new Set(campaign.activities.filter((a) => a.excluded).map((a) => a.id))
 
-/** A week's sessions; with `campaign` its name links to the campaign screen (on Insights). */
+const weekCaption = (week: SuggestedWeek) => `Week ${week.week} · ${week.phase} · ${formatDate(week.start)} – ${formatDate(addDays(week.end, -1))}`
+
+/**
+ * A week's sessions; with `campaign` (on the dashboard) the card names the campaign, linking to
+ * its screen, and the week, as there is no heading above it.
+ */
 export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWeek; main: Goal | null; campaign?: Pick<Campaign, 'id' | 'name'> }) {
   const c = useColors()
   const done = week.sessions.filter((s) => s.done).length
   return (
     <Card style={{ gap: 4 }}>
       {campaign && (
-        <Pressable onPress={() => router.push(`/campaigns/${campaign.id}`)} accessibilityRole="link" accessibilityLabel={`Open ${campaign.name}`}>
-          <T style={{ fontSize: 12, fontWeight: '700', color: c.primaryText }}>{campaign.name}</T>
+        <Pressable onPress={() => router.push(`/campaigns/${campaign.id}`)} accessibilityRole="link" accessibilityLabel={`Open ${campaign.name}, ${weekCaption(week)}`}>
+          <T style={{ fontSize: 12, fontWeight: '700', color: c.muted }}>
+            <T style={{ fontSize: 12, fontWeight: '700', color: c.primaryText }}>{campaign.name}</T> · {weekCaption(week)}
+          </T>
         </Pressable>
       )}
       <T style={{ fontWeight: '700' }}>
@@ -80,8 +86,6 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
     </Card>
   )
 }
-
-const weekCaption = (week: SuggestedWeek) => `Week ${week.week} · ${week.phase} · ${formatDate(week.start)} – ${formatDate(addDays(week.end, -1))}`
 
 /** The campaign screen's suggested sessions for this week, or nothing outside the campaign. */
 export function SuggestedWeekSection({ campaign }: { campaign: CampaignDetail }) {
@@ -139,15 +143,5 @@ export function DashboardWeek({ campaigns, next }: { campaigns: Campaign[]; next
   }, [chosen, detail, overview, efforts, effortsError, wantsPrediction, choice, tanda])
 
   if (!chosen || !week || week.kind !== 'week') return null
-  return (
-    <>
-      <SectionHeading
-        icon="event_note"
-        title="This week's sessions"
-        caption={weekCaption(week)}
-        right={<MoreLink label="Campaign" to={`/campaigns/${chosen.id}`} />}
-      />
-      <SuggestedWeekCard week={week} main={main} campaign={chosen} />
-    </>
-  )
+  return <SuggestedWeekCard week={week} main={main} campaign={chosen} />
 }
