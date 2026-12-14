@@ -3,6 +3,18 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-14
+
+### Added
+- The activity calendar on the mobile dashboard, with goals and training campaigns; tap a day to see its activities and goals ([#142](https://github.com/j-jurion/kinetic/pull/142))
+- A switch on the mobile calendar to show or hide the training campaigns, remembered on your phone ([#142](https://github.com/j-jurion/kinetic/pull/142))
+
+### Changed
+- The mobile dashboard's week numbers, next goal, this week's sessions and calendar sit under one "This week" heading ([#142](https://github.com/j-jurion/kinetic/pull/142))
+
+### Removed
+- Recent activities and latest records on the mobile dashboard ([#142](https://github.com/j-jurion/kinetic/pull/142))
+
 ## 2026-12-11
 
 ### Added
