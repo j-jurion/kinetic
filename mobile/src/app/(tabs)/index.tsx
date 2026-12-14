@@ -1,16 +1,14 @@
-// The Dashboard, the app's home: this week against last week, the next goal and this week's
-// sessions, fitness and form, recent activities, the year so far and the latest records. The
-// same page as web/src/pages/Dashboard.tsx, from the same shared calculations.
+// The Dashboard, the app's home: this week (against last week, the next goal, this week's sessions
+// and the activity calendar), fitness and form, and the year so far. The same page as
+// web/src/pages/Dashboard.tsx, from the same shared calculations.
 import { useMemo, useState } from 'react'
 import { router } from 'expo-router'
-import type { Href } from 'expo-router'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { km } from '@kinetic/shared/activities/activityList'
 import type { Totals } from '@kinetic/shared/activities/activityList'
 import { qs } from '@kinetic/shared/core/api'
-import { change, dashboardSince, dashboardSummary, greeting, latestRecords } from '@kinetic/shared/activities/dashboard'
+import { change, dashboardSince, dashboardSummary, greeting } from '@kinetic/shared/activities/dashboard'
 import type { Period } from '@kinetic/shared/activities/dashboard'
-import { distanceLabel, distanceSlug, filteredUrl, formatDate, formatDuration, sportLabel } from '@kinetic/shared/format/format'
 import { formBand } from '@kinetic/shared/training/training'
 import type { FormBand } from '@kinetic/shared/training/training'
 import { TRAINING_CAPTIONS, signed, trainingView } from '@kinetic/shared/training/trainingPage'
@@ -19,13 +17,12 @@ import { canPredict, predictToday, predictionSummary } from '@kinetic/shared/goa
 import { methodFor } from '@kinetic/shared/goals/predictionMethods'
 import { usePredictionChoice, useTandaEffect } from '../../components/MethodPicker'
 import type { ActivityRow, BestEffortRow, Campaign, Goal, TrainingOverview } from '@kinetic/shared/core/types'
-import { ActivityCard } from '../../components/ActivityCard'
+import { ActivityCalendar } from '../../components/ActivityCalendar'
 import { ChartCard } from '../../components/ChartCard'
-import { Icon, SportIcon } from '../../components/Icon'
 import { MoreLink } from '../../components/NavList'
 import { NextGoalCard } from '../../components/goals/PlanHooks'
 import { DashboardWeek } from '../../components/goals/SuggestedWeek'
-import { Button, Card, Empty, LoadFailed, Loading, PageHeader, Screen, SectionHeading, Stat, StatGrid, T, loadErrorText, useColors } from '../../components/ui'
+import { Button, Empty, LoadFailed, Loading, PageHeader, Screen, SectionHeading, Stat, StatGrid, T, loadErrorText, useColors } from '../../components/ui'
 import { useApi } from '../../lib/useApi'
 
 const FORM_COLORS: Record<FormBand, string> = {
@@ -109,28 +106,6 @@ function PeriodStats({ period, previousLabel }: { period: Period; previousLabel:
   )
 }
 
-function RecordRow({ effort, first }: { effort: BestEffortRow; first: boolean }) {
-  const c = useColors()
-  const sport = effort.sport === 'trail_running' ? 'running' : effort.sport
-  const url = filteredUrl(`/best-efforts/${distanceSlug(effort.distance_meters)}`, effort.sport === 'trail_running' ? 'all_running' : sport)
-  const title = `${distanceLabel(effort.distance_meters, sport)} · ${sportLabel(sport)}`
-  return (
-    <Pressable
-      onPress={() => router.push(url as Href)}
-      accessibilityRole="link"
-      accessibilityLabel={`${title}, ${formatDuration(effort.duration_seconds)}, ${effort.activity_name}, ${formatDate(effort.date)}`}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: first ? 0 : 1, borderColor: c.cardBorder }}
-    >
-      <SportIcon sport={effort.sport} size={20} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <T style={{ fontWeight: '700' }} numberOfLines={1}>{title}</T>
-        <T muted style={{ fontSize: 12 }} numberOfLines={1}>{effort.activity_name} · {formatDate(effort.date)}</T>
-      </View>
-      <T style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatDuration(effort.duration_seconds)}</T>
-    </Pressable>
-  )
-}
-
 export default function DashboardScreen() {
   // Only the activities the weekly and year-on-year numbers need, not the whole history
   const since = useMemo(() => dashboardSince(), [])
@@ -153,7 +128,6 @@ export default function DashboardScreen() {
 
   const summary = useMemo(() => (activities.data ? dashboardSummary(activities.data) : null), [activities.data])
   const view = useMemo(() => (training.data ? trainingView(training.data, '3m') : null), [training.data])
-  const records = useMemo(() => (efforts.data ? latestRecords(efforts.data) : null), [efforts.data])
   const band = view?.now ? formBand(view.now.tsb) : null
   const next = useMemo(() => (goals.data ? nextGoals(goals.data) : null), [goals.data])
   const main = next?.main ?? null
@@ -187,19 +161,22 @@ export default function DashboardScreen() {
 
       {summary && hasActivities && (
         <>
+          {/* The week at a glance: its numbers, the goal it builds to, its sessions and the month around it */}
           <SectionHeading icon="date_range" title="This week" />
           <PeriodStats period={summary.week} previousLabel="last week" />
+          {main && campaigns.data && (
+            <NextGoalCard goal={main} sooner={next?.sooner ?? null} campaigns={campaigns.data} prediction={predicted ? predictionSummary(main, predicted) : null} />
+          )}
+          {campaigns.data && <DashboardWeek key={version} campaigns={campaigns.data} next={main} />}
+          {/* The activities only go back to 1 January last year (dashboardSince), and so does the calendar */}
+          <ActivityCalendar
+            activities={activities.data}
+            earliest={new Date(today.getFullYear() - 1, 0, 1)}
+            goals={goals.data ?? undefined}
+            campaigns={campaigns.data ?? undefined}
+          />
         </>
       )}
-
-      {main && campaigns.data && (
-        <>
-          <SectionHeading icon="sports_score" title="Next goal" right={<MoreLink label="Goals" to="/goals" />} />
-          <NextGoalCard goal={main} sooner={next?.sooner ?? null} campaigns={campaigns.data} prediction={predicted ? predictionSummary(main, predicted) : null} />
-        </>
-      )}
-
-      {campaigns.data && <DashboardWeek key={version} campaigns={campaigns.data} next={main} />}
 
       {view && (
         <>
@@ -225,24 +202,8 @@ export default function DashboardScreen() {
 
       {summary && hasActivities && (
         <>
-          <SectionHeading icon="history" title="Recent activities" right={<MoreLink label="All activities" to="/activities" />} />
-          {summary.recent.map((a) => (
-            <ActivityCard key={a.id} a={a} />
-          ))}
-
           <SectionHeading icon="calendar_today" title={`${today.getFullYear()} so far`} right={<MoreLink label="Graphs" to="/graphs" />} />
           <PeriodStats period={summary.year} previousLabel={`by now in ${today.getFullYear() - 1}`} />
-        </>
-      )}
-
-      {records && records.length > 0 && (
-        <>
-          <SectionHeading icon="emoji_events" title="Latest records" right={<MoreLink label="Best efforts" to="/best-efforts" />} />
-          <Card style={{ paddingVertical: 4, gap: 0 }}>
-            {records.map((effort, i) => (
-              <RecordRow key={effort.id} effort={effort} first={i === 0} />
-            ))}
-          </Card>
         </>
       )}
     </Screen>
