@@ -1,7 +1,7 @@
 // The numbers on the dashboard (home page), shared by the web and mobile apps.
 import { totals } from './activityList'
 import type { Totals } from './activityList'
-import { parseDate } from '../format/format'
+import { activitySport, parseDate } from '../format/format'
 import { weekStart } from '../charts/graphs'
 import type { ActivityRow, BestEffortRow, Campaign, Goal } from '../core/types'
 
@@ -193,7 +193,8 @@ export function monthCalendar(activities: ActivityRow[], month: Date, plan: Cale
         for (const a of dayActivities) {
           count += 1
           meters += a.distance_meters ?? 0
-          sportCount.set(a.sport, (sportCount.get(a.sport) ?? 0) + 1)
+          const sport = activitySport(a)
+          sportCount.set(sport, (sportCount.get(sport) ?? 0) + 1)
         }
       }
       const campaigns = placed

@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { IconButton } from '@mui/material'
 import { byMonth, monthSummary, monthTitle } from '@kinetic/shared/activities/activityList'
-import { formatDate, formatDistance, formatDuration, formatPace, sportColor } from '@kinetic/shared/format/format'
+import { activitySport, formatDate, formatDistance, formatDuration, formatPace, sportColor } from '@kinetic/shared/format/format'
 import type { ActivityRow } from '@kinetic/shared/core/types'
 import { ActivityBadges } from './ActivityBadges'
 import { ActivityTag } from './ActivityTag'
@@ -29,12 +29,12 @@ export function ActivityRowCard({
 }) {
   const dist = a.distance_meters
   const dur = a.duration_seconds
-  const accent = { '--accent': sportColor(a.sport, '#6b7280') } as CSSProperties
+  const accent = { '--accent': sportColor(activitySport(a), '#6b7280') } as CSSProperties
   return (
     <div className="card activity-row" style={accent}>
       <Link to={`/activity/${a.id}`} className="row items-center no-wrap gap-3 flex-1 min-w-0 card-link">
         <span className="sport-badge">
-          <SportIcon sport={a.sport} size={24} />
+          <SportIcon sport={activitySport(a)} size={24} />
         </span>
         <div className="column gap-0 min-w-0 flex-1">
           <div className="row items-center no-wrap gap-1 min-w-0">

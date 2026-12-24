@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { router } from 'expo-router'
 import { Pressable, View } from 'react-native'
 import { qs } from '@kinetic/shared/core/api'
-import { formatDate, formatDistance, formatDuration, parseDateInput, sportColor, sportLabel } from '@kinetic/shared/format/format'
-import { MAP_PERIODS, RECENT_AREA_MAX_ZOOM, periodRange, recentArea } from '@kinetic/shared/maps/mapView'
+import { activitySport, formatDate, formatDistance, formatDuration, parseDateInput, sportColor, sportLabel } from '@kinetic/shared/format/format'
+import { MAP_PERIODS, RECENT_AREA_MAX_ZOOM, defaultMapSports, mapSportsChoice, periodRange, recentArea } from '@kinetic/shared/maps/mapView'
 import type { MapMode, MapPeriod } from '@kinetic/shared/maps/mapView'
 import type { MapData, MapRoute } from '@kinetic/shared/core/types'
 import { DateField } from '../../components/DateField'
@@ -28,7 +28,7 @@ const MODES: [MapMode, string][] = [
 export default function MapScreen() {
   const c = useColors()
   const [available, setAvailable] = useState<string[] | null>(null)
-  // The sports drawn; null for every sport that has a route
+  // The sports drawn; null for the default ones: all but virtual cycling
   const [sports, setSports] = useState<string[] | null>(null)
   const [period, setPeriod] = useState<MapPeriod>('all')
   // A custom period's days, as the date fields hold them (dd-mm-yyyy)
@@ -39,7 +39,7 @@ export default function MapScreen() {
   const [tapped, setTapped] = useState<MapRoute[]>([])
   const [loadError, setLoadError] = useState<Error | null>(null)
 
-  const selected = sports ?? available ?? []
+  const selected = sports ?? defaultMapSports(available ?? [])
   const { since, until } = periodRange({ period, since: isoDay(from), until: isoDay(to) })
   const sportsKey = sports?.join(',') ?? null
 
@@ -61,15 +61,14 @@ export default function MapScreen() {
   }, [sportsKey, since, until])
   useEffect(load, [load])
 
-  // Every sport selected is the default
-  const select = (next: string[]) => setSports(available && next.length === available.length ? null : next)
+  const select = (next: string[]) => setSports(mapSportsChoice(next, available ?? []))
   const toggle = (sport: string) =>
     select(selected.includes(sport) ? selected.filter((s) => s !== sport) : (available ?? []).filter((s) => s === sport || selected.includes(s)))
 
   const spec = useMemo((): MapSpec => {
     const routes = selected.length ? data?.routes ?? [] : []
     return {
-      lines: routes.map((r) => ({ coords: r.coords, color: sportColor(r.sport, '#6b7280'), weight: 3, opacity: 0.75, id: r.id })),
+      lines: routes.map((r) => ({ coords: r.coords, color: sportColor(activitySport(r), '#6b7280'), weight: 3, opacity: 0.75, id: r.id })),
       heat: mode === 'heat',
       pinSmall: true,
       // Open on the area of the latest activity; a button zooms out to every route
@@ -155,7 +154,7 @@ export default function MapScreen() {
               accessibilityRole="link"
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}
             >
-              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: sportColor(r.sport, '#6b7280') }} />
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: sportColor(activitySport(r), '#6b7280') }} />
               <View style={{ flex: 1 }}>
                 <T numberOfLines={1} style={{ fontWeight: '600' }}>{r.name}</T>
                 <T muted style={{ fontSize: 12 }}>

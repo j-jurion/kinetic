@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { distanceKm, mapStateParams, parseMapState, periodRange, recentArea } from '../../src/maps/mapView'
+import { defaultMapSports, distanceKm, mapSportsChoice, mapStateParams, parseMapState, periodRange, recentArea } from '../../src/maps/mapView'
+import { activitySport } from '../../src/format/format'
 import type { MapState } from '../../src/maps/mapView'
 import type { LatLng } from '../../src/maps/routeMap'
 
@@ -43,6 +44,28 @@ describe('map opening view', () => {
     ])
     expect(area).toEqual(route(2, '', VOSGES).coords)
     expect(recentArea([])).toEqual([])
+  })
+})
+
+describe('virtual cycling on the map', () => {
+  const available = ['running', 'cycling', 'virtual_cycling']
+
+  it('is a kind of its own', () => {
+    expect(activitySport({ sport: 'cycling', is_virtual: true })).toBe('virtual_cycling')
+    expect(activitySport({ sport: 'cycling', is_virtual: null })).toBe('cycling')
+    expect(activitySport({ sport: 'running', is_virtual: true })).toBe('running')
+  })
+
+  it('is off until you turn it on', () => {
+    expect(defaultMapSports(available)).toEqual(['running', 'cycling'])
+    expect(mapSportsChoice(['running', 'cycling'], available)).toBeNull()
+    expect(mapSportsChoice(available, available)).toEqual(available)
+    expect(mapSportsChoice(['virtual_cycling', 'cycling'], available)).toEqual(['virtual_cycling', 'cycling'])
+    expect(parseMapState(new URLSearchParams('sports=cycling,virtual_cycling')).sports).toEqual(['cycling', 'virtual_cycling'])
+  })
+
+  it('leaves "no sports" apart from the default when every ride is virtual', () => {
+    expect(mapSportsChoice(['virtual_cycling'], ['virtual_cycling'])).toEqual(['virtual_cycling'])
   })
 })
 

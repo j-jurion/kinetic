@@ -18,6 +18,7 @@ from app.accounts.auth import router as auth_router
 from app.accounts.auth_guard import AuthGuard
 from app.accounts.token_crypto import warn_if_unconfigured
 from app.admin.repair import (
+    fill_in_virtual_rides,
     repair_impossible_best_efforts,
     repair_race_results_without_race,
     repair_single_leg_events,
@@ -62,6 +63,10 @@ async def lifespan(_app: FastAPI):
         repair_race_results_without_race()
     except Exception:
         logger.exception("Tagging activities with a race result as races failed")
+    try:
+        fill_in_virtual_rides()
+    except Exception:
+        logger.exception("Looking up which rides are virtual failed")
     warn_if_unconfigured()
     yield
 

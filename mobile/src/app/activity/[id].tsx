@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { Linking, Pressable, StyleSheet, View } from 'react-native'
 import {
+  activitySport,
   MEDAL_COLORS,
   cadenceUnit,
   distanceLabel,
@@ -209,6 +210,7 @@ export default function ActivityScreen() {
 
   const a = detail.activity
   const sport = a.sport
+  const shownSport = activitySport(a)
   const dist = a.distance_meters
   const dur = a.duration_seconds
 
@@ -226,9 +228,9 @@ export default function ActivityScreen() {
         }}
       />
 
-      <Card style={{ borderLeftWidth: 3, borderLeftColor: sportColor(sport, '#6b7280') }}>
+      <Card style={{ borderLeftWidth: 3, borderLeftColor: sportColor(shownSport, '#6b7280') }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <SportIcon sport={sport} size={32} />
+          <SportIcon sport={shownSport} size={32} />
           <View style={{ flex: 1, gap: 3 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <T style={{ fontSize: 20, fontWeight: '800', flexShrink: 1 }}>{a.name}</T>
@@ -236,7 +238,7 @@ export default function ActivityScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <T muted style={{ fontSize: 12 }}>{formatDate(a.date)}</T>
               <KindChip activity={a} />
-              <T muted style={{ fontSize: 12 }}>{sportLabel(sport)}</T>
+              <T muted style={{ fontSize: 12 }}>{sportLabel(shownSport)}</T>
             </View>
             <ActivityBadgeChips badges={detail.badges} />
             <ActivityPlanChips activityId={activityId} />
@@ -262,8 +264,8 @@ export default function ActivityScreen() {
         <Card>
           <CardTitle>Sub-activities</CardTitle>
           {detail.children.map((child) => {
-            const color = sportColor(child.sport, '#6b7280')
-            const parts = [child.name || sportLabel(child.sport)]
+            const color = sportColor(activitySport(child), '#6b7280')
+            const parts = [child.name || sportLabel(activitySport(child))]
             if (child.distance_meters) parts.push(formatDistance(child.distance_meters, child.sport))
             if (child.duration_seconds) parts.push(formatDuration(child.duration_seconds))
             return (
@@ -273,7 +275,7 @@ export default function ActivityScreen() {
                 accessibilityRole="link"
                 style={[styles.child, { borderColor: color }]}
               >
-                <SportIcon sport={child.sport} size={20} color={color} />
+                <SportIcon sport={activitySport(child)} size={20} color={color} />
                 <T style={{ color: textColor(color), fontWeight: '600', flex: 1 }}>{parts.join(' · ')}</T>
               </Pressable>
             )
