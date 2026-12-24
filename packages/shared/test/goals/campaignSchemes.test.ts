@@ -16,7 +16,7 @@ import {
   chanceRangeText,
   pickedLength,
   timeRangeText,
-  sameScheme,
+  schemeCards,
   schemeText,
   schemeWeeks,
   suggestCampaignLength,
@@ -252,8 +252,32 @@ describe('suggestSchemes', () => {
     const result = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY, chosen })!
     expect(result.chosen!.scheme).toBe(chosen)
     expect(result.chosen!.peakMeters).toBeLessThanOrEqual(33000)
-    expect(sameScheme(result.chosen!.scheme, chosen)).toBe(true)
-    expect(sameScheme(result.schemes[2].scheme, chosen)).toBe(false)
+    expect(result.schemes[2].scheme).not.toEqual(chosen)
+  })
+
+  it('has the whole campaign: the finished weeks as they were run, then the scheme', () => {
+    const today = day('2026-02-25') // Wednesday of week 8 of 16
+    const activities = [
+      trainingActivity({ date: '2026-01-06T08:00:00', distance_meters: 12000 }),
+      trainingActivity({ date: '2026-01-11T08:00:00', sport: 'trail_running', distance_meters: 8000 }),
+      trainingActivity({ date: '2026-01-07T08:00:00', sport: 'cycling', distance_meters: 50000 }),
+      trainingActivity({ date: '2026-02-24T08:00:00', distance_meters: 9000 }), // this week: the scheme's
+    ]
+    const { done, schemes } = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), activities, { today })!
+    expect([...done, ...schemes[0].weeks].map((w) => w.week)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1))
+    expect(done.map((w) => w.meters)).toEqual([20000, 0, 0, 0, 0, 0, 0])
+    const whole = schemeWeeks(scheme(), CAMPAIGN, goal(), 30000)
+    expect([...done, ...schemes[0].weeks].map((w) => w.phase)).toEqual(whole.map((w) => w.phase))
+    expect(suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY })!.done).toEqual([])
+  })
+
+  it('shows the chosen scheme once, in the place of the suggestion of its kind', () => {
+    const chosen = scheme({ key: 'with_margin', peak_weekly_meters: 33000, runs_per_week: 5 })
+    const result = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY, chosen })!
+    expect(schemeCards(result)).toEqual([result.schemes[0], result.schemes[1], result.chosen])
+    expect(schemeCards({ ...result, chosen: null })).toBe(result.schemes)
+    // A kind that is not suggested now still shows
+    expect(schemeCards({ schemes: result.schemes.slice(0, 2), chosen: result.chosen })[0]).toBe(result.chosen)
   })
 })
 

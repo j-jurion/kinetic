@@ -250,6 +250,29 @@ export function schemeWeeks(
   return weeks
 }
 
+/** A finished week of the campaign: its phase and the running done in it. */
+export type DoneWeek = Pick<SchemeWeek, 'week' | 'phase' | 'meters'>
+
+/** The campaign's weeks before `fromWeek`, with what was run in them. */
+export function doneWeeks(
+  campaign: Pick<Campaign, 'start_date' | 'end_date'>,
+  main: Pick<Goal, 'distance_meters'>,
+  activities: TrainingActivity[],
+  fromWeek: number,
+): DoneWeek[] {
+  const weeks = campaignPhases(campaign, main).flatMap((p): DoneWeek[] =>
+    Array.from({ length: Math.max(0, Math.min(p.lastWeek, fromWeek - 1) - p.firstWeek + 1) }, (_, i) => ({ week: p.firstWeek + i, phase: p.name, meters: 0 })),
+  )
+  if (!weeks.length) return weeks
+  for (const a of activities) {
+    if ((a.sport !== 'running' && a.sport !== 'trail_running') || !a.distance_meters) continue
+    const d = parseDate(a.date)
+    const week = d && weeks.find((w) => w.week === campaignWeekOf(campaign, d))
+    if (week) week.meters += a.distance_meters
+  }
+  return weeks
+}
+
 /** The most running the runner did in any 4 weeks in a row, as a weekly average. */
 export function mostWeeklyRunning(activities: TrainingActivity[]): number {
   const byDay = new Map<string, number>()
@@ -303,6 +326,8 @@ export interface SchemeSuggestions {
   schemes: SuggestedScheme[]
   /** The campaign's chosen scheme played out with its own values, or null without one. */
   chosen: SuggestedScheme | null
+  /** The campaign's weeks before the schemes start, as they were run. */
+  done: DoneWeek[]
   /** Running per week lately, which the schemes start from. */
   baselineMeters: number
   /** Whether the schemes come from the search (else they follow the distance). */
@@ -356,6 +381,7 @@ export function suggestSchemes(
   const history = runningHistory(activities, today)
   const baselineMeters = history.reduce((s, w) => s + w.meters, 0) / HISTORY_WEEKS
   const runDays = history.map((w) => w.days).filter((d) => d > 0).sort((a, b) => a - b)
+  const done = doneWeeks(campaign, goal, activities, fromWeek)
   const usualRuns = runDays.length ? runDays[Math.floor(runDays.length / 2)] : MIN_RUNS
   const most = mostWeeklyRunning(activities)
   const recentWeeks = history.map((w) => w.meters)
@@ -446,6 +472,7 @@ export function suggestSchemes(
       kind: 'schemes',
       schemes: [steady, balanced, margin].filter((x): x is SuggestedScheme => x !== null),
       chosen: options.chosen ? evaluate(options.chosen) : null,
+      done,
       baselineMeters,
       searched: false,
       realisticSeconds: unlikely(margin),
@@ -459,6 +486,7 @@ export function suggestSchemes(
     kind: 'schemes',
     schemes: [steady, committed, ambitious],
     chosen: options.chosen ? evaluate(options.chosen) : null,
+    done,
     baselineMeters,
     searched: true,
     realisticSeconds: unlikely(ambitious),
@@ -567,16 +595,16 @@ export function chanceRangeText(o: { steady: Pick<LengthOutcome, 'chance'>; ambi
   return a === b ? a : `${a.slice(0, -1)}–${b}`
 }
 
-/** Whether two schemes are the same (a suggestion and the chosen one). */
-export const sameScheme = (a: CampaignScheme | null, b: CampaignScheme | null) =>
-  !!a &&
-  !!b &&
-  a.key === b.key &&
-  a.runs_per_week === b.runs_per_week &&
-  a.peak_weekly_meters === b.peak_weekly_meters &&
-  a.ramp === b.ramp &&
-  a.hard_build === b.hard_build &&
-  a.hard_peak === b.hard_peak
+/**
+ * The schemes to show, each kind once: the suggestions, with the chosen scheme in the place of
+ * the suggestion of its kind. The suggestions are worked out anew from your latest running, so
+ * that one drifts away from the scheme as it was chosen.
+ */
+export function schemeCards({ schemes, chosen }: Pick<SchemeSuggestions, 'schemes' | 'chosen'>): SuggestedScheme[] {
+  if (!chosen) return schemes
+  if (!schemes.some((s) => s.scheme.key === chosen.scheme.key)) return [chosen, ...schemes]
+  return schemes.map((s) => (s.scheme.key === chosen.scheme.key ? chosen : s))
+}
 
 /** A chosen scheme in words, for when its suggestions cannot be worked out. */
 export function schemeText(scheme: CampaignScheme): string {
