@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
-import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format/format'
+import { activitySport, formatDate, formatDistance, formatDuration } from '@kinetic/shared/format/format'
 import {
   PHASE_ADVICE,
   PHASE_COLORS,
@@ -127,7 +127,7 @@ export function TuneUpRaces({ races, campaignId, onAdded }: { races: CampaignAct
       <Caption>Races you ran in this campaign. Add them as B goals to keep their result with the campaign.</Caption>
       {races.map((race) => (
         <View key={race.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderTopWidth: 1, borderColor: c.cardBorder }}>
-          <SportIcon sport={race.sport} size={22} />
+          <SportIcon sport={activitySport(race)} size={22} />
           <Pressable
             style={{ flex: 1 }}
             onPress={() => router.push(`/activity/${race.id}`)}

@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
-import { formatDate, formatDistance, formatDuration, formatPace, sportColor } from '@kinetic/shared/format/format'
+import { activitySport, formatDate, formatDistance, formatDuration, formatPace, sportColor } from '@kinetic/shared/format/format'
 import type { ActivityRow } from '@kinetic/shared/core/types'
 import { ActivityBadges } from './ActivityBadges'
 import { SportIcon } from './Icon'
@@ -17,10 +17,10 @@ export function ActivityCard({ a }: { a: ActivityRow }) {
   if (dist && dur) metrics.push(['Pace', formatPace(dist, dur, a.sport)])
   if (a.avg_heart_rate) metrics.push(['Avg HR', `${a.avg_heart_rate} bpm`])
   return (
-    <Card onPress={() => router.push(`/activity/${a.id}`)} style={{ borderLeftWidth: 3, borderLeftColor: sportColor(a.sport, '#6b7280') }}>
+    <Card onPress={() => router.push(`/activity/${a.id}`)} style={{ borderLeftWidth: 3, borderLeftColor: sportColor(activitySport(a), '#6b7280') }}>
       <View style={styles.head}>
         <View style={[styles.badge, { backgroundColor: c.soft }]}>
-          <SportIcon sport={a.sport} size={24} />
+          <SportIcon sport={activitySport(a)} size={24} />
         </View>
         <View style={{ flex: 1, gap: 3 }}>
           <View style={styles.title}>

@@ -25,6 +25,8 @@ export const SPORT_COLORS: Record<string, string> = {
   running: '#ff2d55',
   trail_running: '#ff7a00',
   cycling: '#00c853',
+  // How a virtual or indoor ride is shown (activitySport); its sport is cycling
+  virtual_cycling: '#7cb342',
   swimming: '#00a3ff',
   hiking: '#ffb300',
   walking: '#aeea00',
@@ -68,6 +70,14 @@ export const SILVER = '#a8a9ad'
 export const BRONZE = '#cd7f32'
 export const MEDAL_COLORS: Record<number, string> = { 1: GOLD, 2: SILVER, 3: BRONZE }
 export const MEDAL_LABELS: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd' }
+
+/** Virtual and indoor rides: cycling in every calculation and filter but the map's, shown as a kind of their own. */
+export const VIRTUAL_CYCLING = 'virtual_cycling'
+
+/** What an activity is shown as (icon, colour and label): its sport, or virtual cycling. */
+export function activitySport(activity: { sport: string; is_virtual?: boolean | null }): string {
+  return activity.sport === 'cycling' && activity.is_virtual ? VIRTUAL_CYCLING : activity.sport
+}
 
 export function sportLabel(sport: string): string {
   if (SPORT_GROUP_LABELS[sport]) return SPORT_GROUP_LABELS[sport]

@@ -55,6 +55,14 @@ describe('monthCalendar', () => {
     expect(cal.sports).toEqual(['running', 'cycling'])
   })
 
+  it('lists virtual rides apart from cycling', () => {
+    const cal = monthCalendar(
+      [activity(1, '2026-12-03T18:00:00', 'cycling'), { ...activity(2, '2026-12-04T18:00:00', 'cycling'), is_virtual: true }],
+      new Date(2026, 11, 1),
+    )
+    expect(cal.sports).toEqual(['cycling', 'virtual_cycling'])
+  })
+
   it('puts goals on their day, A goals first', () => {
     const cal = monthCalendar([], new Date(2026, 11, 1), { goals: [goal(1, '2026-12-20', 'C'), goal(2, '2026-12-20'), goal(3, null), goal(4, '2027-03-01')] })
     const dec20 = cal.weeks[2][6]

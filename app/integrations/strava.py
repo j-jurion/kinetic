@@ -339,7 +339,9 @@ def import_file(
     with _import_lock:
         if start is not None and apple_health.activity_exists_near(start, sport):
             return {"status": "skipped", "id": None}
-        activity_id = import_fit_bytes(fit_bytes, name=name)
+        activity_id = import_fit_bytes(
+            fit_bytes, name=name, virtual="virtual" in (activity_type or "").lower()
+        )
     description = (description or "").replace("\r\n", "\n").strip()
     if description:
         with Session(engine) as session:

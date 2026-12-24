@@ -62,6 +62,23 @@ class SingleLegParsingTests(unittest.TestCase):
         self.assertEqual(parse_fit_file(manual)[3], [])  # a paused and resumed run
 
 
+class VirtualRideParsingTests(unittest.TestCase):
+    def test_virtual_and_indoor_rides_are_marked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for sport, sub_sport, expected in (
+                ("cycling", "virtual_activity", True),
+                ("cycling", "indoor_cycling", True),
+                ("cycling", "generic", False),
+                ("running", "virtual_activity", False),
+            ):
+                with self.subTest(sport=sport, sub_sport=sub_sport):
+                    fit = write_sessions_fit(
+                        Path(folder) / f"{sport}-{sub_sport}.fit", [(sport, 0, 1200, 1200)],
+                        sub_sport=sub_sport,
+                    )
+                    self.assertIs(parse_fit_file(fit)[0].is_virtual, expected)
+
+
 class RepairTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine(
@@ -130,6 +147,23 @@ class RepairTests(unittest.TestCase):
     def rows(self, model, *where):
         with Session(self.engine) as session:
             return session.exec(select(model).where(*where)).all()
+
+    def test_rides_imported_before_are_marked_virtual_from_their_file(self):
+        ride = [("cycling", 0, 1200, 1200)]
+        zwift = write_sessions_fit(self.uploads / "z.fit", ride, sub_sport="virtual_activity")
+        outside = write_sessions_fit(self.uploads / "o.fit", ride)
+        broken = self.uploads / "b.fit"
+        broken.write_bytes(b"not a FIT file")
+        with Session(self.engine) as session:
+            for name, path in (("Zwift", zwift), ("Outside", outside), ("Broken", broken),
+                               ("By hand", None)):
+                self.add(session, name=name, sport=SportType.cycling,
+                         fit_file_path=str(path) if path else None)
+            session.commit()
+        self.assertEqual(repair.fill_in_virtual_rides(), 1)
+        self.assertEqual({a.name: a.is_virtual for a in self.rows(Activity)},
+                         {"Zwift": True, "Outside": False, "Broken": False, "By hand": None})
+        self.assertEqual(repair.fill_in_virtual_rides(), 0)  # nothing left to look up
 
     def test_without_the_file_the_leg_becomes_the_activity(self):
         event_id, leg_id = self.broken_event()

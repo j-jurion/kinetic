@@ -25,7 +25,7 @@ from app.accounts.token_crypto import TokenKeyError, cipher, read_encrypted, wri
 from app.core.database import engine, require_id
 from app.core.errors import UserError, public_message
 from app.core.formatting import format_date
-from app.core.models import Activity
+from app.core.models import Activity, SportType
 from app.core.ownership import UserSession as Session
 from app.core.ownership import current_owner
 from app.fit.fit_parser import parse_fit_file
@@ -157,8 +157,12 @@ def import_fit_bytes(
     fit_bytes: bytes,
     garmin_activity_id: int | None = None,
     name: str | None = None,
+    virtual: bool = False,
 ) -> int:
-    """Write FIT bytes to uploads/, import them with any multisport legs and return the id."""
+    """Write FIT bytes to uploads/, import them with any multisport legs and return the id.
+
+    ``virtual`` marks a ride the source calls virtual, for files that do not say so themselves.
+    """
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     fit_path = UPLOAD_DIR / f"{uuid.uuid4().hex}.fit"
     fit_path.write_bytes(fit_bytes)
@@ -171,6 +175,8 @@ def import_fit_bytes(
 
     if name:
         activity.name = name
+    if virtual and activity.sport == SportType.cycling:
+        activity.is_virtual = True
 
     # One transaction for the activity, its multisport legs, laps and best efforts: a
     # failure part way leaves nothing behind, so the next sync simply tries again.
@@ -418,7 +424,13 @@ def _sync(
                     continue
                 fit_bytes = zf.read(fit_names[0])
 
-            import_fit_bytes(fit_bytes, garmin_activity_id=garmin_id, name=act_name)
+            type_key = str((act.get("activityType") or {}).get("typeKey") or "")
+            import_fit_bytes(
+                fit_bytes,
+                garmin_activity_id=garmin_id,
+                name=act_name,
+                virtual="virtual" in type_key,
+            )
             existing.add(garmin_id)
             imported += 1
         except IntegrityError as exc:

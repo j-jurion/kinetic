@@ -139,6 +139,10 @@ class Activity(SQLModel, table=True):
     # The version of route_shapes.simplify() that made map_route_json; older shapes are made
     # again at startup
     map_shape_version: int = 0
+    # Whether a ride was virtual or on a trainer, so its route is not where it was ridden.
+    # None: not known (entered by hand, or imported before this existed; app/admin/repair.py
+    # fills those in from their FIT file)
+    is_virtual: Optional[bool] = None
     # Parent activity id for multi-sport children (e.g. triathlon sub-sports)
     parent_id: Optional[int] = Field(default=None, foreign_key="activity.id", nullable=True)
     # Garmin Connect activity ID for deduplication during sync

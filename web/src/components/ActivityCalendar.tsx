@@ -5,7 +5,7 @@ import { Tooltip } from '@mui/material'
 import { km } from '@kinetic/shared/activities/activityList'
 import { monthCalendar } from '@kinetic/shared/activities/dashboard'
 import type { CalendarCampaignDay, CalendarDay } from '@kinetic/shared/activities/dashboard'
-import { formatDistance, formatDuration, parseDate, sportColor, sportLabel } from '@kinetic/shared/format/format'
+import { activitySport, formatDistance, formatDuration, parseDate, sportColor, sportLabel } from '@kinetic/shared/format/format'
 import { GOAL_STATUS_LABELS, PRIORITY_LABELS } from '@kinetic/shared/goals/goals'
 import type { ActivityRow, Campaign, Goal } from '@kinetic/shared/core/types'
 import { Icon, SportIcon } from './icons'
@@ -43,9 +43,9 @@ const shortDate = (value: string) =>
   parseDate(value)?.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) ?? value
 
 function ActivityChip({ activity }: { activity: ActivityRow }) {
-  const color = sportColor(activity.sport)
+  const color = sportColor(activitySport(activity))
   const details = [
-    sportLabel(activity.sport),
+    sportLabel(activitySport(activity)),
     activity.distance_meters ? formatDistance(activity.distance_meters, activity.sport) : null,
     activity.duration_seconds ? formatDuration(activity.duration_seconds) : null,
   ].filter(Boolean)
@@ -64,7 +64,7 @@ function ActivityChip({ activity }: { activity: ActivityRow }) {
         style={{ '--sport': color } as CSSProperties}
         aria-label={`${activity.name}, ${details.join(', ')}`}
       >
-        <SportIcon sport={activity.sport} size={15} />
+        <SportIcon sport={activitySport(activity)} size={15} />
       </Link>
     </Tooltip>
   )

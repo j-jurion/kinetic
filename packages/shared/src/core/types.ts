@@ -23,6 +23,8 @@ export interface Activity {
   parent_id: number | null
   garmin_activity_id: number | null
   has_route: boolean
+  /** A virtual or indoor ride, whose route is not where it was ridden; null when not known. */
+  is_virtual?: boolean | null
   /** What the activity stands out for (see badges.ts); only where an endpoint adds them. */
   badges?: ActivityBadge[]
 }

@@ -8,7 +8,7 @@ import { Pressable, View } from 'react-native'
 import { km } from '@kinetic/shared/activities/activityList'
 import { monthCalendar } from '@kinetic/shared/activities/dashboard'
 import type { CalendarCampaignDay, CalendarDay } from '@kinetic/shared/activities/dashboard'
-import { formatDistance, formatDuration, parseDate, sportColor, sportLabel } from '@kinetic/shared/format/format'
+import { activitySport, formatDistance, formatDuration, parseDate, sportColor, sportLabel } from '@kinetic/shared/format/format'
 import { GOAL_STATUS_LABELS, PRIORITY_COLORS, PRIORITY_LABELS } from '@kinetic/shared/goals/goals'
 import type { ActivityRow, Campaign, Goal } from '@kinetic/shared/core/types'
 import { useStoredFlag } from '../lib/storedFlag'
@@ -42,7 +42,7 @@ function goalColor(goal: Goal, c: Colors): string {
 
 const activityDetails = (a: ActivityRow) =>
   [
-    sportLabel(a.sport),
+    sportLabel(activitySport(a)),
     a.distance_meters ? formatDistance(a.distance_meters, a.sport) : null,
     a.duration_seconds ? formatDuration(a.duration_seconds) : null,
   ].filter(Boolean) as string[]
@@ -138,13 +138,13 @@ function Day({ day, column, lanes, colors, selected, onPress }: {
       {day.activities.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 2 }}>
           {shown.map((a) => {
-            const color = sportColor(a.sport)
+            const color = sportColor(activitySport(a))
             return (
               <View
                 key={a.id}
                 style={{ width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: `${color}29`, borderWidth: 1, borderColor: `${color}59` }}
               >
-                <SportIcon sport={a.sport} size={11} color={color} />
+                <SportIcon sport={activitySport(a)} size={11} color={color} />
               </View>
             )
           })}
@@ -196,7 +196,7 @@ function DayDetails({ day }: { day: CalendarDay }) {
             onPress={() => router.push(`/activity/${a.id}`)}
             style={({ pressed }) => [row, { opacity: pressed ? 0.6 : 1 }]}
           >
-            <SportIcon sport={a.sport} size={22} color={sportColor(a.sport)} />
+            <SportIcon sport={activitySport(a)} size={22} color={sportColor(activitySport(a))} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <T numberOfLines={1} style={{ fontWeight: '600' }}>{a.name}</T>
               <T muted numberOfLines={1} style={{ fontSize: 12 }}>{details.join(' · ')}</T>

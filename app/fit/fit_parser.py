@@ -108,6 +108,19 @@ def resolve_sport(sport_raw: Optional[str], sub_sport_raw: Optional[str] = None)
     return SPORT_MAP.get(sport, SportType.other)
 
 
+# FIT sub_sport values of rides whose route, if any, is not where they were ridden: Zwift and
+# the like, and indoor rides (which is also how virtual rides from Strava are stored)
+_VIRTUAL_SUB_SPORTS = {"virtual_activity", "indoor_cycling"}
+
+
+def is_virtual_ride(session: dict) -> bool:
+    """Whether a FIT session is a virtual or indoor ride."""
+    return (
+        resolve_sport(session.get("sport"), session.get("sub_sport")) == SportType.cycling
+        and str(session.get("sub_sport") or "").lower() in _VIRTUAL_SUB_SPORTS
+    )
+
+
 def _safe_val(record: dict, key: str) -> Optional[float | int | str | datetime]:
     v = record.get(key)
     return getattr(v, "value", v)
@@ -234,6 +247,7 @@ def _build_single_activity(
         avg_power=int(avg_power) if avg_power is not None else None,
         calories=int(calories) if calories is not None else None,
         fit_file_path=str(fit_path),
+        is_virtual=is_virtual_ride(session_data),
     )
 
     laps: list[Lap] = []
@@ -388,6 +402,7 @@ def _build_multisport(
             avg_power=int(session["avg_power"]) if session.get("avg_power") else None,
             calories=int(session["total_calories"]) if session.get("total_calories") else None,
             fit_file_path=str(fit_path),
+            is_virtual=is_virtual_ride(session),
         )
 
         # Partition GPS points by session time window

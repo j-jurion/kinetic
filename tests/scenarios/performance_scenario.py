@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 from sqlalchemy import event
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.accounts.auth import User, password_hash
 from app.core.database import _backfill_route_shapes, engine
@@ -120,6 +120,42 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     assert sorted(r["name"] for r in period["routes"]) == ["Run 2", "Run 3"], period["routes"]
     assert period["available"] == data["available"]
     assert client.get("/api/map?since=someday").status_code == 422
+
+    # Virtual rides are apart from cycling, and only drawn when asked for. A trainer ride
+    # without a route stays among the cycling activities without GPS data
+    with Session(engine) as session:
+        for name, virtual, shape in (
+            ("Real ride", False, route),
+            ("Old ride", None, route),
+            ("Zwift", True, route),
+            ("Trainer", True, None),
+        ):
+            session.add(
+                Activity(
+                    owner_id=users["alice"],
+                    name=name,
+                    sport=SportType.cycling,
+                    date=datetime(2025, 1, 1, 7),
+                    duration_seconds=3600,
+                    route_json=json.dumps(shape) if shape else None,
+                    is_virtual=virtual,
+                )
+            )
+        session.commit()
+    data = client.get("/api/map?until=2025-12-31").json()
+    assert data["available"] == ["running", "cycling", "virtual_cycling"], data["available"]
+    assert sorted(r["name"] for r in data["routes"]) == ["Old ride", "Real ride"]
+    assert data["counts"] == {"drawn": 2, "total": 3, "without_gps": 1}, data["counts"]
+    data = client.get("/api/map?sports=virtual_cycling").json()
+    assert [(r["name"], r["is_virtual"]) for r in data["routes"]] == [("Zwift", True)]
+    assert data["counts"] == {"drawn": 1, "total": 1, "without_gps": 0}, data["counts"]
+    data = client.get("/api/map?sports=cycling,virtual_cycling").json()
+    assert data["counts"] == {"drawn": 3, "total": 4, "without_gps": 1}, data["counts"]
+    assert client.get("/api/map?sports=").json()["routes"] == []
+    with Session(engine) as session:
+        for ride in session.exec(select(Activity).where(Activity.sport == SportType.cycling)):
+            session.delete(ride)
+        session.commit()
 
     # Activities stored before the shapes existed are filled in once at startup
     with engine.connect() as conn:  # like create_db_and_tables: commits as it goes

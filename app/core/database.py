@@ -72,6 +72,9 @@ def create_db_and_tables() -> None:
                 )
             )
             conn.commit()
+        if "is_virtual" not in existing:
+            conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN is_virtual BOOLEAN"))
+            conn.commit()
         if "owner_id" not in existing:
             conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN owner_id VARCHAR"))
         friend_columns = _columns(conn, "friend")

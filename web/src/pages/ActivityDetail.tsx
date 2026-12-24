@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button, IconButton } from '@mui/material'
 import { api } from '../lib/api'
 import {
+  activitySport,
   MEDAL_COLORS,
   MEDAL_LABELS,
   distanceLabel,
@@ -339,7 +340,8 @@ export function ActivityDetailPage() {
 
   const a = detail.activity
   const sport = a.sport
-  const color = sportColor(sport, '#6b7280')
+  const shownSport = activitySport(a)
+  const color = sportColor(shownSport, '#6b7280')
   const dist = a.distance_meters
   const dur = a.duration_seconds
 
@@ -352,7 +354,7 @@ export function ActivityDetailPage() {
             <Icon name="arrow_back" />
           </IconButton>
           <span className="sport-badge">
-            <SportIcon sport={sport} size={30} />
+            <SportIcon sport={shownSport} size={30} />
           </span>
           <div className="column gap-0 flex-1 min-w-0">
             <div className="row items-center no-wrap gap-2 min-w-0">
@@ -361,7 +363,7 @@ export function ActivityDetailPage() {
             <div className="activity-sub">
               <span>{formatDate(a.date)}</span>
               <ActivityTag activity={a} />
-              <span>{sportLabel(sport)}</span>
+              <span>{sportLabel(shownSport)}</span>
             </div>
             <ActivityBadgeChips badges={detail.badges} />
             <ActivityPlanChips activityId={activityId} />
@@ -407,8 +409,8 @@ export function ActivityDetailPage() {
           <div className="card-label q-mb-sm">Sub-activities</div>
           <div className="row gap-2 flex-wrap">
             {detail.children.map((child) => {
-              const childColor = sportColor(child.sport, '#6b7280')
-              const parts = [child.name || sportLabel(child.sport)]
+              const childColor = sportColor(activitySport(child), '#6b7280')
+              const parts = [child.name || sportLabel(activitySport(child))]
               if (child.distance_meters) parts.push(formatDistance(child.distance_meters, child.sport))
               if (child.duration_seconds) parts.push(formatDuration(child.duration_seconds))
               return (
@@ -416,7 +418,7 @@ export function ActivityDetailPage() {
                   key={child.id}
                   variant="outlined"
                   size="small"
-                  startIcon={<SportIcon sport={child.sport} size={20} color={childColor} />}
+                  startIcon={<SportIcon sport={activitySport(child)} size={20} color={childColor} />}
                   sx={{ color: textColor(childColor), borderColor: childColor }}
                   onClick={() => navigate(`/activity/${child.id}`)}
                 >

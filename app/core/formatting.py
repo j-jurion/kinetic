@@ -25,6 +25,11 @@ SPORTS = [
     "other",
 ]
 
+# Virtual rides are cycling everywhere but on the map, which draws them as a kind of their own
+VIRTUAL_CYCLING = "virtual_cycling"
+_AFTER_CYCLING = SPORTS.index("cycling") + 1
+MAP_SPORTS = [*SPORTS[:_AFTER_CYCLING], VIRTUAL_CYCLING, *SPORTS[_AFTER_CYCLING:]]
+
 # Filter groups: a single option that selects several sports at once
 ALL_RUNNING = "all_running"
 SPORT_GROUPS: dict[str, list[str]] = {

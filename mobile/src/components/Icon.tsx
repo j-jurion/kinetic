@@ -2,7 +2,7 @@ import { MaterialIcons, createIconSet } from '@expo/vector-icons'
 import type { ComponentProps } from 'react'
 import { Text, View } from 'react-native'
 import type { ColorValue } from 'react-native'
-import { GOLD, MEDAL_COLORS, MEDAL_LABELS, SPORT_GROUPS, sportColor } from '@kinetic/shared/format/format'
+import { GOLD, MEDAL_COLORS, MEDAL_LABELS, SPORT_GROUPS, VIRTUAL_CYCLING, sportColor } from '@kinetic/shared/format/format'
 import { useColors } from '../lib/theme'
 
 type GlyphName = ComponentProps<typeof MaterialIcons>['name']
@@ -76,6 +76,16 @@ export function SportIcon({ sport, size = 24, color, label }: { sport: string | 
         {Array.from({ length: rings.count }, (_, i) => (
           <View key={i} style={{ width: ring, height: ring, borderRadius: ring / 2, borderWidth: Math.max(1.5, size / 14), borderColor: rings.color }} />
         ))}
+      </View>
+    )
+  }
+  if (base === VIRTUAL_CYCLING) {
+    // A bike on a trainer: the cycling icon, smaller, with a stand under it
+    const tint = color ?? sportColor(base)
+    return (
+      <View {...iconAccessibility(label)} style={{ width: size, height: size, alignItems: 'center' }}>
+        <Icon name={MATERIAL_SPORT_ICONS.cycling} size={size * 0.8} color={tint} />
+        <View style={{ position: 'absolute', bottom: size * 0.04, width: size * 0.92, height: Math.max(1.5, size * 0.1), borderRadius: size, backgroundColor: tint }} />
       </View>
     )
   }

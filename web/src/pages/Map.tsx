@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Button, TextField } from '@mui/material'
 import { api } from '../lib/api'
 import { sportColor, sportLabel } from '@kinetic/shared/format/format'
-import { MAP_PERIODS, mapStateParams, parseMapState, periodRange } from '@kinetic/shared/maps/mapView'
+import { MAP_PERIODS, defaultMapSports, mapSportsChoice, mapStateParams, parseMapState, periodRange } from '@kinetic/shared/maps/mapView'
 import type { MapPeriod, MapState } from '@kinetic/shared/maps/mapView'
 import type { MapData } from '@kinetic/shared/core/types'
 import { BASE_LAYER_OPTIONS, saveBaseLayer, savedBaseLayer } from '../lib/baseLayers'
@@ -41,7 +41,7 @@ export function MapPage() {
   const latest = useLatestRequest()
   const lastData = useRef<MapData | null>(null)
 
-  const selected = state.sports ?? available ?? []
+  const selected = state.sports ?? defaultMapSports(available ?? [])
   const { since, until } = periodRange(state)
   const sportsKey = state.sports?.join(',') ?? null
 
@@ -76,8 +76,8 @@ export function MapPage() {
   const shown = data ?? lastData.current
   if (data) lastData.current = data
 
-  // Every sport selected is the default, and is left out of the address
-  const selectSports = (next: string[]) => update({ sports: next.length === available.length ? null : next })
+  // The default selection is left out of the address
+  const selectSports = (next: string[]) => update({ sports: mapSportsChoice(next, available) })
   const toggle = (sport: string) =>
     selectSports(selected.includes(sport) ? selected.filter((s) => s !== sport) : available.filter((s) => s === sport || selected.includes(s)))
   const pickBaseLayer = (key: BaseLayerKey) => {
