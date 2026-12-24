@@ -28,10 +28,10 @@ function useVerdictColor(): (v: ProjectionVerdict) => string {
 
 /**
  * The weekly distance over the whole campaign as bars, coloured by phase: the finished weeks as
- * they were run, a line, then the scheme's. Against `scale` (the biggest week of the schemes
+ * they were run, then the scheme's, with the current week outlined. Against `scale` (the biggest week of the schemes
  * shown side by side), so a heavier scheme has taller bars.
  */
-function WeekBars({ done, weeks, scale }: { done: DoneWeek[]; weeks: SchemeWeek[]; scale: number }) {
+function WeekBars({ done, weeks, current, scale }: { done: DoneWeek[]; weeks: SchemeWeek[]; current: number | null; scale: number }) {
   const c = useColors()
   const most = Math.max(1, ...weeks.map((w) => w.meters))
   const top = Math.max(most, scale)
@@ -39,7 +39,7 @@ function WeekBars({ done, weeks, scale }: { done: DoneWeek[]; weeks: SchemeWeek[
     <View
       style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 48 }}
       accessible
-      accessibilityLabel={`Weekly distance over the ${done.length + weeks.length} weeks of the campaign, from ${kmText(weeks[0]?.meters ?? 0)} now up to ${kmText(most)}`}
+      accessibilityLabel={`Weekly distance over the ${done.length + weeks.length} weeks of the campaign${current ? `, now in week ${current}` : ''}, from ${kmText(weeks[0]?.meters ?? 0)} now up to ${kmText(most)}`}
     >
       {done.map((w) => (
         <View
@@ -54,7 +54,6 @@ function WeekBars({ done, weeks, scale }: { done: DoneWeek[]; weeks: SchemeWeek[
           }}
         />
       ))}
-      {done.length > 0 && <View style={{ width: 2, height: '100%', marginHorizontal: 2, borderRadius: 1, backgroundColor: c.muted }} />}
       {weeks.map((w) => (
         <View
           key={w.week}
@@ -62,9 +61,10 @@ function WeekBars({ done, weeks, scale }: { done: DoneWeek[]; weeks: SchemeWeek[
             flex: 1,
             height: `${Math.max(6, (w.meters / top) * 100)}%`,
             backgroundColor: PHASE_COLORS[w.phase],
-            opacity: w.light ? 0.45 : 0.85,
+            opacity: w.week === current ? 1 : w.light ? 0.45 : 0.85,
             borderTopLeftRadius: 2,
             borderTopRightRadius: 2,
+            ...(w.week === current ? { borderWidth: 2, borderColor: c.text } : {}),
           }}
         />
       ))}
@@ -73,7 +73,7 @@ function WeekBars({ done, weeks, scale }: { done: DoneWeek[]; weeks: SchemeWeek[
 }
 
 /** One scheme: its projection against the target, its weeks and what it asks. */
-function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale, day, done }: {
+function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale, day, done, current }: {
   s: SuggestedScheme
   /** The day trained for, in words: race day or the deadline. */
   day: string
@@ -89,6 +89,8 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale,
   scale: number
   /** The campaign's finished weeks, before the scheme's. */
   done: DoneWeek[]
+  /** The campaign week it is now, or null before the campaign starts. */
+  current: number | null
 }) {
   const c = useColors()
   const verdictColor = useVerdictColor()
@@ -125,7 +127,7 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale,
       ) : (
         <Caption>No finish time projected with this method.</Caption>
       )}
-      <WeekBars done={done} weeks={s.weeks} scale={scale} />
+      <WeekBars done={done} weeks={s.weeks} current={current} scale={scale} />
       <T style={{ fontSize: 13 }}>
         {s.scheme.runs_per_week} runs a week · up to {kmText(s.peakMeters)} a week · long runs up to {kmText(s.longestRun)} · {hardText(s.scheme)} ·
         up to {Math.round(s.scheme.ramp * 100)}% more a week · {kmText(s.totalMeters)} in total to {day}
@@ -233,6 +235,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
             onStop={() => save(null)}
             scale={scale}
             done={suggestions.done}
+            current={suggestions.currentWeek}
           />
         )
       })}
@@ -240,7 +243,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}
         {suggestions.searched && `${SEARCH_TEXT} `}
         {`${RANGE_TEXT} `}
-        On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase{suggestions.done.length > 0 && '; those before the line are what you ran'}.
+        On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase{suggestions.currentWeek !== null && '; the outlined one is this week'}{suggestions.done.length > 0 && ', those before it are what you ran'}.
       </Caption>
     </>
   )
