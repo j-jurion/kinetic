@@ -8,8 +8,8 @@ import { api, qs } from '../../lib/api'
 import { formatDate } from '@kinetic/shared/format/format'
 import { formatTimeInput } from '@kinetic/shared/format/time'
 import { effortSport, PHASE_COLORS } from '@kinetic/shared/goals/campaignTools'
-import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/goals/campaignSchemes'
-import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/goals/campaignSchemes'
+import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, SCHEME_COLORS, schemeCards, schemeText, suggestSchemes } from '@kinetic/shared/goals/campaignSchemes'
+import type { DoneWeek, SchemeWeek, SuggestedScheme } from '@kinetic/shared/goals/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/goals/fitnessProjection'
 import { goalDayText, mainGoal } from '@kinetic/shared/goals/goals'
 import { methodAvailability } from '@kinetic/shared/goals/predictionMethods'
@@ -20,14 +20,24 @@ import { SectionHeading } from '../PageHeader'
 import { MethodPicker, usePredictionMethod, useTandaEffect } from '../MethodPicker'
 
 /**
- * The weekly distance of a scheme as bars, coloured by phase, against `scale` (the biggest week
- * of the schemes shown side by side), so a heavier scheme has taller bars.
+ * The weekly distance over the whole campaign as bars, coloured by phase: the finished weeks as
+ * they were run, a line, then the scheme's. Against `scale` (the biggest week of the schemes
+ * shown side by side), so a heavier scheme has taller bars.
  */
-function WeekBars({ weeks, scale }: { weeks: SchemeWeek[]; scale: number }) {
+function WeekBars({ done, weeks, scale }: { done: DoneWeek[]; weeks: SchemeWeek[]; scale: number }) {
   const most = Math.max(1, ...weeks.map((w) => w.meters))
   const top = Math.max(most, scale)
   return (
-    <div className="scheme-bars" role="img" aria-label={`Weekly distance from ${kmText(weeks[0]?.meters ?? 0)} up to ${kmText(most)}`}>
+    <div className="scheme-bars" role="img" aria-label={`Weekly distance over the ${done.length + weeks.length} weeks of the campaign, from ${kmText(weeks[0]?.meters ?? 0)} now up to ${kmText(most)}`}>
+      {done.map((w) => (
+        <div
+          key={w.week}
+          className="scheme-bar"
+          style={{ height: `${Math.max(6, (w.meters / top) * 100)}%`, background: PHASE_COLORS[w.phase] }}
+          title={`Week ${w.week} · ${w.phase} · you ran ${kmText(w.meters)}`}
+        />
+      ))}
+      {done.length > 0 && <div className="scheme-bars-now" />}
       {weeks.map((w) => (
         <div
           key={w.week}
@@ -51,6 +61,7 @@ function SchemeCard({
   onStop,
   scale,
   day,
+  done,
 }: {
   s: SuggestedScheme
   /** The day trained for, in words: race day or the deadline. */
@@ -63,8 +74,10 @@ function SchemeCard({
   onChoose?: () => void
   /** Stop following this scheme (shown on the chosen one). */
   onStop?: () => void
-  /** The biggest week of the schemes shown, for the bars. */
+  /** The biggest week of the campaign and the schemes shown, for the bars. */
   scale: number
+  /** The campaign's finished weeks, before the scheme's. */
+  done: DoneWeek[]
 }) {
   const p = s.projection
   return (
@@ -97,7 +110,7 @@ function SchemeCard({
       ) : (
         <span className="text-caption text-grey-6">No finish time projected with this method.</span>
       )}
-      <WeekBars weeks={s.weeks} scale={scale} />
+      <WeekBars done={done} weeks={s.weeks} scale={scale} />
       <ul className="scheme-facts text-body2">
         <li>{s.scheme.runs_per_week} runs a week</li>
         <li>Up to {kmText(s.peakMeters)} a week</li>
@@ -184,13 +197,11 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
 
   const target = main!.target_seconds
   const day = goalDayText(main)
-  // The bars of all schemes on one scale, so their weekly distances compare
-  const scale = Math.max(1, ...(suggestions?.schemes ?? []).flatMap((x) => x.weeks.map((w) => w.meters)))
   const { chosen } = suggestions
-  // The three suggestions; the chosen scheme in front when it is none of them (played out anew)
   const following = !!campaign.scheme
-  const matched = suggestions.schemes.some((x) => sameScheme(x.scheme, campaign.scheme))
-  const cards = chosen && !matched ? [chosen, ...suggestions.schemes] : suggestions.schemes
+  const cards = schemeCards(suggestions)
+  // The bars of all schemes on one scale, so their weekly distances compare
+  const scale = Math.max(1, ...[suggestions.done, ...cards.map((x) => x.weeks)].flat().map((w) => w.meters))
   const reachable = suggestions.schemes.some((x) => x.verdict === 'on_track')
   return (
     <>
@@ -217,12 +228,12 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         )}
       </div>
       <div className="w-full schemes-grid">
-        {cards.map((x, i) => {
-          const isChosen = x === chosen || sameScheme(x.scheme, campaign.scheme)
+        {cards.map((x) => {
+          const isChosen = x === chosen
           return (
             <SchemeCard
               day={day}
-              key={`${x.scheme.key}-${i}`}
+              key={x.scheme.key}
               s={x}
               target={target}
               chosen={isChosen}
@@ -231,6 +242,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
               onChoose={() => save(x.scheme)}
               onStop={() => save(null)}
               scale={scale}
+              done={suggestions.done}
             />
           )
         })}
@@ -239,7 +251,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}
         {suggestions.searched && `${SEARCH_TEXT} `}
         {`${RANGE_TEXT} `}
-        On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase.
+        On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase{suggestions.done.length > 0 && '; those before the line are what you ran'}.
       </div>
     </>
   )

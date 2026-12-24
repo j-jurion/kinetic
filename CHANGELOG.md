@@ -9,6 +9,12 @@ Each entry links to its pull request.
 - A "Virtual cycling" filter on the map, apart from cycling and off by default, so virtual rides no longer show up among the roads you really rode ([#144](https://github.com/j-jurion/kinetic/pull/144))
 - Virtual and indoor rides have their own icon, colour and label; they still count as cycling in your totals, training load and best efforts ([#144](https://github.com/j-jurion/kinetic/pull/144))
 
+### Changed
+- The bars on a campaign's plan cards show every week and phase of the campaign, with the finished weeks as you ran them ([#145](https://github.com/j-jurion/kinetic/pull/145))
+
+### Fixed
+- The plan you follow is no longer shown twice on the campaign page ([#145](https://github.com/j-jurion/kinetic/pull/145))
+
 ## 2026-12-14
 
 ### Added
