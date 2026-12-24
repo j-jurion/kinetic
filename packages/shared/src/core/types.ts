@@ -31,6 +31,9 @@ export interface Activity {
 
 export interface ActivityRow extends Activity {
   parent_sport?: string | null
+  /** The watts and W/kg a power ranking ranks the ride by. */
+  power_watts?: number
+  watts_per_kg?: number | null
 }
 
 export interface Lap {
@@ -338,9 +341,13 @@ export interface Totals {
   duration_seconds: number
 }
 
+export type PowerMetric = 'power-1min' | 'power-5min' | 'power-20min' | 'power-60min' | 'normalized-power'
+
 export interface BestEffortsOverview {
   records: BestEffortRow[]
   standouts: Partial<Record<'elevation' | 'distance', ActivityRow>>
+  /** The best ride per power record; empty unless the sport is cycling. */
+  power: Partial<Record<PowerMetric, ActivityRow>>
   summary: Totals
 }
 

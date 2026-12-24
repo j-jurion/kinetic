@@ -34,6 +34,9 @@ class AccountIntegrationTests(unittest.TestCase):
     def test_activity_badges(self):
         self._run_scenario("badges_scenario.py")
 
+    def test_cycling_power_records(self):
+        self._run_scenario("power_records_scenario.py")
+
     def test_uploading_fit_gpx_and_tcx_files(self):
         self._run_scenario("upload_scenario.py")
 
