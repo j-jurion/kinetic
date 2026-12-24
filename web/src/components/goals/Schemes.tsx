@@ -21,14 +21,14 @@ import { MethodPicker, usePredictionMethod, useTandaEffect } from '../MethodPick
 
 /**
  * The weekly distance over the whole campaign as bars, coloured by phase: the finished weeks as
- * they were run, a line, then the scheme's. Against `scale` (the biggest week of the schemes
+ * they were run, then the scheme's, with the current week outlined. Against `scale` (the biggest week of the schemes
  * shown side by side), so a heavier scheme has taller bars.
  */
-function WeekBars({ done, weeks, scale }: { done: DoneWeek[]; weeks: SchemeWeek[]; scale: number }) {
+function WeekBars({ done, weeks, current, scale }: { done: DoneWeek[]; weeks: SchemeWeek[]; current: number | null; scale: number }) {
   const most = Math.max(1, ...weeks.map((w) => w.meters))
   const top = Math.max(most, scale)
   return (
-    <div className="scheme-bars" role="img" aria-label={`Weekly distance over the ${done.length + weeks.length} weeks of the campaign, from ${kmText(weeks[0]?.meters ?? 0)} now up to ${kmText(most)}`}>
+    <div className="scheme-bars" role="img" aria-label={`Weekly distance over the ${done.length + weeks.length} weeks of the campaign${current ? `, now in week ${current}` : ''}, from ${kmText(weeks[0]?.meters ?? 0)} now up to ${kmText(most)}`}>
       {done.map((w) => (
         <div
           key={w.week}
@@ -37,13 +37,12 @@ function WeekBars({ done, weeks, scale }: { done: DoneWeek[]; weeks: SchemeWeek[
           title={`Week ${w.week} · ${w.phase} · you ran ${kmText(w.meters)}`}
         />
       ))}
-      {done.length > 0 && <div className="scheme-bars-now" />}
       {weeks.map((w) => (
         <div
           key={w.week}
-          className={`scheme-bar ${w.light ? 'scheme-bar--light' : ''}`}
+          className={`scheme-bar ${w.light ? 'scheme-bar--light' : ''} ${w.week === current ? 'scheme-bar--now' : ''}`}
           style={{ height: `${Math.max(6, (w.meters / top) * 100)}%`, background: PHASE_COLORS[w.phase] }}
-          title={`Week ${w.week} · ${w.phase} · ${kmText(w.meters)}${w.light ? ' (lighter)' : ''} · long run ${kmText(w.longMeters)}`}
+          title={`Week ${w.week}${w.week === current ? ' (this week)' : ''} · ${w.phase} · ${kmText(w.meters)}${w.light ? ' (lighter)' : ''} · long run ${kmText(w.longMeters)}`}
         />
       ))}
     </div>
@@ -62,6 +61,7 @@ function SchemeCard({
   scale,
   day,
   done,
+  current,
 }: {
   s: SuggestedScheme
   /** The day trained for, in words: race day or the deadline. */
@@ -78,6 +78,8 @@ function SchemeCard({
   scale: number
   /** The campaign's finished weeks, before the scheme's. */
   done: DoneWeek[]
+  /** The campaign week it is now, or null before the campaign starts. */
+  current: number | null
 }) {
   const p = s.projection
   return (
@@ -110,7 +112,7 @@ function SchemeCard({
       ) : (
         <span className="text-caption text-grey-6">No finish time projected with this method.</span>
       )}
-      <WeekBars done={done} weeks={s.weeks} scale={scale} />
+      <WeekBars done={done} weeks={s.weeks} current={current} scale={scale} />
       <ul className="scheme-facts text-body2">
         <li>{s.scheme.runs_per_week} runs a week</li>
         <li>Up to {kmText(s.peakMeters)} a week</li>
@@ -243,6 +245,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
               onStop={() => save(null)}
               scale={scale}
               done={suggestions.done}
+              current={suggestions.currentWeek}
             />
           )
         })}
@@ -251,7 +254,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}
         {suggestions.searched && `${SEARCH_TEXT} `}
         {`${RANGE_TEXT} `}
-        On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase{suggestions.done.length > 0 && '; those before the line are what you ran'}.
+        On track: at least a 75% chance of making the target. Bars are the weekly distance, coloured by phase{suggestions.currentWeek !== null && '; the outlined one is this week'}{suggestions.done.length > 0 && ', those before it are what you ran'}.
       </div>
     </>
   )

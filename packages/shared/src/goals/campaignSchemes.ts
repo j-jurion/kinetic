@@ -328,6 +328,8 @@ export interface SchemeSuggestions {
   chosen: SuggestedScheme | null
   /** The campaign's weeks before the schemes start, as they were run. */
   done: DoneWeek[]
+  /** The campaign week it is now, or null before the campaign starts. */
+  currentWeek: number | null
   /** Running per week lately, which the schemes start from. */
   baselineMeters: number
   /** Whether the schemes come from the search (else they follow the distance). */
@@ -382,6 +384,8 @@ export function suggestSchemes(
   const baselineMeters = history.reduce((s, w) => s + w.meters, 0) / HISTORY_WEEKS
   const runDays = history.map((w) => w.days).filter((d) => d > 0).sort((a, b) => a - b)
   const done = doneWeeks(campaign, goal, activities, fromWeek)
+  const thisWeek = campaignWeekOf(campaign, today)
+  const currentWeek = thisWeek >= 1 ? thisWeek : null
   const usualRuns = runDays.length ? runDays[Math.floor(runDays.length / 2)] : MIN_RUNS
   const most = mostWeeklyRunning(activities)
   const recentWeeks = history.map((w) => w.meters)
@@ -473,6 +477,7 @@ export function suggestSchemes(
       schemes: [steady, balanced, margin].filter((x): x is SuggestedScheme => x !== null),
       chosen: options.chosen ? evaluate(options.chosen) : null,
       done,
+      currentWeek,
       baselineMeters,
       searched: false,
       realisticSeconds: unlikely(margin),
@@ -487,6 +492,7 @@ export function suggestSchemes(
     schemes: [steady, committed, ambitious],
     chosen: options.chosen ? evaluate(options.chosen) : null,
     done,
+    currentWeek,
     baselineMeters,
     searched: true,
     realisticSeconds: unlikely(ambitious),

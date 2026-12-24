@@ -263,12 +263,14 @@ describe('suggestSchemes', () => {
       trainingActivity({ date: '2026-01-07T08:00:00', sport: 'cycling', distance_meters: 50000 }),
       trainingActivity({ date: '2026-02-24T08:00:00', distance_meters: 9000 }), // this week: the scheme's
     ]
-    const { done, schemes } = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), activities, { today })!
+    const { done, schemes, currentWeek } = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), activities, { today })!
     expect([...done, ...schemes[0].weeks].map((w) => w.week)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1))
+    expect(currentWeek).toBe(8)
     expect(done.map((w) => w.meters)).toEqual([20000, 0, 0, 0, 0, 0, 0])
     const whole = schemeWeeks(scheme(), CAMPAIGN, goal(), 30000)
     expect([...done, ...schemes[0].weeks].map((w) => w.phase)).toEqual(whole.map((w) => w.phase))
-    expect(suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY })!.done).toEqual([])
+    expect(suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY })!).toMatchObject({ done: [], currentWeek: 1 })
+    expect(suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: addDays(TODAY, -14) })!.currentWeek).toBeNull()
   })
 
   it('shows the chosen scheme once, in the place of the suggestion of its kind', () => {

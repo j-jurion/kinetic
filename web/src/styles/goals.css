@@ -173,7 +173,8 @@
 .scheme-bars { display: flex; align-items: flex-end; gap: 2px; height: 56px; width: 100%; }
 .scheme-bar { flex: 1 1 0; min-width: 2px; border-radius: 2px 2px 0 0; opacity: .85; }
 .scheme-bar--light { opacity: .45; }
-.scheme-bars-now { flex: none; width: 2px; height: 100%; margin: 0 2px; border-radius: 1px; background: var(--grey-6, #757575); }
+/* This week, in the text colour; drawn over the gaps, and at full strength on a light week too */
+.scheme-bar--now { opacity: 1; outline: 2px solid currentColor; position: relative; z-index: 1; }
 .scheme-facts { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .scheme-notes { color: #b45309; }
 .body--dark .scheme-notes { color: #fcd34d; }
