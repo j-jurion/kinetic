@@ -11,6 +11,7 @@ Each entry links to its pull request.
 
 ### Changed
 - The bars on a campaign's plan cards show every week and phase of the campaign, with the finished weeks as you ran them ([#145](https://github.com/j-jurion/kinetic/pull/145))
+- The current week is outlined in the bars on a campaign's plan cards, instead of a grey line before it ([#146](https://github.com/j-jurion/kinetic/pull/146))
 
 ### Fixed
 - The plan you follow is no longer shown twice on the campaign page ([#145](https://github.com/j-jurion/kinetic/pull/145))
