@@ -3,6 +3,12 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-24
+
+### Added
+- A "Virtual cycling" filter on the map, apart from cycling and off by default, so virtual rides no longer show up among the roads you really rode ([#144](https://github.com/j-jurion/kinetic/pull/144))
+- Virtual and indoor rides have their own icon, colour and label; they still count as cycling in your totals, training load and best efforts ([#144](https://github.com/j-jurion/kinetic/pull/144))
+
 ## 2026-12-14
 
 ### Added
