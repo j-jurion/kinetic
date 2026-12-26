@@ -16,7 +16,7 @@ npm package or workspace: each app maps the name to `packages/shared/src` itself
 | `navigation` | The pages, their icons and paths (the routes in both apps) |
 | `activityList` | Totals and month groups of the activity list |
 | `trainingPage` | Everything the Training page computes, its captions and toggled charts |
-| `paceCalculator` | The pace calculator: solving, equal-pace times, splits and its URL parameters |
+| `paceCalculator` | The pace calculator: solving, equal-pace and equivalent race times, training paces, splits, filling in from goals and best efforts, and its URL parameters |
 | `powerStats` | FTP estimates and weight for the power section |
 | `forms` | Form values and request payloads for activities and race results |
 | `routeMap` | How a route is coloured (by speed or per multisport leg) and its legend |

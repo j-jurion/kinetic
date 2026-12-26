@@ -38,7 +38,8 @@ Activity tracking web app: a React (Vite) frontend in `web/` on top of a FastAPI
   faster than easy pace, grade-adjusted on hills); the dashboard (web and mobile) shows them
   for the campaign running now
 - Pace calculator: time, distance or pace (speed for cycling) from the other two, the same pace
-  over other distances and even or negative splits
+  over other distances, equivalent race times (VDOT), training paces and even or negative splits;
+  filled in from a goal or best effort, and saved as a goal, if wanted
 - Race predictor, personal-record timeline, power curve and FTP; triathlon race breakdown
 - Friends management
 - Dark / light mode toggle

@@ -1,11 +1,17 @@
 // The pace calculator: any one of time, distance and pace from the other two, the same pace
-// over other distances, and the splits. Both apps' pages show what is computed here.
+// over other distances, equivalent race times, training paces and the splits, filled in from a
+// best effort or goal if wanted. Both apps' pages show what is computed here.
 
-import { DISTANCE_LABELS, isSwimming } from '../format/format'
+import type { BestEffortRow, Goal } from '../core/types'
+import { DISTANCE_LABELS, formatDate, isSwimming } from '../format/format'
 import { TIME_RULE, formatTimeInput, parseTimeInput } from '../format/time'
 import { splitTable } from '../goals/campaignTools'
 import type { SplitStrategy } from '../goals/campaignTools'
-import { distanceInput, distanceUnit, paceUnit, parseDistanceInput } from '../goals/goals'
+import { bestPerDistance, distanceInput, distanceUnit, paceUnit, parseDistanceInput } from '../goals/goals'
+import type { GoalForm } from '../goals/goals'
+import { vdot, vdotTime } from '../goals/predictionMethods'
+import { paceRange, trainingPaces } from '../goals/suggestedWeek'
+import { MIN_PREDICTION_SOURCE } from './performance'
 
 export type CalcSport = 'running' | 'cycling' | 'swimming'
 /** What is calculated from the other two. */
@@ -166,6 +172,103 @@ export function calcStats({ sport, meters, seconds }: CalcResult, solve: CalcFie
 /** The time over the sport's common distances at the same pace. */
 export const calcSamePace = ({ sport, meters, seconds }: CalcResult) =>
   CALC_DISTANCES[sport].map((d) => ({ meters: d, label: calcDistanceLabel(d, sport), time: clock((seconds / meters) * d) }))
+
+// ── As a race: equivalent times and training paces ───────────────────────────
+
+/** Longer runs are beyond what the VDOT formula was made for, in metres. */
+const MAX_EQUIVALENT_SOURCE = 50000
+/** Outside these values (slower than walking, faster than the world records) a VDOT means nothing. */
+const VDOT_RANGE = [10, 90]
+
+export const EQUIVALENT_NOTE =
+  'What this effort is worth at other distances if you raced it all out, with Daniels’ VDOT formula: the longer the race, the slower the pace. It assumes you trained for the distance.'
+export const TRAINING_PACES_NOTE =
+  'From this effort as a race, worked out like the paces of your suggested week.'
+export const NO_EQUIVALENTS_NOTE = `Equivalent race times and training paces need a run of ${MIN_PREDICTION_SOURCE / 1000} to ${MAX_EQUIVALENT_SOURCE / 1000} km at a running pace.`
+
+/** The VDOT of the effort as a race; null for other sports and efforts it says nothing about. */
+export function calcVdot({ sport, meters, seconds }: CalcResult): number | null {
+  if (sport !== 'running' || meters < MIN_PREDICTION_SOURCE || meters > MAX_EQUIVALENT_SOURCE) return null
+  const value = vdot(meters, seconds)
+  return value >= VDOT_RANGE[0] && value <= VDOT_RANGE[1] ? value : null
+}
+
+/** The race times worth as much as the effort, with their pace; none without a VDOT. */
+export function calcEquivalents(result: CalcResult): { meters: number; label: string; time: string; pace: string }[] {
+  const value = calcVdot(result)
+  if (value === null) return []
+  return CALC_DISTANCES.running
+    .filter((d) => d >= MIN_PREDICTION_SOURCE)
+    .map((d) => {
+      const seconds = vdotTime(value, d)
+      return { meters: d, label: calcDistanceLabel(d, 'running'), time: clock(seconds), pace: paceText(d, seconds, 'running') }
+    })
+}
+
+/** The paces to train at after racing the effort, slowest first; none without a VDOT. */
+export function calcTrainingPaces(result: CalcResult): { label: string; pace: string; use: string }[] {
+  if (calcVdot(result) === null) return []
+  const paces = trainingPaces((result.seconds / result.meters) * 1000, result.meters)
+  return [
+    { label: 'Recovery', pace: paceRange(...paces.recovery), use: 'The day after a hard session' },
+    { label: 'Easy', pace: paceRange(...paces.easy), use: 'Most of your running, and long runs' },
+    { label: 'Threshold', pace: paceRange(...paces.threshold), use: 'Tempo runs: what you could race for about an hour' },
+    { label: 'Intervals', pace: paceRange(...paces.interval), use: 'Repeats of a few minutes at 5 km race pace' },
+  ]
+}
+
+// ── From and to your own data ────────────────────────────────────────────────
+
+/** A best effort or goal to fill the form in from. */
+export interface CalcSource {
+  key: string
+  label: string
+  meters: number
+  seconds: number
+}
+
+/** The upcoming goals with a distance and target time, soonest first, then the best effort per distance. */
+export function calcSources(efforts: BestEffortRow[], goals: Goal[], sport: CalcSport): CalcSource[] {
+  const sports = sport === 'running' ? ['running', 'trail_running'] : [sport]
+  const targets = goals
+    .filter((g) => g.status === 'upcoming' && sports.includes(g.sport) && g.distance_meters && g.target_seconds)
+    .sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9'))
+    .map((g) => ({ key: `goal-${g.id}`, label: `Goal: ${g.name} · ${clock(g.target_seconds!)}`, meters: g.distance_meters!, seconds: g.target_seconds! }))
+  const bests = [...bestPerDistance(efforts, sport)].map(([meters, e]) => ({
+    key: `best-${meters}`,
+    label: `Best ${calcDistanceLabel(meters, sport)} · ${clock(e.duration_seconds)} · ${formatDate(e.date)}`,
+    meters,
+    seconds: e.duration_seconds,
+  }))
+  return [...targets, ...bests]
+}
+
+const sourceFields = (source: CalcSource, sport: CalcSport) => ({
+  time: formatTimeInput(source.seconds),
+  distance: distanceInput(source.meters, sport),
+})
+
+/** The form for the pace of a best effort or goal. */
+export const calcFrom = (form: CalcForm, source: CalcSource): CalcForm => ({ ...form, solve: 'pace', ...sourceFields(source, form.sport) })
+
+/** The source the form still holds unchanged, or ''. */
+export function calcSourceKey(form: CalcForm, sources: CalcSource[]): string {
+  if (form.solve !== 'pace') return ''
+  const match = sources.find((s) => {
+    const fields = sourceFields(s, form.sport)
+    return fields.time === form.time && fields.distance === form.distance
+  })
+  return match?.key ?? ''
+}
+
+/** What a new goal starts with: the calculated distance in the calculated time. */
+export const calcGoalDraft = ({ sport, meters, seconds }: CalcResult): Partial<GoalForm> => ({
+  sport,
+  distance: distanceInput(meters, sport),
+  target: formatTimeInput(Math.max(1, Math.round(seconds))),
+})
+
+// ── Splits ───────────────────────────────────────────────────────────────────
 
 export interface CalcSplit {
   at: number
