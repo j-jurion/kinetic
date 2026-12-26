@@ -3,10 +3,13 @@
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { sportLabel } from '@kinetic/shared/format/format'
+import { effortSport } from '@kinetic/shared/goals/campaignTools'
 import type { SplitStrategy } from '@kinetic/shared/goals/campaignTools'
+import type { BestEffortRow, Campaign, Goal } from '@kinetic/shared/core/types'
 import {
   CALC_DISTANCES,
   CALC_SPORTS,
+  TRAINING_PACES_NOTE,
   calcDistanceLabel,
   calcDistanceText,
   calcExample,
@@ -14,17 +17,25 @@ import {
   calcFieldLabel,
   calcFieldOptions,
   calcFieldUnit,
+  calcFrom,
+  calcGoalDraft,
   calcInputs,
   calcPlaceholder,
-  calcSamePace,
+  calcOtherDistances,
   calcSolveFor,
+  calcSourceKey,
+  calcSources,
   calcSplits,
   calcStats,
+  calcTrainingPaces,
   calculate,
   usesSpeed,
 } from '@kinetic/shared/training/paceCalculator'
 import type { CalcField, CalcSport } from '@kinetic/shared/training/paceCalculator'
-import { Caption, Card, CardTitle, Empty, Field, PageHeader, Screen, SectionHeading, Stat, StatGrid, T, Toggle, useColors } from '../components/ui'
+import { useNotify } from '../components/Notify'
+import { GoalSheet } from '../components/goals/GoalSheets'
+import { useApi } from '../lib/useApi'
+import { Button, Caption, Card, CardTitle, Empty, Field, FilterRow, PageHeader, Screen, SectionHeading, Select, Stat, StatGrid, T, Toggle, useColors } from '../components/ui'
 
 export default function PaceCalculatorScreen() {
   const c = useColors()
@@ -32,6 +43,22 @@ export default function PaceCalculatorScreen() {
   const [strategy, setStrategy] = useState<SplitStrategy>('even')
   const result = useMemo(() => calculate(form), [form])
   const splits = useMemo(() => (result ? calcSplits(result, strategy) : []), [result, strategy])
+  const other = useMemo(() => (result ? calcOtherDistances(result) : null), [result])
+  const trainingPaces = useMemo(() => (result ? calcTrainingPaces(result) : []), [result])
+
+  // Best efforts and goals to fill in from; without them the calculator works the same
+  const notify = useNotify()
+  const [settingGoal, setSettingGoal] = useState(false)
+  const { data: efforts } = useApi<BestEffortRow[]>(`/best-efforts?sport=${encodeURIComponent(effortSport(form.sport))}`)
+  const goals = useApi<Goal[]>('/goals')
+  const { data: campaigns } = useApi<Campaign[]>('/campaigns')
+  // While another sport's efforts load, the previous ones are still there
+  const sources = useMemo(
+    () => calcSources((efforts ?? []).filter((e) => effortSport(e.sport) === effortSport(form.sport)), goals.data ?? [], form.sport),
+    [efforts, goals.data, form.sport],
+  )
+  const draft = useMemo(() => (result ? calcGoalDraft(result) : undefined), [result])
+
   const paceLabel = calcFieldLabel('pace', form.sport)
   const cell = { flex: 1, fontVariant: ['tabular-nums' as const] }
 
@@ -56,6 +83,19 @@ export default function PaceCalculatorScreen() {
         >
           Calculate
         </CardTitle>
+        {sources.length > 0 && (
+          <FilterRow>
+            <Select<string>
+              label="Fill in from"
+              value={calcSourceKey(form, sources)}
+              options={[['', 'A goal or best effort…'], ...sources.map((s): [string, string] => [s.key, s.label])]}
+              onChange={(key) => {
+                const source = sources.find((s) => s.key === key)
+                if (source) setForm(calcFrom(form, source))
+              }}
+            />
+          </FilterRow>
+        )}
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {calcInputs(form.solve).map((field) => {
             const unit = calcFieldUnit(field, form.sport)
@@ -90,18 +130,40 @@ export default function PaceCalculatorScreen() {
             ))}
           </StatGrid>
         )}
+        {result && <Button title="Set as goal" icon="sports_score" variant="outlined" onPress={() => setSettingGoal(true)} />}
       </Card>
 
       {!result && <Empty icon="calculate">Fill in both fields to see the result.</Empty>}
-      {result && (
+      {other && (
         <>
-          <SectionHeading icon="straighten" title={usesSpeed(form.sport) ? 'Same speed, other distances' : 'Same pace, other distances'} />
+          <SectionHeading icon="straighten" title="Other distances" caption={other.note} />
           <Card>
             <StatGrid>
-              {calcSamePace(result).map((row) => (
-                <Stat key={row.meters} label={row.label} value={row.time} />
+              {other.rows.map((row) => (
+                <Stat key={row.meters} label={row.label} value={row.time} hint={row.pace} />
               ))}
             </StatGrid>
+          </Card>
+        </>
+      )}
+      {trainingPaces.length > 0 && (
+        <>
+          <SectionHeading icon="directions_run" title="Training paces" caption={TRAINING_PACES_NOTE} />
+          <Card style={{ gap: 0 }}>
+            {trainingPaces.map((row, i) => (
+              <View
+                key={row.label}
+                accessible
+                accessibilityLabel={`${row.label}, ${row.pace}. ${row.use}`}
+                style={{ paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: c.cardBorder }}
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <T>{row.label}</T>
+                  <T style={{ fontWeight: '700' }}>{row.pace}</T>
+                </View>
+                <Caption>{row.use}</Caption>
+              </View>
+            ))}
           </Card>
         </>
       )}
@@ -139,6 +201,18 @@ export default function PaceCalculatorScreen() {
           </Card>
         </>
       )}
+
+      <GoalSheet
+        visible={settingGoal}
+        goal={null}
+        draft={draft}
+        campaigns={campaigns ?? []}
+        onClose={() => setSettingGoal(false)}
+        onSaved={(saved) => {
+          notify(`Goal set: ${saved.name}`, 'success')
+          goals.reload()
+        }}
+      />
     </Screen>
   )
 }

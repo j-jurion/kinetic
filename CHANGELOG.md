@@ -8,6 +8,8 @@ Each entry links to its pull request.
 ### Added
 - A pace calculator on web and mobile, under Plan: get your time, distance or pace from the other two for running, cycling and swimming, with times over other distances and splits ([#148](https://github.com/j-jurion/kinetic/pull/148))
 - A calculation on the web is kept in the page's address, so you can bookmark or share it ([#148](https://github.com/j-jurion/kinetic/pull/148))
+- For runs of 3 to 50 km, the pace calculator's times over other distances are what you could race there, slowing down as they get longer, with training paces to match ([#149](https://github.com/j-jurion/kinetic/pull/149))
+- Fill in the pace calculator from an upcoming goal or a best effort, and set its result as a goal ([#149](https://github.com/j-jurion/kinetic/pull/149))
 
 ## 2026-12-24
 

@@ -59,7 +59,7 @@ import { DateField } from '../DateField'
 /** Set or edit a goal: a race in a target time, or a new best effort. */
 const NO_CAMPAIGN = 'none'
 
-export function GoalSheet({ visible, goal, campaignId = null, campaignSport = null, campaigns, onClose, onSaved }: {
+export function GoalSheet({ visible, goal, campaignId = null, campaignSport = null, campaigns, draft, onClose, onSaved }: {
   visible: boolean
   /** The goal to edit, or null for a new one. */
   goal: Goal | null
@@ -69,6 +69,8 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
   campaignSport?: string | null
   /** Campaigns a B or C goal may join (those whose period holds its date are offered). */
   campaigns?: Campaign[]
+  /** Values a new goal starts with; keep the object the same between renders, a new one resets the form. */
+  draft?: Partial<GoalForm>
   onClose: () => void
   onSaved: (goal: Goal) => void
 }) {
@@ -78,8 +80,8 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (visible) setForm(goalForm(goal, campaignId, campaignSport))
-  }, [visible, goal, campaignId, campaignSport])
+    if (visible) setForm({ ...goalForm(goal, campaignId, campaignSport), ...(goal ? {} : draft) })
+  }, [visible, goal, campaignId, campaignSport, draft])
   // Campaigns a B or C goal may join: those whose period holds its date
   const isoDate = parseDateInput(form.date)?.slice(0, 10) ?? null
   const joinable = campaigns ? joinableCampaigns({ priority: form.priority, date: isoDate, sport: form.sport, campaignId: goal?.campaign_id }, campaigns) : []
