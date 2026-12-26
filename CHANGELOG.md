@@ -3,6 +3,12 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-26
+
+### Added
+- A pace calculator on web and mobile, under Plan: get your time, distance or pace from the other two for running, cycling and swimming, with times over other distances and splits ([#148](https://github.com/j-jurion/kinetic/pull/148))
+- A calculation on the web is kept in the page's address, so you can bookmark or share it ([#148](https://github.com/j-jurion/kinetic/pull/148))
+
 ## 2026-12-24
 
 ### Added
