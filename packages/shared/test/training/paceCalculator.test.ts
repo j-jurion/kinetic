@@ -7,6 +7,7 @@ import {
   calcFrom,
   calcFromParams,
   calcGoalDraft,
+  calcOtherDistances,
   calcSamePace,
   calcSolveFor,
   calcSourceKey,
@@ -153,6 +154,16 @@ describe('as a race', () => {
     const paces = calcEquivalents(calculate(race)!).map((r) => r.pace)
     expect([...paces].sort()).toEqual(paces)
     expect(new Set(paces).size).toBe(paces.length)
+  })
+
+  it('is shown over other distances where it applies, else the same pace', () => {
+    const half = (form: CalcForm) => {
+      const { note, rows } = calcOtherDistances(calculate(form)!)
+      return [note.split(' ').slice(0, 3).join(' '), rows.find((r) => r.label === 'Half marathon')?.time]
+    }
+    expect(half(run({ time: '42:00', distance: '10' }))).toEqual(['What you could', '1:33:02'])
+    expect(half(run({ time: '4:12', distance: '1' }))).toEqual(['Your time if', '1:28:37'])
+    expect(calcOtherDistances(calculate(calcExample('cycling'))!)).toMatchObject({ note: 'Your time if you keep the same speed.', rows: [{ time: '40:00' }, {}, {}, {}, {}, {}] })
   })
 
   it('gives training paces from recovery to intervals', () => {

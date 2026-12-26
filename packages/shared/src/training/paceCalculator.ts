@@ -180,11 +180,11 @@ const MAX_EQUIVALENT_SOURCE = 50000
 /** Outside these values (slower than walking, faster than the world records) a VDOT means nothing. */
 const VDOT_RANGE = [10, 90]
 
-export const EQUIVALENT_NOTE =
-  'What this effort is worth at other distances if you raced it all out, with Daniels’ VDOT formula: the longer the race, the slower the pace. It assumes you trained for the distance.'
+const EQUIVALENT_NOTE =
+  'What you could race at other distances if this was an all-out effort, with Daniels’ VDOT formula: the longer the race, the slower the pace. It assumes you trained for the distance.'
 export const TRAINING_PACES_NOTE =
   'From this effort as a race, worked out like the paces of your suggested week.'
-export const NO_EQUIVALENTS_NOTE = `Equivalent race times and training paces need a run of ${MIN_PREDICTION_SOURCE / 1000} to ${MAX_EQUIVALENT_SOURCE / 1000} km at a running pace.`
+const NO_EQUIVALENTS_NOTE = `Equivalent race times and training paces need a run of ${MIN_PREDICTION_SOURCE / 1000} to ${MAX_EQUIVALENT_SOURCE / 1000} km at a running pace.`
 
 /** The VDOT of the effort as a race; null for other sports and efforts it says nothing about. */
 export function calcVdot({ sport, meters, seconds }: CalcResult): number | null {
@@ -203,6 +203,17 @@ export function calcEquivalents(result: CalcResult): { meters: number; label: st
       const seconds = vdotTime(value, d)
       return { meters: d, label: calcDistanceLabel(d, 'running'), time: clock(seconds), pace: paceText(d, seconds, 'running') }
     })
+}
+
+/**
+ * The times over other distances: what the effort is worth there as a race, or, where that
+ * says nothing (other sports, sprints, ultras), the times at the same pace. The note tells which.
+ */
+export function calcOtherDistances(result: CalcResult): { note: string; rows: { meters: number; label: string; time: string; pace?: string }[] } {
+  const equivalents = calcEquivalents(result)
+  if (equivalents.length) return { note: EQUIVALENT_NOTE, rows: equivalents }
+  const same = `Your time if you keep the same ${usesSpeed(result.sport) ? 'speed' : 'pace'}.`
+  return { note: result.sport === 'running' ? `${same} ${NO_EQUIVALENTS_NOTE}` : same, rows: calcSamePace(result) }
 }
 
 /** The paces to train at after racing the effort, slowest first; none without a VDOT. */

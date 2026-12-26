@@ -6,12 +6,9 @@ import { useSearchParams } from 'react-router-dom'
 import {
   CALC_DISTANCES,
   CALC_SPORTS,
-  EQUIVALENT_NOTE,
-  NO_EQUIVALENTS_NOTE,
   TRAINING_PACES_NOTE,
   calcDistanceLabel,
   calcDistanceText,
-  calcEquivalents,
   calcExample,
   calcFieldError,
   calcFieldLabel,
@@ -22,7 +19,7 @@ import {
   calcGoalDraft,
   calcInputs,
   calcPlaceholder,
-  calcSamePace,
+  calcOtherDistances,
   calcSolveFor,
   calcSourceKey,
   calcSources,
@@ -64,7 +61,7 @@ export function PaceCalculatorPage() {
 
   const result = useMemo(() => calculate(form), [form])
   const splits = useMemo(() => (result ? calcSplits(result, strategy) : []), [result, strategy])
-  const equivalents = useMemo(() => (result ? calcEquivalents(result) : []), [result])
+  const other = useMemo(() => (result ? calcOtherDistances(result) : null), [result])
   const trainingPaces = useMemo(() => (result ? calcTrainingPaces(result) : []), [result])
 
   // Best efforts and goals to fill in from; without them the calculator works the same
@@ -180,39 +177,30 @@ export function PaceCalculatorPage() {
       </div>
 
       {!result && <EmptyCard icon="calculate">Fill in both fields to see the result.</EmptyCard>}
-      {result && (
+      {other && (
         <>
-          <SectionHeading icon="straighten">{usesSpeed(form.sport) ? 'Same speed, other distances' : 'Same pace, other distances'}</SectionHeading>
-          <div className="card w-full">
-            <div className="stat-grid">
-              {calcSamePace(result).map((row) => (
-                <Stat key={row.meters} label={row.label} value={row.time} />
-              ))}
-            </div>
-          </div>
-        </>
-      )}
-      {result && form.sport === 'running' && equivalents.length === 0 && <div className="text-caption text-grey-6">{NO_EQUIVALENTS_NOTE}</div>}
-      {equivalents.length > 0 && (
-        <>
-          <SectionHeading icon="emoji_events">Equivalent race times</SectionHeading>
+          <SectionHeading icon="straighten">Other distances</SectionHeading>
           <div className="card w-full column gap-3">
-            <div className="text-caption text-grey-6">{EQUIVALENT_NOTE}</div>
+            <div className="text-caption text-grey-6">{other.note}</div>
             <div className="stat-grid">
-              {equivalents.map((row) => (
+              {other.rows.map((row) => (
                 <Stat
                   key={row.meters}
                   label={row.label}
                   value={
                     <>
                       {row.time}
-                      <div className="text-caption text-grey-6">{row.pace}</div>
+                      {row.pace && <div className="text-caption text-grey-6">{row.pace}</div>}
                     </>
                   }
                 />
               ))}
             </div>
           </div>
+        </>
+      )}
+      {trainingPaces.length > 0 && (
+        <>
           <SectionHeading icon="directions_run">Training paces</SectionHeading>
           <div className="card w-full column gap-3">
             <div className="text-caption text-grey-6">{TRAINING_PACES_NOTE}</div>

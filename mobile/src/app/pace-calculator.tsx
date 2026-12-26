@@ -9,12 +9,9 @@ import type { BestEffortRow, Campaign, Goal } from '@kinetic/shared/core/types'
 import {
   CALC_DISTANCES,
   CALC_SPORTS,
-  EQUIVALENT_NOTE,
-  NO_EQUIVALENTS_NOTE,
   TRAINING_PACES_NOTE,
   calcDistanceLabel,
   calcDistanceText,
-  calcEquivalents,
   calcExample,
   calcFieldError,
   calcFieldLabel,
@@ -24,7 +21,7 @@ import {
   calcGoalDraft,
   calcInputs,
   calcPlaceholder,
-  calcSamePace,
+  calcOtherDistances,
   calcSolveFor,
   calcSourceKey,
   calcSources,
@@ -46,7 +43,7 @@ export default function PaceCalculatorScreen() {
   const [strategy, setStrategy] = useState<SplitStrategy>('even')
   const result = useMemo(() => calculate(form), [form])
   const splits = useMemo(() => (result ? calcSplits(result, strategy) : []), [result, strategy])
-  const equivalents = useMemo(() => (result ? calcEquivalents(result) : []), [result])
+  const other = useMemo(() => (result ? calcOtherDistances(result) : null), [result])
   const trainingPaces = useMemo(() => (result ? calcTrainingPaces(result) : []), [result])
 
   // Best efforts and goals to fill in from; without them the calculator works the same
@@ -137,29 +134,20 @@ export default function PaceCalculatorScreen() {
       </Card>
 
       {!result && <Empty icon="calculate">Fill in both fields to see the result.</Empty>}
-      {result && (
+      {other && (
         <>
-          <SectionHeading icon="straighten" title={usesSpeed(form.sport) ? 'Same speed, other distances' : 'Same pace, other distances'} />
+          <SectionHeading icon="straighten" title="Other distances" caption={other.note} />
           <Card>
             <StatGrid>
-              {calcSamePace(result).map((row) => (
-                <Stat key={row.meters} label={row.label} value={row.time} />
+              {other.rows.map((row) => (
+                <Stat key={row.meters} label={row.label} value={row.time} hint={row.pace} />
               ))}
             </StatGrid>
           </Card>
         </>
       )}
-      {result && form.sport === 'running' && equivalents.length === 0 && <Caption>{NO_EQUIVALENTS_NOTE}</Caption>}
-      {equivalents.length > 0 && (
+      {trainingPaces.length > 0 && (
         <>
-          <SectionHeading icon="emoji_events" title="Equivalent race times" caption={EQUIVALENT_NOTE} />
-          <Card>
-            <StatGrid>
-              {equivalents.map((row) => (
-                <Stat key={row.meters} label={row.label} value={row.time} hint={row.pace} />
-              ))}
-            </StatGrid>
-          </Card>
           <SectionHeading icon="directions_run" title="Training paces" caption={TRAINING_PACES_NOTE} />
           <Card style={{ gap: 0 }}>
             {trainingPaces.map((row, i) => (
