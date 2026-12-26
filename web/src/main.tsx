@@ -19,6 +19,7 @@ import { FriendsPage } from './pages/Friends'
 import { FriendDetailPage } from './pages/FriendDetail'
 import { SyncPage } from './pages/Sync'
 import { GoalsPage } from './pages/Goals'
+import { PaceCalculatorPage } from './pages/PaceCalculator'
 import { PageLoading } from './components/PageLoading'
 import { reloadIfStale, reloadOnFailedPreload } from './lib/staleVersion'
 
@@ -52,6 +53,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/goals" element={<GoalsPage />} />
                 <Route path="/goals/:id" element={<Suspense fallback={<PageLoading />}><GoalPage /></Suspense>} />
                 <Route path="/campaigns/:id" element={<Suspense fallback={<PageLoading />}><CampaignPage /></Suspense>} />
+                <Route path="/pace-calculator" element={<PaceCalculatorPage />} />
                 <Route path="/map" element={<MapPage />} />
                 <Route path="/graphs" element={<Suspense fallback={<PageLoading />}><GraphsPage /></Suspense>} />
                 <Route path="/training" element={<Suspense fallback={<PageLoading />}><TrainingPage /></Suspense>} />
