@@ -1,6 +1,6 @@
 // How speed is shown per sport, and the slow-to-fast colour scale used on the route map.
 
-import { isSwimming } from './format'
+import { formatPace } from './format'
 
 /** Sports shown as pace (time per km or per 100 m); everything else as speed in km/h. */
 export const PACE_SPORTS = new Set(['running', 'trail_running', 'walking', 'hiking', 'swimming'])
@@ -104,9 +104,5 @@ export function paceAxis(paces: number[], labelBaseline = true, maxSteps = 4): P
 /** A speed in m/s as the sport shows it: pace (4:35 /km, 1:52 /100m) or km/h. */
 export function formatSpeed(speed: number, sport: string): string {
   if (!PACE_SPORTS.has(sport)) return `${(speed * 3.6).toFixed(1)} km/h`
-  const reference = isSwimming(sport) ? 100 : 1000
-  const seconds = reference / speed
-  const m = Math.floor(seconds / 60)
-  const s = Math.floor(seconds % 60)
-  return `${m}:${String(s).padStart(2, '0')} /${reference === 100 ? '100m' : 'km'}`
+  return formatPace(speed, 1, sport)
 }

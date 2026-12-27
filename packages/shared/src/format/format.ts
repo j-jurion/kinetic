@@ -182,10 +182,13 @@ export function toIsoLocal(d: Date): string {
   )
 }
 
+/** A time rounded to the nearest second. */
 export function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = Math.floor(seconds % 60)
+  // Round the whole time first, so 59.6 s becomes 1:00 and never 0:60
+  const total = Math.round(seconds)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
   if (h > 0) return `${h}h ${pad(m)}m ${pad(s)}s`
   return `${m}:${pad(s)}`
 }
@@ -193,21 +196,22 @@ export function formatDuration(seconds: number): string {
 /** Swimming distances are shown in metres, every other sport in kilometres. */
 export function formatDistance(meters: number, sport?: string | null): string {
   if (isSwimming(sport)) return `${meters.toFixed(0)} m`
-  return `${(meters / 1000).toFixed(2)} km`
+  // Round in whole units first: 1.005 is stored as slightly less, so toFixed alone gives 1.00
+  return `${(Math.round(meters / 10) / 100).toFixed(2)} km`
 }
 
 export function distanceLabel(distance: number, sport?: string | null): string {
   if (isSwimming(sport)) return `${distance.toFixed(0)} m`
-  return DISTANCE_LABELS[String(distance)] ?? `${(distance / 1000).toFixed(1)} km`
+  return DISTANCE_LABELS[String(distance)] ?? `${(Math.round(distance / 100) / 10).toFixed(1)} km`
 }
 
-/** Pace per 100 m for swimming, per kilometre for every other sport. */
+/** Pace per 100 m for swimming, per kilometre for every other sport, to the nearest second. */
 export function formatPace(distanceM: number, durationS: number, sport?: string | null): string {
   if (distanceM <= 0) return '-'
   const reference = isSwimming(sport) ? 100 : 1000
-  const pace = durationS / (distanceM / reference)
+  const pace = Math.round(durationS / (distanceM / reference))
   const m = Math.floor(pace / 60)
-  const s = Math.floor(pace % 60)
+  const s = pace % 60
   return `${m}:${pad(s)} /${reference === 100 ? '100m' : 'km'}`
 }
 
