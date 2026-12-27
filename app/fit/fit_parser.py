@@ -1,10 +1,11 @@
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 from app.core.formatting import DATE_FORMAT
 from app.core.models import Activity, ActivityKind, BestEffort, Lap, SportType
+from app.fit.fit_decode import read_fit
 
 _SEMICIRCLES_TO_DEG = 180.0 / (2**31)
 
@@ -121,11 +122,6 @@ def is_virtual_ride(session: dict) -> bool:
     )
 
 
-def _safe_val(record: dict, key: str) -> Optional[float | int | str | datetime]:
-    v = record.get(key)
-    return getattr(v, "value", v)
-
-
 def parse_fit_file(
     fit_path: Path,
 ) -> tuple[
@@ -138,62 +134,26 @@ def parse_fit_file(
     For multi-sport (triathlon) files the parent activity has sport=triathlon and children
     holds one entry per non-transition sub-sport.
     """
-    try:
-        import fitparse
-    except ImportError as e:
-        raise RuntimeError("fitparse not installed") from e
+    data = read_fit(fit_path)
+    sessions_data = list(data.raw_sessions)
+    lap_records = list(data.laps)
+    data_points = list(data.records)
 
-    fitfile = fitparse.FitFile(str(fit_path))
-
-    is_multisport = False
-    activity_name_hint: str | None = None
-    sessions_data: list[dict] = []
-    lap_records: list[dict] = []
-    length_records: list[dict] = []
-    data_points: list[dict] = []
-
-    written_by_kinetic = False
-    message: Any
-    for message in fitfile.get_messages():
-        msg_name = message.name
-        record = {f.name: f for f in message.fields}
-
-        if msg_name == "file_id":
-            written_by_kinetic = _safe_val(record, "manufacturer") in ("development", 255)
-        elif msg_name == "session":
-            sessions_data.append({k: _safe_val(record, k) for k in record})
-        elif msg_name == "activity":
-            atype = _safe_val(record, "type")
-            if atype == "auto_multi_sport":
-                is_multisport = True
-            name_val = _safe_val(record, "name")
-            if name_val:
-                activity_name_hint = str(name_val)
-        elif msg_name == "sport":
-            if not activity_name_hint:
-                name_val = _safe_val(record, "name")
-                if name_val:
-                    activity_name_hint = str(name_val)
-        elif msg_name == "lap":
-            lap_records.append({k: _safe_val(record, k) for k in record})
-        elif msg_name == "length":
-            length_records.append({k: _safe_val(record, k) for k in record})
-        elif msg_name == "record":
-            data_points.append({k: _safe_val(record, k) for k in record})
-
-    if written_by_kinetic and sessions_data:
+    if data.written_by_kinetic and sessions_data:
         main = _main_session(sessions_data)
         cap = _MAX_STEP_SPEED_MS.get(resolve_sport(main.get("sport"), main.get("sub_sport")))
         if cap is not None:
+            # The decoded file is shared with the charts, which keep the distances as recorded
+            data_points = [dict(dp) for dp in data_points]
             _remove_distance_jumps(data_points, cap)
 
-    if _is_multisport(sessions_data, flagged=is_multisport):
+    if _is_multisport(sessions_data, flagged=data.auto_multisport):
         return _build_multisport(fit_path, sessions_data, lap_records, data_points)
 
     # ── Single-sport path ─────────────────────────────────────────────────────
     session_data = _main_session(sessions_data)
     activity, laps, best_efforts = _build_single_activity(
-        fit_path, session_data, lap_records, data_points, activity_name_hint, length_records
+        fit_path, session_data, lap_records, data_points, data.name, list(data.lengths)
     )
     return activity, laps, best_efforts, []
 
