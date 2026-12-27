@@ -12,7 +12,7 @@
 
 import { fastestPerDistance, MIN_PREDICTION_SOURCE, PREDICTION_TARGETS, RIEGEL_EXPONENT, sameDistance } from '../training/performance'
 import { DEFAULT_GAIN, fitnessFactor, morningFitness } from './fitnessGain'
-import { ALL_RUNNING, parseDate } from '../format/format'
+import { ALL_RUNNING, formatPace, parseDate } from '../format/format'
 import { addDays, dayKey, startOfDay } from '../training/training'
 import type { BestEffortRow, Campaign, Goal, TrainingActivity } from '../core/types'
 
@@ -444,9 +444,7 @@ export function methodAvailability(
         reason: `Needs at least ${MIN_VOLUME_METERS / 1000} km a week over the last ${VOLUME_WEEKS} weeks; you averaged ${km(training.weeklyMeters)}.`,
       }
     }
-    const m = Math.floor(training.pace / 60)
-    const s = String(Math.round(training.pace % 60)).padStart(2, '0')
-    return { method, available: true, detail: `${km(training.weeklyMeters)} a week at ${m}:${s} /km on average over the last ${VOLUME_WEEKS} weeks.` }
+    return { method, available: true, detail: `${km(training.weeklyMeters)} a week at ${formatPace(1000, training.pace)} on average over the last ${VOLUME_WEEKS} weeks.` }
   })
 }
 
