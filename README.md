@@ -20,6 +20,7 @@ Activity tracking web app: a React (Vite) frontend in `web/` on top of a FastAPI
 - Sport breakdown pie chart
 - Best efforts per distance per sport per year, with gold/silver/bronze medals and a gold medal
   marking the best effort of each year
+- Cycling power records: best 1, 5 and 20 minutes, 1 hour and normalized power, in watts and W/kg
 - Most elevation and longest activity rankings (top 10, with a full sortable table)
 - Badge icons next to activity names (explained in their tooltip): PRs
   (fastest ever at a distance), longest and most climbing per sport,

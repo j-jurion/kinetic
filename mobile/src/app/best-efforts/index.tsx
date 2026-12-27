@@ -23,8 +23,7 @@ import { HISTORY_WEEKS, methodAvailability, predictionHistory, predictRaceTimes 
 import { predictionChart } from '@kinetic/shared/charts/campaigns'
 import type { PowerSport } from '@kinetic/shared/training/performance'
 import { POWER_CAPTION, POWER_SPORT_NAMES, availablePowerSports, pickPowerSport, powerStats, wattsPerKg } from '@kinetic/shared/training/powerStats'
-import { TOP_METRICS, topActivitiesUrl } from '@kinetic/shared/training/topMetrics'
-import type { TopMetric } from '@kinetic/shared/training/topMetrics'
+import { POWER_METRICS, STANDOUT_METRICS, TOP_METRICS, powerDetail, topActivitiesUrl } from '@kinetic/shared/training/topMetrics'
 import type { BestEffortRow, BestEffortsOverview, TrainingOverview } from '@kinetic/shared/core/types'
 import { Icon } from '../../components/Icon'
 import { ChartView } from '../../components/PlotView'
@@ -293,7 +292,8 @@ export default function BestEffortsScreen() {
   const { data: efforts, reload: reloadEfforts } = useApi<BestEffortRow[]>(`/best-efforts${qs({ sport })}`)
   const sports = resolveSports(sport || ALL_RUNNING) ?? []
   const running = sports.length > 0 && sports.every((s) => s === 'running' || s === 'trail_running')
-  const standouts = overview ? (Object.keys(TOP_METRICS) as TopMetric[]).filter((m) => overview.standouts[m]) : []
+  const standouts = overview ? STANDOUT_METRICS.filter((m) => overview.standouts[m]) : []
+  const power = overview ? POWER_METRICS.filter((m) => overview.power?.[m]) : []
 
   const refresh = () => {
     reload()
@@ -329,6 +329,29 @@ export default function BestEffortsScreen() {
                 />
               ))}
             </View>
+          )}
+          {power.length > 0 && (
+            <>
+              <SectionHeading icon="bolt" title="Power" />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                {power.map((metric) => {
+                  const config = TOP_METRICS[metric]
+                  const best = overview.power[metric]!
+                  return (
+                    <TrophyTile
+                      key={metric}
+                      title={config.cardTitle}
+                      icon={config.icon}
+                      value={config.format(best.power_watts ?? 0)}
+                      detail={powerDetail(best)}
+                      activityName={best.name}
+                      activityDate={best.date}
+                      url={topActivitiesUrl(metric, sport, year)}
+                    />
+                  )
+                })}
+              </View>
+            </>
           )}
           {standouts.length > 0 && (
             <>

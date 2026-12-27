@@ -6,6 +6,7 @@ Each entry links to its pull request.
 ## 2026-12-27
 
 ### Added
+- Cycling power records on the Best Efforts page: your best 1, 5 and 20 minutes, 1 hour and normalized power, in watts and W/kg, each with a ranking of all your rides ([#147](https://github.com/j-jurion/kinetic/pull/147))
 - Click a best effort on an activity's page, on web or mobile, to open the list of all your attempts at that distance ([#150](https://github.com/j-jurion/kinetic/pull/150))
 
 ## 2026-12-26
