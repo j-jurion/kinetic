@@ -6,6 +6,7 @@ Each entry links to its pull request.
 ## 2026-12-27
 
 ### Added
+- Cycling power records on the Best Efforts page: your best 1, 5 and 20 minutes, 1 hour and normalized power, in watts and W/kg, each with a ranking of all your rides ([#147](https://github.com/j-jurion/kinetic/pull/147))
 - Click a best effort on an activity's page, on web or mobile, to open the list of all your attempts at that distance ([#150](https://github.com/j-jurion/kinetic/pull/150))
 
 ## 2026-12-26
@@ -21,7 +22,6 @@ Each entry links to its pull request.
 ### Added
 - A "Virtual cycling" filter on the map, apart from cycling and off by default, so virtual rides no longer show up among the roads you really rode ([#144](https://github.com/j-jurion/kinetic/pull/144))
 - Virtual and indoor rides have their own icon, colour and label; they still count as cycling in your totals, training load and best efforts ([#144](https://github.com/j-jurion/kinetic/pull/144))
-- Cycling power records on the Best Efforts page: your best 1, 5 and 20 minutes, 1 hour and normalized power, in watts and W/kg, each with a ranking of all your rides ([#147](https://github.com/j-jurion/kinetic/pull/147))
 
 ### Changed
 - The bars on a campaign's plan cards show every week and phase of the campaign, with the finished weeks as you ran them ([#145](https://github.com/j-jurion/kinetic/pull/145))
