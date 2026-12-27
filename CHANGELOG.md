@@ -9,6 +9,9 @@ Each entry links to its pull request.
 - Cycling power records on the Best Efforts page: your best 1, 5 and 20 minutes, 1 hour and normalized power, in watts and W/kg, each with a ranking of all your rides ([#147](https://github.com/j-jurion/kinetic/pull/147))
 - Click a best effort on an activity's page, on web or mobile, to open the list of all your attempts at that distance ([#150](https://github.com/j-jurion/kinetic/pull/150))
 
+### Changed
+- Importing activities takes nearly half the computing time, because each activity file is now read once instead of twice ([#152](https://github.com/j-jurion/kinetic/pull/152))
+
 ### Fixed
 - Paces and times are rounded to the nearest second everywhere instead of cutting off the decimals, so a pace of 4:11.8 shows as 4:12 ([#151](https://github.com/j-jurion/kinetic/pull/151))
 - Distances in kilometres that fall exactly halfway now round up: 1005 m shows as 1.01 km ([#151](https://github.com/j-jurion/kinetic/pull/151))
