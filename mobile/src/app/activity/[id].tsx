@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { Stack, router, useLocalSearchParams, type Href } from 'expo-router'
 import { Linking, Pressable, StyleSheet, View } from 'react-native'
 import {
   activitySport,
   MEDAL_COLORS,
   cadenceUnit,
   distanceLabel,
+  distanceSlug,
+  filteredUrl,
   formatDate,
   formatDistance,
   formatDuration,
@@ -338,6 +340,8 @@ export default function ActivityScreen() {
               <Stat
                 key={be.id}
                 label={distanceLabel(be.distance_meters, be.sport)}
+                // The rank is all-time within the effort's own sport, so the list opens on that sport and every year
+                onPress={() => router.push(filteredUrl(`/best-efforts/${distanceSlug(be.distance_meters)}`, be.sport) as Href)}
                 value={
                   <>
                     {formatDuration(be.duration_seconds)} {MEDAL_COLORS[be.rank] ? <Medal rank={be.rank} size={18} icon="rewarded_ads" /> : null}

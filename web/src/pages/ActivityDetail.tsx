@@ -9,6 +9,8 @@ import {
   MEDAL_COLORS,
   MEDAL_LABELS,
   distanceLabel,
+  distanceSlug,
+  filteredUrl,
   cadenceUnit,
   formatDate,
   stepsPerMinute,
@@ -500,7 +502,12 @@ export function ActivityDetailPage() {
           </div>
           <div className="activity-best-efforts-grid">
             {detail.best_efforts.map((be) => (
-              <div key={be.id} className="activity-best-effort-tile">
+              // The rank is all-time within the effort's own sport, so the list opens on that sport and every year
+              <Link
+                key={be.id}
+                to={filteredUrl(`/best-efforts/${distanceSlug(be.distance_meters)}`, be.sport)}
+                className="activity-best-effort-tile"
+              >
                 <div className="row items-center justify-between no-wrap activity-best-effort-heading" style={{ minHeight: 24 }}>
                   <div className="row items-center no-wrap gap-2 min-w-0">
                     <SportIcon sport={be.sport} size={18} color="#ffdc8c" className="activity-best-effort-sport" />
@@ -519,7 +526,7 @@ export function ActivityDetailPage() {
                     {formatPace(be.distance_meters, be.duration_seconds, sport)}
                   </div>
                 )}
-              </div>
+              </Link>
             ))}
           </div>
         </div>
