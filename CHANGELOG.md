@@ -3,6 +3,11 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-27
+
+### Added
+- Click a best effort on an activity's page, on web or mobile, to open the list of all your attempts at that distance ([#150](https://github.com/j-jurion/kinetic/pull/150))
+
 ## 2026-12-26
 
 ### Added
