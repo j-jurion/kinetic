@@ -19,7 +19,10 @@ export const NAV_SECTIONS: [string, NavItem[]][] = [
   ],
   [
     'Plan',
-    [['Goals', 'sports_score', '/goals']],
+    [
+      ['Goals', 'sports_score', '/goals'],
+      ['Pace calculator', 'calculate', '/pace-calculator'],
+    ],
   ],
   [
     'Insights',
