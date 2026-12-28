@@ -309,6 +309,7 @@ export const SWIMMING_PROFILE: SportProfile = {
   pastTense: 'swam',
   matchingText: SWIM_MATCHING_TEXT,
   predicts: false,
+  usesEfforts: true,
   minWeekVolume: MIN_SWIM_WEEK_METERS,
   minSessions: MIN_SWIMS,
   maxSessions: MAX_SWIMS,

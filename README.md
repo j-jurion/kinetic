@@ -37,7 +37,8 @@ Activity tracking web app: a React (Vite) frontend in `web/` on top of a FastAPI
   the form, ticked off by the runs done that week
   (a run covering at least 70% of an easy run or 80% of a long run or hard session, hard ones
   faster than easy pace, grade-adjusted on hills); the dashboard (web and mobile) shows them
-  for the campaign running now
+  for the campaign running now. Swimming and cycling campaigns get their own sessions: swims in metres
+  with paces per 100 m, rides in hours with heart rates (or watts) to ride at
 - Pace calculator: time, distance or pace (speed for cycling) from the other two, times over
   other distances (as a race with VDOT for running, else at the same pace), training paces and even or negative splits;
   filled in from a goal or best effort, and saved as a goal, if wanted

@@ -56,7 +56,7 @@ describe('suggestedWeek', () => {
   })
 
   it('says what is missing without a running race or PR goal', () => {
-    for (const main of [null, goal({ sport: 'cycling' }), goal({ distance_meters: null })]) {
+    for (const main of [null, goal({ sport: 'hiking' }), goal({ distance_meters: null })]) {
       expect(suggestedWeek(CAMPAIGN, main, HISTORY, { today: day(2026, 1, 14) })).toMatchObject({ kind: 'none' })
     }
   })
@@ -288,16 +288,16 @@ describe('campaignSuggestedWeek', () => {
 describe('dashboardCampaign', () => {
   const today = day(2026, 3, 4)
   const finished = campaign(1, { start_date: '2025-06-01', end_date: '2025-10-01' })
-  const cycling = campaign(2, { goals: [goal({ sport: 'cycling', campaign_id: 2 })] })
+  const hike = campaign(2, { goals: [goal({ sport: 'hiking', campaign_id: 2 })] })
   const a = campaign(3)
   const b = campaign(4)
   it('picks a running campaign whose main goal is a running race', () => {
-    expect(dashboardCampaign([finished, cycling, a, b], null, today)?.id).toBe(3)
+    expect(dashboardCampaign([finished, hike, a, b], null, today)?.id).toBe(3)
   })
   it('prefers the next goal’s campaign', () => {
     expect(dashboardCampaign([finished, a, b], goal({ campaign_id: 4 }), today)?.id).toBe(4)
   })
   it('is null without one', () => {
-    expect(dashboardCampaign([finished, cycling], null, today)).toBeNull()
+    expect(dashboardCampaign([finished, hike], null, today)).toBeNull()
   })
 })

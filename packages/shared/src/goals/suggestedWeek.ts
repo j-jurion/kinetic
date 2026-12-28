@@ -7,13 +7,14 @@
 
 import { formatDuration, parseDate } from '../format/format'
 import { campaignPeriod, campaignWeekStart, mainGoal } from './goals'
-import { campaignPhases, phaseOn, predictToday } from './campaignTools'
+import { campaignPhases, phaseOn, predictToday, raceSeconds as expectedRaceSeconds } from './campaignTools'
 import { methodFor } from './predictionMethods'
 import type { PredictionMethod } from './predictionMethods'
 import type { PhaseName } from './campaignTools'
 import { addDays, dayKey, fitnessSeries, formBand, startOfDay } from '../training/training'
 import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } from '../core/types'
 import { canSuggest, profileFor, RUNNING_PROFILE } from './profiles'
+import { HARD_SESSIONS } from './profiles/sessions'
 import type { SportProfile } from './profiles'
 import type { FitActivity, PaceSource } from './profiles/types'
 import type { SessionDone, SessionType, SuggestedSession } from './profiles/sessions'
@@ -61,10 +62,10 @@ export const MATCHING_TEXT = RUN_MATCHING_TEXT
 
 /**
  * Whether the week wants best efforts to take paces from: without a target time, a running goal
- * takes them from its predicted finish and a swim from its threshold pace.
+ * takes them from its predicted finish and a swim from its threshold pace. Rides go by heart rate.
  */
 export function needsEfforts(goal: Pick<Goal, 'kind' | 'sport' | 'distance_meters' | 'target_seconds'> | null): boolean {
-  return !!goal && !goal.target_seconds && canSuggest(goal)
+  return !!goal && !goal.target_seconds && !!profileFor(goal)?.usesEfforts
 }
 
 /** The profile a week or scheme is worded by: the main goal's, else running's. */
@@ -147,6 +148,8 @@ export interface SuggestOptions {
   excludedIds?: Set<number>
   /** Best efforts, for profiles that take paces from them (swimming's threshold pace). */
   efforts?: BestEffortRow[]
+  /** Maximum heart rate (training overview thresholds), for profiles that go by heart rate. */
+  maxHr?: number | null
   today?: Date
 }
 
@@ -176,7 +179,7 @@ export function suggestedWeek(
   if (period.state !== 'active') return null
   const profile = profileFor(main)
   if (!profile) {
-    return { kind: 'none', reason: 'Make a running or swimming race or PR over a distance the main goal to get suggested sessions for each week.' }
+    return { kind: 'none', reason: 'Make a running, cycling or swimming race or PR over a distance the main goal to get suggested sessions for each week.' }
   }
   const goal = main!
   const raceMeters = goal.distance_meters!
@@ -262,6 +265,9 @@ export function suggestedWeek(
     overreaching,
     tsb,
     raceSeconds,
+    expectedSeconds: expectedRaceSeconds(goal) ?? 0,
+    activities,
+    maxHr: options.maxHr ?? null,
     efforts: options.efforts ?? [],
     today,
   })
@@ -310,23 +316,26 @@ const sessionsOf = (run: Pick<TrainingActivity, 'kind' | 'intensity'>) =>
   KIND_SESSIONS[run.kind === 'race' && !EASY_INTENSITIES.has(run.intensity ?? '') ? 'race' : (run.intensity ?? '')]
 const EASY_SESSIONS: SessionType[] = ['easy', 'shakeout', 'recovery']
 
+const HARD_TYPES = [...HARD_SESSIONS]
+
 type MatchRun = Pick<TrainingActivity, 'id' | 'name' | 'date' | 'kind' | 'intensity'> & FitActivity
 
 /**
  * Which activity did which session: first those whose kind or intensity names a session (a
- * race, a tempo run), then the rest as a long or an easy session. An activity only does a
+ * race, a tempo run), then the rest as a hard session their heart rate shows (the profile's
+ * `shows`), or a long or an easy one. An activity only does a
  * session it fits (the profile's `fits`): far enough, and fast enough for a hard one. Those left
  * over are extra.
  */
 export function matchRuns(
-  sessions: Pick<SuggestedSession, 'type' | 'volume' | 'minVolume' | 'maxPace'>[],
+  sessions: Pick<SuggestedSession, 'type' | 'volume' | 'minVolume' | 'maxPace' | 'minHardSeconds'>[],
   runs: MatchRun[],
-  profile: Pick<SportProfile, 'fits' | 'volumeOf'> = RUNNING_PROFILE,
+  profile: Pick<SportProfile, 'fits' | 'shows' | 'volumeOf'> = RUNNING_PROFILE,
 ): { done: (SessionDone | null)[]; extra: SessionDone[] } {
   const done: (SessionDone | null)[] = sessions.map(() => null)
-  const take = (types: SessionType[], run: MatchRun): boolean => {
+  const take = (types: SessionType[], run: MatchRun, does: SportProfile['shows'] | SportProfile['fits'] = profile.fits): boolean => {
     for (const type of types) {
-      const i = sessions.findIndex((s, j) => s.type === type && !done[j] && profile.fits(s, run))
+      const i = sessions.findIndex((s, j) => s.type === type && !done[j] && does!(s, run))
       if (i >= 0) {
         done[i] = { id: run.id, name: run.name, date: run.date, volume: profile.volumeOf(run) }
         return true
@@ -338,7 +347,11 @@ export function matchRuns(
   // One named as hard that does not fit its session does not count as an easy one either.
   const named = runs.filter((run) => sessionsOf(run))
   const unmatched = new Set(named.filter((run) => !take(sessionsOf(run), run)).map((run) => run.id))
-  for (const run of runs) if (!sessionsOf(run) && !take(['long', ...EASY_SESSIONS], run)) unmatched.add(run.id)
+  for (const run of runs) {
+    if (sessionsOf(run)) continue
+    const shown = !!profile.shows && take(HARD_TYPES, run, profile.shows)
+    if (!shown && !take(['long', ...EASY_SESSIONS], run)) unmatched.add(run.id)
+  }
   const extra = runs
     .filter((run) => unmatched.has(run.id))
     .map((run) => ({ id: run.id, name: run.name, date: run.date, volume: profile.volumeOf(run) }))
@@ -352,6 +365,9 @@ export function paceSourceText(source: SuggestedWeek['paceSource'], main: Pick<G
   if (source === 'threshold') {
     return 'Paces from your threshold pace (critical swim speed), from your best 200 m and 400 m in the pool of the last 12 weeks; add a target time to the goal to train for that instead.'
   }
+  if (source === 'power') return 'Watts from your FTP, estimated from your best 20 minutes of the last 6 weeks.'
+  if (source === 'heart_rate') return 'Heart rates from your maximum heart rate; on a bike they say more than speed, which hills and wind change.'
+  if (source === 'effort') return 'Ride with a heart-rate monitor to get heart rates to ride at.'
   return 'Add a target time to the goal to get paces.'
 }
 
@@ -371,6 +387,7 @@ export function campaignSuggestedWeek(
   today = new Date(),
   choice: PredictionMethod | null = null,
   tanda = false,
+  maxHr: number | null = null,
 ): SuggestedWeek | NoSuggestions | null {
   const main = mainGoal(campaign.goals)
   // Only sports the predictions know (running) get a predicted finish to take paces from
@@ -383,6 +400,7 @@ export function campaignSuggestedWeek(
     today,
     scheme: campaign.scheme ?? null,
     efforts: efforts ?? [],
+    maxHr,
   })
 }
 

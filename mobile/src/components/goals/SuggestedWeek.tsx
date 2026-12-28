@@ -1,4 +1,4 @@
-// This week's suggested sessions, ticked off by the runs or swims done: on the campaign screen,
+// This week's suggested sessions, ticked off by the runs, rides or swims done: on the campaign screen,
 // and on the dashboard for the campaign running now.
 // The same as web/src/components/goals/SuggestedWeek.tsx.
 import { useMemo } from 'react'
@@ -35,9 +35,12 @@ const SESSION_ICONS: Record<SuggestedSession['type'], string> = {
   race: 'sports_score',
 }
 
+/** A sport's own icon for its easy sessions; running has them in SESSION_ICONS. */
+const EASY_ICONS: Record<string, string> = { swimming: 'pool', cycling: 'directions_bike' }
+
 /** A session's icon: the easy ones show the sport. */
 const sessionIcon = (type: SuggestedSession['type'], sport: string) =>
-  sport === 'swimming' && (type === 'easy' || type === 'shakeout') ? 'pool' : SESSION_ICONS[type]
+  ((type === 'easy' || type === 'shakeout') && EASY_ICONS[sport]) || SESSION_ICONS[type]
 
 const excludedOf = (campaign: CampaignDetail) => new Set(campaign.activities.filter((a) => a.excluded).map((a) => a.id))
 
@@ -75,7 +78,7 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
           <View style={{ flex: 1, gap: 2 }}>
             <T style={{ fontWeight: '600', textDecorationLine: s.done ? 'line-through' : 'none' }}>
               {s.title}
-              {/* The detail starts with the distance, except for hard sessions with a warm-up */}
+              {/* The detail starts with the distance or time, except for hard sessions with a warm-up */}
               {HARD_SESSIONS.has(s.type) ? ` · ${vol(s.volume)} in all` : ''}
             </T>
             <Caption>{s.detail}</Caption>
@@ -114,7 +117,7 @@ export function SuggestedWeekSection({ campaign }: { campaign: CampaignDetail })
   const tanda = useTandaEffect()
   const week = useMemo(() => {
     if (!overview || (wantsEfforts && !efforts && !effortsError)) return null
-    return campaignSuggestedWeek(campaign, overview.activities, efforts, excludedOf(campaign), undefined, choice, tanda)
+    return campaignSuggestedWeek(campaign, overview.activities, efforts, excludedOf(campaign), undefined, choice, tanda, overview.thresholds.max_hr)
   }, [overview, efforts, effortsError, wantsEfforts, campaign, choice, tanda])
 
   if (!week) return null
@@ -153,7 +156,7 @@ export function DashboardWeek({ campaigns, next }: { campaigns: Campaign[]; next
   const tanda = useTandaEffect()
   const week = useMemo(() => {
     if (!chosen || detail?.id !== chosen.id || !overview || (wantsEfforts && !efforts && !effortsError)) return null
-    return campaignSuggestedWeek(detail, overview.activities, efforts, excludedOf(detail), undefined, choice, tanda)
+    return campaignSuggestedWeek(detail, overview.activities, efforts, excludedOf(detail), undefined, choice, tanda, overview.thresholds.max_hr)
   }, [chosen, detail, overview, efforts, effortsError, wantsEfforts, choice, tanda])
 
   if (!chosen || !week || week.kind !== 'week') return null

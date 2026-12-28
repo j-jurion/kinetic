@@ -1,16 +1,18 @@
 // The sport profiles campaign suggestions can follow, and which one a goal leads to.
 
 import type { Goal } from '../../core/types'
+import { CYCLING_PROFILE } from './cycling'
 import { RUNNING_PROFILE } from './running'
 import { SWIMMING_PROFILE } from './swimming'
 import type { SportProfile } from './types'
 
 export type { SportProfile } from './types'
+export { CYCLING_PROFILE } from './cycling'
 export { RUNNING_PROFILE } from './running'
 export { SWIMMING_PROFILE } from './swimming'
 
 /** Every profile, one per sport family. */
-export const PROFILES: SportProfile[] = [RUNNING_PROFILE, SWIMMING_PROFILE]
+export const PROFILES: SportProfile[] = [RUNNING_PROFILE, SWIMMING_PROFILE, CYCLING_PROFILE]
 
 /** The profile a goal's sport follows, or null when there is none for it. */
 export function profileForSport(sport: string): SportProfile | null {

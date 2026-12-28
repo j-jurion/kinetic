@@ -262,6 +262,7 @@ export const RUNNING_PROFILE: SportProfile = {
   pastTense: 'ran',
   matchingText: RUN_MATCHING_TEXT,
   predicts: true,
+  usesEfforts: true,
   minWeekVolume: MIN_WEEK_METERS,
   minSessions: MIN_RUNS,
   maxSessions: MAX_RUNS,

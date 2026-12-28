@@ -201,8 +201,8 @@ describe('suggestSchemes', () => {
 
   it('suggests nothing without a running race goal or after the campaign', () => {
     expect(suggestSchemes({ ...CAMPAIGN, goals: [] }, null, runner.activities, { today: TODAY })).toBeNull()
-    const cycling = goal({ sport: 'cycling' })
-    expect(suggestSchemes({ ...CAMPAIGN, goals: [cycling] }, cycling, runner.activities, { today: TODAY })).toBeNull()
+    const hike = goal({ sport: 'hiking' })
+    expect(suggestSchemes({ ...CAMPAIGN, goals: [hike] }, hike, runner.activities, { today: TODAY })).toBeNull()
     expect(suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: day('2026-05-01') })).toBeNull()
   })
 
@@ -312,13 +312,13 @@ describe('suggestCampaignLength', () => {
   })
 
   it('ends on the date of a goal it cannot tune to: another sport, or no distance', () => {
-    for (const fields of [{ sport: 'cycling' }, { distance_meters: null }, { sport: 'swimming', distance_meters: null }]) {
+    for (const fields of [{ sport: 'hiking' }, { distance_meters: null }, { sport: 'swimming', distance_meters: null }]) {
       const s = suggestCampaignLength(race({ ...fields, date: '2026-07-25' }), [], { today: day('2026-01-07') })!
       expect(s.tailored).toBe(false)
       expect(weeksOf(s)).toEqual([8, 12, 16])
       expect(s.choices.map((c) => dayKey(c.end))).toEqual(['2026-07-25', '2026-07-25', '2026-07-25'])
       expect(s.choices.map((c) => dayKey(c.start))).toEqual(['2026-06-01', '2026-05-04', '2026-04-06'])
-      expect(s.reason).toMatch(/not a running or swimming race.* up to race day\.$/)
+      expect(s.reason).toMatch(/not a running, cycling or swimming race.* up to race day\.$/)
     }
   })
 
@@ -332,7 +332,7 @@ describe('suggestCampaignLength', () => {
   })
 
   it('never starts plain lengths before this week, nor offers any once the date has passed', () => {
-    const until = (date: string) => suggestCampaignLength(race({ sport: 'cycling', date }), [], { today: day('2026-01-07') })
+    const until = (date: string) => suggestCampaignLength(race({ sport: 'hiking', date }), [], { today: day('2026-01-07') })
     expect(weeksOf(until('2026-04-12')!)).toEqual([8, 12, 14])
     const close = until('2026-02-15')!
     expect(weeksOf(close)).toEqual([2, 4, 6])
