@@ -72,7 +72,8 @@ describe('the swimming profile', () => {
 
   it('peaks and lengthens the long swim with the race distance', () => {
     expect([balancedSwimPeak(1500), balancedSwimPeak(3800), balancedSwimPeak(10000), balancedSwimPeak(100)]).toEqual([11000, 15500, 28000, 8000])
-    expect(longSwimMeters(4000, 'Base', 1500)).toBe(1500)
+    expect(longSwimMeters(4000, 'Base', 1500)).toBe(1000)
+    expect(longSwimMeters(8000, 'Build', 1500)).toBe(2200)
     expect(longSwimMeters(20000, 'Peak', 3800)).toBe(3800)
     expect(longSwimMeters(30000, 'Peak', 10000)).toBe(8000)
   })
@@ -192,5 +193,54 @@ describe('swim wording for the screens', () => {
     expect(needsEfforts(goal({ target_seconds: 4000 }))).toBe(false)
     expect(needsEfforts(goal({ sport: 'cycling' }))).toBe(false)
     expect(needsEfforts(null)).toBe(false)
+  })
+})
+
+describe('a light swimmer: one or two swims of about 1000 m a week', () => {
+  /** About 1500 m a week in two swims of 1000 m and 500 m before `until`. */
+  function light(until: Date, weeks = 12): TrainingActivity[] {
+    const out: TrainingActivity[] = []
+    const from = addDays(until, -weeks * 7)
+    for (let i = 0; i < weeks * 7; i++) {
+      if (i % 7 === 2 || i % 7 === 5) {
+        const meters = i % 7 === 2 ? 1000 : 500
+        out.push(trainingActivity({ sport: 'swimming', date: iso(addDays(from, i)), distance_meters: meters, moving_seconds: meters * 1.5, load: 20 }))
+      }
+    }
+    return out
+  }
+
+  it('starts from what they swim, in swims they can do', () => {
+    const today = day('2026-01-07')
+    const w = asWeek(suggestedWeek(CAMPAIGN, goal({ distance_meters: 1900 }), light(today), { today }))
+    // 1500 m a week now: the shortest week is a 1000 m long swim and an 800 m technique swim
+    expect(w.plannedMeters).toBe(1800)
+    expect(w.sessions.map((s) => s.meters)).toEqual([1000, 800])
+  })
+
+  it('keeps every set within the long swim, with a short warm-up', () => {
+    const today = day('2026-03-04') // build
+    const w = asWeek(suggestedWeek(CAMPAIGN, goal({ distance_meters: 1900, target_seconds: 1900 * 1.4 }), light(today), { today }))
+    const long = w.sessions.find((s) => s.type === 'long')!
+    const set = w.sessions.find((s) => s.type === 'tempo')!
+    expect(set.detail).toMatch(/^200 m easy, then 6 × 100 m .* 100 m easy$/)
+    expect(set.meters).toBeLessThanOrEqual(long.meters)
+    expect(long.meters).toBeLessThanOrEqual(1500)
+  })
+
+  it('offers schemes that start near their week, not at a floor', () => {
+    const today = day('2026-01-05')
+    const s = suggestSchemes({ ...CAMPAIGN, goals: [goal({ distance_meters: 1900 })] }, goal({ distance_meters: 1900 }), light(today), { today })!
+    for (const x of s.schemes) expect(x.weeks[0].meters).toBeLessThan(2500)
+  })
+})
+
+describe('threshold pace from rest-heavy pool efforts', () => {
+  const today = day('2026-02-01')
+  it('is never more than 8 s/100 m behind the 400 m pace', () => {
+    // 200 m in 4:20 and 400 m in 9:36 (2:24 /100m): the formula says 2:38
+    expect(thresholdPace([effort(200, 260, day('2026-01-10')), effort(400, 576, day('2026-01-20'))], today)).toBe(152)
+    // Within the 8 s the formula stands: 2:16 against a 400 m pace of 2:12
+    expect(thresholdPace([effort(200, 256, day('2026-01-10')), effort(400, 528, day('2026-01-20'))], today)).toBe(136)
   })
 })
