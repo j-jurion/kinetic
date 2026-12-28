@@ -295,7 +295,7 @@ describe('suggestCampaignLength', () => {
     expect(usualCampaignWeeks(100000)).toEqual({ usual: 20, least: 16 })
   })
 
-  it('without a dated running race: three plain lengths from this week, and why', () => {
+  it('without a date: three plain lengths from this week, and why', () => {
     const none = suggestCampaignLength(null, runner.activities, { today: day('2026-01-07') })!
     expect(none.tailored).toBe(false)
     expect(weeksOf(none)).toEqual([8, 12, 16])
@@ -304,7 +304,29 @@ describe('suggestCampaignLength', () => {
     expect(dayKey(none.suggested.end)).toBe('2026-03-29')
     expect(none.reason).toBe('Pick a goal to tune the length to it.')
     expect(suggestCampaignLength(race({ date: null }), runner.activities, { today: TODAY })!.reason).toMatch(/has no date yet/)
-    expect(suggestCampaignLength(race({ sport: 'cycling' }), runner.activities, { today: TODAY })!.reason).toMatch(/not a running race/)
+  })
+
+  it('ends on the date of a goal it cannot tune to: another sport, or no distance', () => {
+    for (const fields of [{ sport: 'cycling' }, { sport: 'swimming' }, { distance_meters: null }]) {
+      const s = suggestCampaignLength(race({ ...fields, date: '2026-07-25' }), [], { today: day('2026-01-07') })!
+      expect(s.tailored).toBe(false)
+      expect(weeksOf(s)).toEqual([8, 12, 16])
+      expect(s.choices.map((c) => dayKey(c.end))).toEqual(['2026-07-25', '2026-07-25', '2026-07-25'])
+      expect(s.choices.map((c) => dayKey(c.start))).toEqual(['2026-06-01', '2026-05-04', '2026-04-06'])
+      expect(s.reason).toMatch(/not a running race.* up to race day\.$/)
+    }
+  })
+
+  it('never starts plain lengths before this week, nor offers any once the date has passed', () => {
+    const until = (date: string) => suggestCampaignLength(race({ sport: 'cycling', date }), [], { today: day('2026-01-07') })
+    expect(weeksOf(until('2026-04-12')!)).toEqual([8, 12, 14])
+    const close = until('2026-02-15')!
+    expect(weeksOf(close)).toEqual([2, 4, 6])
+    expect(close.choices.map((c) => c.label)).toEqual(['Sharp', 'Compact', 'Standard'])
+    expect(dayKey(close.suggested.start)).toBe('2026-01-05')
+    expect(close.reason).toMatch(/^Only 6 weeks left/)
+    expect(weeksOf(until('2026-01-07')!)).toEqual([1])
+    expect(until('2026-01-06')).toBeNull()
   })
 
   it('tunes the length to a PR with a deadline as to a race', () => {
