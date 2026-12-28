@@ -39,10 +39,21 @@ export function phaseRamp(
   return phase === 'Base' ? scheme.ramp : Math.max(0.03, scheme.ramp - 0.02)
 }
 
-/** Next week's distance from a level: up by the ramp, but not past the scheme's peak (a level above it holds). */
+/** Next week's volume from a level: up by the ramp, but not past the scheme's peak (a level above it holds). */
 export function rampedVolume(level: number, ramp: number, peak: number | null): number {
   if (peak === null) return level * (1 + ramp)
   return level >= peak ? level : Math.min(peak, level * (1 + ramp))
+}
+
+/**
+ * The weekly volume a scheme's build-up stops at, in the profile's unit; null when the scheme was
+ * chosen for a sport with another unit (the campaign's main goal changed since).
+ */
+export function schemePeak(
+  scheme: Pick<CampaignScheme, 'peak_weekly_meters' | 'peak_weekly_seconds'>,
+  profile: Pick<SportProfile, 'volumeUnit'> = RUNNING_PROFILE,
+): number | null {
+  return (profile.volumeUnit === 'seconds' ? scheme.peak_weekly_seconds : scheme.peak_weekly_meters) ?? null
 }
 
 /** How runs tick off sessions (see SportProfile.matchingText for other sports). */
@@ -60,9 +71,9 @@ export function needsEfforts(goal: Pick<Goal, 'kind' | 'sport' | 'distance_meter
 export const wordingProfile = (goal: Pick<Goal, 'sport' | 'distance_meters'> | null): SportProfile => profileFor(goal) ?? RUNNING_PROFILE
 
 /** "4.2 of ≈ 30 km": done against planned, the unit once when both share it. */
-export function progressText(doneMeters: number, plannedMeters: number, profile: Pick<SportProfile, 'volumeText'> = RUNNING_PROFILE): string {
-  const done = profile.volumeText(doneMeters)
-  const planned = profile.volumeText(plannedMeters)
+export function progressText(doneVolume: number, plannedVolume: number, profile: Pick<SportProfile, 'volumeText'> = RUNNING_PROFILE): string {
+  const done = profile.volumeText(doneVolume)
+  const planned = profile.volumeText(plannedVolume)
   const unit = planned.slice(planned.lastIndexOf(' '))
   return `${done.endsWith(unit) ? done.slice(0, -unit.length) : done} of ≈ ${planned}`
 }
@@ -74,12 +85,12 @@ export interface SuggestedWeek {
   start: Date
   end: Date
   phase: PhaseName
-  /** Planned distance this week: the sessions together. */
-  plannedMeters: number
-  /** Distance done this week so far, in the profile's sports. */
-  doneMeters: number
-  /** Average weekly distance of the HISTORY_WEEKS before. */
-  baselineMeters: number
+  /** Planned volume this week, in the profile's unit: the sessions together. */
+  plannedVolume: number
+  /** Volume done this week so far, in the profile's sports. */
+  doneVolume: number
+  /** Average weekly volume of the HISTORY_WEEKS before. */
+  baselineVolume: number
   sessions: SuggestedSession[]
   /** Activities this week that match no session. */
   extra: SessionDone[]
@@ -97,13 +108,13 @@ export interface NoSuggestions {
 
 // ── History ──────────────────────────────────────────────────────────────────
 
-/** Distance in the profile's sports and the days with such an activity, per week of the HISTORY_WEEKS before `start`. */
+/** Volume in the profile's sports and the days with such an activity, per week of the HISTORY_WEEKS before `start`. */
 export function volumeHistory(
   activities: TrainingActivity[],
   start: Date,
-  profile: Pick<SportProfile, 'sports'> = RUNNING_PROFILE,
-): { meters: number; days: number }[] {
-  const weeks = Array.from({ length: HISTORY_WEEKS }, () => ({ meters: 0, days: new Set<string>() }))
+  profile: Pick<SportProfile, 'sports' | 'volumeOf'> = RUNNING_PROFILE,
+): { volume: number; days: number }[] {
+  const weeks = Array.from({ length: HISTORY_WEEKS }, () => ({ volume: 0, days: new Set<string>() }))
   const from = addDays(start, -HISTORY_WEEKS * 7)
   for (const a of activities) {
     if (!profile.sports.has(a.sport)) continue
@@ -111,10 +122,10 @@ export function volumeHistory(
     if (!d || d < from || d >= start) continue
     const week = weeks[Math.floor((startOfDay(d).getTime() - from.getTime()) / (7 * 86400000))]
     if (!week) continue
-    week.meters += a.distance_meters || 0
+    week.volume += profile.volumeOf(a)
     week.days.add(dayKey(d))
   }
-  return weeks.map((w) => ({ meters: w.meters, days: w.days.size }))
+  return weeks.map((w) => ({ volume: w.volume, days: w.days.size }))
 }
 
 const average = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0)
@@ -130,7 +141,7 @@ function median(xs: number[]): number {
 export interface SuggestOptions {
   /** Race pace in seconds per km when the goal has no target, e.g. from the predicted finish. */
   predictedSeconds?: number | null
-  /** The campaign's chosen scheme: its runs, ramp, peak volume and hard sessions. */
+  /** The campaign's chosen scheme (left out when it is for another sport's volume): its runs, ramp, peak volume and hard sessions. */
   scheme?: CampaignScheme | null
   /** Activities taken out of the campaign: they do not tick a session off. */
   excludedIds?: Set<number>
@@ -143,7 +154,7 @@ export interface SuggestOptions {
  * The suggested sessions for the current week of a campaign, a week being 7 days from the
  * campaign's first day, following the profile of the main goal's sport:
  *
- * - The distance follows the phase: base weeks add the profile's base ramp and build weeks its
+ * - The volume follows the phase: base weeks add the profile's base ramp and build weeks its
  *   build ramp to the average of the HISTORY_WEEKS before (every few weeks lighter), peak weeks
  *   hold it, and taper weeks come down from the volume before the taper.
  * - The number of sessions is the usual number of days with one lately, within the profile's.
@@ -180,7 +191,8 @@ export function suggestedWeek(
   const raceDay = goal.date ? parseDate(goal.date) : null
   const raceWeek = raceDay ? raceDay >= start && raceDay < end : week === period.totalWeeks
   const notes: string[] = []
-  const scheme = options.scheme ?? null
+  const scheme = options.scheme && schemePeak(options.scheme, profile) !== null ? options.scheme : null
+  const schemeMost = scheme && schemePeak(scheme, profile)
 
   // Paces
   const raceSeconds = goal.target_seconds || options.predictedSeconds || null
@@ -188,11 +200,11 @@ export function suggestedWeek(
 
   // Volume
   const history = volumeHistory(activities, start, profile)
-  const baseline = average(history.map((w) => w.meters))
+  const baseline = average(history.map((w) => w.volume))
   let target: number
   if (phase.name === 'Taper') {
     const taperStart = campaignWeekStart(campaign, phase.firstWeek)
-    const before = average(volumeHistory(activities, taperStart, profile).map((w) => w.meters))
+    const before = average(volumeHistory(activities, taperStart, profile).map((w) => w.volume))
     const weeksToRace = period.totalWeeks - week
     const factors = profile.taperFactors
     const factor = factors[Math.min(weeksToRace, factors.length - 1)]
@@ -209,10 +221,10 @@ export function suggestedWeek(
         `A lighter week: every ${ordinalWeek(profile.lightWeekEvery)} week drops to ${Math.round(profile.lightWeekFactor * 100)}% to absorb the training.`,
       )
     } else {
-      target = rampedVolume(baseline, ramp, scheme?.peak_weekly_meters ?? null)
-      if (scheme && baseline >= scheme.peak_weekly_meters) {
+      target = rampedVolume(baseline, ramp, schemeMost)
+      if (schemeMost !== null && baseline >= schemeMost) {
         notes.push(`${phase.name}: hold the ${vol(baseline)} a week of the last ${HISTORY_WEEKS} weeks, at or above the peak of your scheme.`)
-      } else if (scheme && target >= scheme.peak_weekly_meters) {
+      } else if (schemeMost !== null && target >= schemeMost) {
         notes.push(`${phase.name}: ${vol(target)}, the peak of your scheme.`)
       } else {
         notes.push(`${phase.name}: ${Math.round(ramp * 100)}% more than the ${vol(baseline)} a week of the last ${HISTORY_WEEKS} weeks.`)
@@ -220,7 +232,7 @@ export function suggestedWeek(
     }
   }
   // The taper comes down on purpose; any other week starts from a minimum
-  const least = profile.minWeekMeters
+  const least = profile.minWeekVolume
   if (target < least && phase.name !== 'Taper') {
     if (baseline < least) notes.push(`Little ${profile.volumeWord} in the last ${HISTORY_WEEKS} weeks: start with ${vol(least)} and build from there.`)
     target = least
@@ -273,9 +285,9 @@ export function suggestedWeek(
     start,
     end,
     phase: phase.name,
-    plannedMeters: sessions.filter((s) => s.type !== 'race').reduce((s, x) => s + x.meters, 0),
-    doneMeters: thisWeek.reduce((s, a) => s + (a.distance_meters || 0), 0),
-    baselineMeters: baseline,
+    plannedVolume: sessions.filter((s) => s.type !== 'race').reduce((s, x) => s + x.volume, 0),
+    doneVolume: thisWeek.reduce((s, a) => s + profile.volumeOf(a), 0),
+    baselineVolume: baseline,
     sessions: sessions.map((s, i) => ({ ...s, done: done[i] })),
     extra,
     paceSource,
@@ -307,16 +319,16 @@ type MatchRun = Pick<TrainingActivity, 'id' | 'name' | 'date' | 'kind' | 'intens
  * over are extra.
  */
 export function matchRuns(
-  sessions: Pick<SuggestedSession, 'type' | 'meters' | 'minMeters' | 'maxPace'>[],
+  sessions: Pick<SuggestedSession, 'type' | 'volume' | 'minVolume' | 'maxPace'>[],
   runs: MatchRun[],
-  profile: Pick<SportProfile, 'fits'> = RUNNING_PROFILE,
+  profile: Pick<SportProfile, 'fits' | 'volumeOf'> = RUNNING_PROFILE,
 ): { done: (SessionDone | null)[]; extra: SessionDone[] } {
   const done: (SessionDone | null)[] = sessions.map(() => null)
   const take = (types: SessionType[], run: MatchRun): boolean => {
     for (const type of types) {
       const i = sessions.findIndex((s, j) => s.type === type && !done[j] && profile.fits(s, run))
       if (i >= 0) {
-        done[i] = { id: run.id, name: run.name, date: run.date, meters: run.distance_meters || 0 }
+        done[i] = { id: run.id, name: run.name, date: run.date, volume: profile.volumeOf(run) }
         return true
       }
     }
@@ -329,7 +341,7 @@ export function matchRuns(
   for (const run of runs) if (!sessionsOf(run) && !take(['long', ...EASY_SESSIONS], run)) unmatched.add(run.id)
   const extra = runs
     .filter((run) => unmatched.has(run.id))
-    .map((run) => ({ id: run.id, name: run.name, date: run.date, meters: run.distance_meters || 0 }))
+    .map((run) => ({ id: run.id, name: run.name, date: run.date, volume: profile.volumeOf(run) }))
   return { done, extra }
 }
 

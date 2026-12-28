@@ -17,7 +17,7 @@ export const SESSION_LABELS: Record<SessionType, string> = {
 /** Hard sessions, which want an easy day between them. */
 export const HARD_SESSIONS = new Set<SessionType>(['tempo', 'intervals', 'race_pace'])
 
-/** Share of a session's planned distance an activity must cover to tick it off. */
+/** Share of a session's planned volume an activity must cover to tick it off. */
 export const MATCH_SHARE: Record<SessionType, number> = {
   easy: 0.7,
   recovery: 0.7,
@@ -33,18 +33,18 @@ export interface SessionDone {
   id: number
   name: string
   date: string
-  meters: number
+  volume: number
 }
 
 export interface SuggestedSession {
   type: SessionType
   title: string
-  /** Planned distance, warm-up and cool-down included. */
-  meters: number
+  /** Planned volume (in the profile's unit), warm-up and cool-down included. */
+  volume: number
   /** What to do: "8 km at 5:20–5:50 /km". */
   detail: string
-  /** The least distance an activity needs to tick it off (MATCH_SHARE of `meters`). */
-  minMeters: number
+  /** The least volume an activity needs to tick it off (MATCH_SHARE of `volume`). */
+  minVolume: number
   /** For a hard session with paces, the slowest average pace that ticks it off (per the sport's pace distance). */
   maxPace: number | null
   /** The activity this week that did it, or null while still to do. */

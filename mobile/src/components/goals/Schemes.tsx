@@ -35,20 +35,20 @@ function useVerdictColor(): (v: ProjectionVerdict) => string {
 function WeekBars({ done, weeks, current, scale, profile }: { done: DoneWeek[]; weeks: SchemeWeek[]; current: number | null; scale: number; profile: SportProfile }) {
   const c = useColors()
   const vol = profile.volumeText
-  const most = Math.max(1, ...weeks.map((w) => w.meters))
+  const most = Math.max(1, ...weeks.map((w) => w.volume))
   const top = Math.max(most, scale)
   return (
     <View
       style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 48 }}
       accessible
-      accessibilityLabel={`Weekly distance over the ${done.length + weeks.length} weeks of the campaign${current ? `, now in week ${current}` : ''}, from ${vol(weeks[0]?.meters ?? 0)} now up to ${vol(most)}`}
+      accessibilityLabel={`Weekly ${profile.volumeNoun} over the ${done.length + weeks.length} weeks of the campaign${current ? `, now in week ${current}` : ''}, from ${vol(weeks[0]?.volume ?? 0)} now up to ${vol(most)}`}
     >
       {done.map((w) => (
         <View
           key={w.week}
           style={{
             flex: 1,
-            height: `${Math.max(6, (w.meters / top) * 100)}%`,
+            height: `${Math.max(6, (w.volume / top) * 100)}%`,
             backgroundColor: PHASE_COLORS[w.phase],
             opacity: 0.85,
             borderTopLeftRadius: 2,
@@ -61,7 +61,7 @@ function WeekBars({ done, weeks, current, scale, profile }: { done: DoneWeek[]; 
           key={w.week}
           style={{
             flex: 1,
-            height: `${Math.max(6, (w.meters / top) * 100)}%`,
+            height: `${Math.max(6, (w.volume / top) * 100)}%`,
             backgroundColor: PHASE_COLORS[w.phase],
             opacity: w.week === current ? 1 : w.light ? 0.45 : 0.85,
             borderTopLeftRadius: 2,
@@ -133,9 +133,9 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale,
       )}
       <WeekBars done={done} weeks={s.weeks} current={current} scale={scale} profile={profile} />
       <T style={{ fontSize: 13 }}>
-        {profile.sessionsText(s.scheme.runs_per_week)} a week · up to {profile.volumeText(s.peakMeters)} a week · {profile.longWord}s up to{' '}
+        {profile.sessionsText(s.scheme.runs_per_week)} a week · up to {profile.volumeText(s.peakVolume)} a week · {profile.longWord}s up to{' '}
         {profile.volumeText(s.longestRun)} · {hardText(s.scheme)} · up to {Math.round(s.scheme.ramp * 100)}% more a week ·{' '}
-        {profile.volumeText(s.totalMeters)} in total to {day}
+        {profile.volumeText(s.totalVolume)} in total to {day}
       </T>
       {s.notes.length > 0 && <T style={{ fontSize: 12, color: AMBER }}>{s.notes.join(' ')}</T>}
       {chosen ? (
@@ -203,10 +203,10 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   const target = main!.target_seconds
   const day = goalDayText(main)
   const { chosen } = suggestions
-  const following = !!campaign.scheme
+  const following = !!chosen
   const cards = schemeCards(suggestions)
   // The bars of all schemes on one scale, so their weekly distances compare
-  const scale = Math.max(1, ...[suggestions.done, ...cards.map((x) => x.weeks)].flat().map((w) => w.meters))
+  const scale = Math.max(1, ...[suggestions.done, ...cards.map((x) => x.weeks)].flat().map((w) => w.volume))
   const reachable = suggestions.schemes.some((x) => x.verdict === 'on_track')
   return (
     <>
@@ -216,7 +216,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         caption={
           chosen
             ? `The weekly suggestions follow ${chosen.label}: ${chosen.summary}. Pick another scheme below to change it.`
-            : `Played out week by week from your ${profile.volumeWord} lately (${profile.volumeText(suggestions.baselineMeters)} a week) to ${day}: a guide, not a promise.`
+            : `Played out week by week from your ${profile.volumeWord} lately (${profile.volumeText(suggestions.baselineVolume)} a week) to ${day}: a guide, not a promise.`
         }
       />
       {profile.predicts && picker}
@@ -250,7 +250,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}
         {suggestions.searched && `${SEARCH_TEXT} `}
         {profile.predicts && `${RANGE_TEXT} On track: at least a 75% chance of making the target. `}
-        Bars are the weekly distance, coloured by phase{suggestions.currentWeek !== null && '; the outlined one is this week'}{suggestions.done.length > 0 && `, those before it are what you ${profile.pastTense}`}.
+        Bars are the weekly {profile.volumeNoun}, coloured by phase{suggestions.currentWeek !== null && '; the outlined one is this week'}{suggestions.done.length > 0 && `, those before it are what you ${profile.pastTense}`}.
       </Caption>
     </>
   )

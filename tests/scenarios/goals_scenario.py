@@ -273,6 +273,12 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     assert detail["scheme"] == scheme and detail["name"] == "Road to Rotterdam Marathon", detail
     patch(f"/api/campaigns/{campaign['id']}", {"scheme": {**scheme, "key": "easy"}}, status=422)
     patch(f"/api/campaigns/{campaign['id']}", {"scheme": {**scheme, "ramp": 0.5}}, status=422)
+    # A scheme planned by time (cycling) peaks at seconds a week instead of metres, never both
+    timed = {**scheme, "peak_weekly_seconds": 27000}
+    patch(f"/api/campaigns/{campaign['id']}", {"scheme": timed}, status=422)
+    del timed["peak_weekly_meters"]
+    assert patch(f"/api/campaigns/{campaign['id']}", {"scheme": timed})["scheme"] == timed
+    patch(f"/api/campaigns/{campaign['id']}", {"scheme": scheme})
     patch(f"/api/campaigns/{campaign['id']}", {"name": "Spring"})
     assert client.get(f"/api/campaigns/{campaign['id']}").json()["scheme"] == scheme
     assert patch(f"/api/campaigns/{campaign['id']}", {"scheme": None})["scheme"] is None
