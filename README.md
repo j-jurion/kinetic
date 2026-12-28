@@ -20,6 +20,7 @@ Activity tracking web app: a React (Vite) frontend in `web/` on top of a FastAPI
 - Sport breakdown pie chart
 - Best efforts per distance per sport per year, with gold/silver/bronze medals and a gold medal
   marking the best effort of each year
+- Cycling power records: best 1, 5 and 20 minutes, 1 hour and normalized power, in watts and W/kg
 - Most elevation and longest activity rankings (top 10, with a full sortable table)
 - Badge icons next to activity names (explained in their tooltip): PRs
   (fastest ever at a distance), longest and most climbing per sport,
@@ -37,10 +38,11 @@ Activity tracking web app: a React (Vite) frontend in `web/` on top of a FastAPI
   (a run covering at least 70% of an easy run or 80% of a long run or hard session, hard ones
   faster than easy pace, grade-adjusted on hills); the dashboard (web and mobile) shows them
   for the campaign running now
+- Pace calculator: time, distance or pace (speed for cycling) from the other two, times over
+  other distances (as a race with VDOT for running, else at the same pace), training paces and even or negative splits;
+  filled in from a goal or best effort, and saved as a goal, if wanted
 - Race predictor, personal-record timeline, power curve and FTP; triathlon race breakdown
 - Friends management
-- Gear (shoes, bikes, other): total distance, wear towards a replacement distance, default gear
-  per sport, retiring and removing; see [Gear](#gear)
 - Dark / light mode toggle
 
 ### Training metrics
@@ -88,22 +90,6 @@ instead, many at once. FIT files are imported as they are; GPX and TCX files are
 a FIT file (`app/integrations/strava.py`) like Apple Watch workouts. As with Apple Health, a file is skipped
 when an activity of the same sport already starts within a minute of it, so importing an export
 again, or activities that also came in from Garmin, adds nothing.
-
-### Gear
-
-The **Gear** page lists shoes, bikes and other gear with their total distance (a starting
-distance plus their activities), use, and wear towards an optional replacement distance; gear can
-be added, edited, retired and removed (its activities stay, without gear). An activity has at most
-one piece of gear, picked on its page or in its edit dialog; new activities get the default gear
-of their sport (the one active piece of gear listing that sport). Garmin's FIT files do not
-record gear, so it comes from:
-
-- **Strava exports**: `shoes.csv` and `bikes.csv` add the gear with brand, model and default
-  sports, and the *Activity Gear* column of `activities.csv` gives each activity its gear, also an
-  activity already imported from Garmin that the file duplicates (if it has no gear yet).
-- **Garmin Connect**: every sync copies the account's gear and which activities use it
-  (`app/training/gear.py`). Gear already in Kinetic keeps your edits, and activities that have gear keep
-  it, except the ones the sync just imported.
 
 ## Setup
 

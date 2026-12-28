@@ -6,7 +6,7 @@ import type { ImportProgress, ImportSummary } from '@kinetic/shared/imports/stra
 import { useNotify } from '../Notify'
 import { Button, Caption, Card, CardTitle, ErrorNote, Stat, StatGrid, T, useColors } from '../ui'
 import { DateField } from '../DateField'
-import { activitiesFromFiles, importStravaActivities, importStravaGear, openStravaZip, type PickedFile } from '../../lib/stravaExport'
+import { activitiesFromFiles, importStravaActivities, openStravaZip, type PickedFile } from '../../lib/stravaExport'
 
 type Source = { kind: 'zip'; file: PickedFile } | { kind: 'files'; files: PickedFile[] }
 
@@ -70,8 +70,6 @@ export function StravaSection() {
         const zip = await openStravaZip(source.file.uri)
         close = zip.close
         activities = zip.activities
-        // The shoes and bikes first, so the activities find their gear with its details
-        if (activities.length) await importStravaGear(zip.gear)
       } else activities = activitiesFromFiles(source.files)
       if (!activities.length) throw new Error('No .fit, .gpx or .tcx files chosen')
       const result = await importStravaActivities(activities, { range, onProgress: setProgress, signal: controller.signal })

@@ -3,12 +3,89 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-28
+
+### Added
+- Swims keep whether they were in a pool or open water, and the pool's length, from the watch's file; swims imported before are filled in, and the place can be corrected by hand ([#131](https://github.com/j-jurion/kinetic/pull/131))
+- Swim races and PRs get campaign suggestions: weekly swims with paces per 100 m from the target or your threshold pace, schemes and a suggested length ([#132](https://github.com/j-jurion/kinetic/pull/132))
+- Swim campaigns read as swims on web and mobile: swims and long swims in metres, how swims tick off sessions, and no finish projections or prediction methods where swimming has none ([#133](https://github.com/j-jurion/kinetic/pull/133))
+
+### Changed
+- Campaign suggestions read their running rules from a sport profile, so other sports can follow; nothing changes for running ([#129](https://github.com/j-jurion/kinetic/pull/129))
+- A campaign's taper follows how long the main race takes, not its distance: over 2½ hours 3 weeks, over 75 minutes 2, shorter 1 ([#130](https://github.com/j-jurion/kinetic/pull/130))
+- Swim campaigns fit swimmers who swim a little: weeks from 1800 m, sets sized to the week, and a steadier threshold pace ([#134](https://github.com/j-jurion/kinetic/pull/134))
+
+### Fixed
+- The lengths proposed for a new campaign now end on your A goal's date for every sport, instead of starting this week when the goal is not a run over a distance ([#153](https://github.com/j-jurion/kinetic/pull/153))
+
+## 2026-12-27
+
+### Added
+- Cycling power records on the Best Efforts page: your best 1, 5 and 20 minutes, 1 hour and normalized power, in watts and W/kg, each with a ranking of all your rides ([#147](https://github.com/j-jurion/kinetic/pull/147))
+- Click a best effort on an activity's page, on web or mobile, to open the list of all your attempts at that distance ([#150](https://github.com/j-jurion/kinetic/pull/150))
+
+### Changed
+- Importing activities takes nearly half the computing time, because each activity file is now read once instead of twice ([#152](https://github.com/j-jurion/kinetic/pull/152))
+
+### Fixed
+- Paces and times are rounded to the nearest second everywhere instead of cutting off the decimals, so a pace of 4:11.8 shows as 4:12 ([#151](https://github.com/j-jurion/kinetic/pull/151))
+- Distances in kilometres that fall exactly halfway now round up: 1005 m shows as 1.01 km ([#151](https://github.com/j-jurion/kinetic/pull/151))
+
+## 2026-12-26
+
+### Added
+- A pace calculator on web and mobile, under Plan: get your time, distance or pace from the other two for running, cycling and swimming, with times over other distances and splits ([#148](https://github.com/j-jurion/kinetic/pull/148))
+- A calculation on the web is kept in the page's address, so you can bookmark or share it ([#148](https://github.com/j-jurion/kinetic/pull/148))
+- For runs of 3 to 50 km, the pace calculator's times over other distances are what you could race there, slowing down as they get longer, with training paces to match ([#149](https://github.com/j-jurion/kinetic/pull/149))
+- Fill in the pace calculator from an upcoming goal or a best effort, and set its result as a goal ([#149](https://github.com/j-jurion/kinetic/pull/149))
+
+## 2026-12-24
+
+### Added
+- A "Virtual cycling" filter on the map, apart from cycling and off by default, so virtual rides no longer show up among the roads you really rode ([#144](https://github.com/j-jurion/kinetic/pull/144))
+- Virtual and indoor rides have their own icon, colour and label; they still count as cycling in your totals, training load and best efforts ([#144](https://github.com/j-jurion/kinetic/pull/144))
+
+### Changed
+- The bars on a campaign's plan cards show every week and phase of the campaign, with the finished weeks as you ran them ([#145](https://github.com/j-jurion/kinetic/pull/145))
+- The current week is outlined in the bars on a campaign's plan cards, instead of a grey line before it ([#146](https://github.com/j-jurion/kinetic/pull/146))
+
+### Fixed
+- The plan you follow is no longer shown twice on the campaign page ([#145](https://github.com/j-jurion/kinetic/pull/145))
+
+## 2026-12-14
+
+### Added
+- "Analyse now" on the mobile Sync screen, under a new Analysis heading, always available; activities that could not be analysed stay listed and open their page ([#141](https://github.com/j-jurion/kinetic/pull/141))
+- The activity calendar on the mobile dashboard, with goals and training campaigns; tap a day to see its activities and goals ([#142](https://github.com/j-jurion/kinetic/pull/142))
+- A switch on the mobile calendar to show or hide the training campaigns, remembered on your phone ([#142](https://github.com/j-jurion/kinetic/pull/142))
+- A period filter on the mobile map: all time, the last 30 days or 12 months, this year, last year or your own dates ([#143](https://github.com/j-jurion/kinetic/pull/143))
+- A heatmap on the mobile map, with brighter roads where you went more often; tap a road for its activities ([#143](https://github.com/j-jurion/kinetic/pull/143))
+
+### Changed
+- The mobile dashboard's week numbers, next goal, this week's sessions and calendar sit under one "This week" heading ([#142](https://github.com/j-jurion/kinetic/pull/142))
+
+### Removed
+- Recent activities and latest records on the mobile dashboard ([#142](https://github.com/j-jurion/kinetic/pull/142))
+
+## 2026-12-11
+
+### Added
+- An activity calendar on the dashboard: the current month with a sport-coloured icon for each activity on its day, the month's totals, and arrows to look back at earlier months ([#137](https://github.com/j-jurion/kinetic/pull/137))
+- Goals and training campaigns in the dashboard calendar: goals flagged on their date in their priority's colour, campaigns as bars along the days they run ([#137](https://github.com/j-jurion/kinetic/pull/137))
+- A switch on the dashboard calendar to show or hide the training campaigns, remembered in your browser ([#139](https://github.com/j-jurion/kinetic/pull/139))
+
+### Changed
+- Friends of a multisport event are added and removed on the main activity only, and go to all its legs; the legs show them without editing ([#135](https://github.com/j-jurion/kinetic/pull/135))
+- The dashboard's week numbers, next goal, this week's sessions and calendar sit under one "This week" heading ([#138](https://github.com/j-jurion/kinetic/pull/138))
+- Multisport bar charts and route maps show each leg in its sport's activity colour, and a second run or ride keeps the same colour as the first ([#140](https://github.com/j-jurion/kinetic/pull/140))
+
+### Removed
+- Gear: the Gear pages, the gear picker and card on activities, and gear import from Strava and Garmin; existing gear is deleted from the database ([#136](https://github.com/j-jurion/kinetic/pull/136))
+- Recent activities and latest records on the web dashboard ([#138](https://github.com/j-jurion/kinetic/pull/138))
+
 ## 2026-12-10
 
 ### Added
-- Swim campaigns read as swims on web and mobile: swims and long swims in metres, how swims tick off sessions, and no finish projections or prediction methods where swimming has none ([#133](https://github.com/j-jurion/kinetic/pull/133))
-- Swim races and PRs get campaign suggestions: weekly swims with paces per 100 m from the target or your threshold pace, schemes and a suggested length ([#132](https://github.com/j-jurion/kinetic/pull/132))
-- Swims keep whether they were in a pool or open water, and the pool's length, from the watch's file; swims imported before are filled in, and the place can be corrected by hand ([#131](https://github.com/j-jurion/kinetic/pull/131))
 - A race goal at a proposed distance suggests target times from your best effort there ([#127](https://github.com/j-jurion/kinetic/pull/127))
 - Training schemes on the campaign page, each played out week by week and projected to race day ([#112](https://github.com/j-jurion/kinetic/pull/112))
 - Race predictions switch between Personal Riegel, VDOT and Marathon volume (Tanda), with an optional Tanda effect and a 52-week prediction chart on Best Efforts ([#117](https://github.com/j-jurion/kinetic/pull/117))
@@ -20,9 +97,6 @@ Each entry links to its pull request.
 - `docs/prediction-models.md` on the prediction and scheme models ([#117](https://github.com/j-jurion/kinetic/pull/117))
 
 ### Changed
-- Swim campaigns fit swimmers who swim a little: weeks from 1800 m, sets sized to the week, and a steadier threshold pace ([#134](https://github.com/j-jurion/kinetic/pull/134))
-- A campaign's taper follows how long the main race takes, not its distance: over 2½ hours 3 weeks, over 75 minutes 2, shorter 1 ([#130](https://github.com/j-jurion/kinetic/pull/130))
-- Campaign suggestions read their running rules from a sport profile, so other sports can follow; nothing changes for running ([#129](https://github.com/j-jurion/kinetic/pull/129))
 - The backend code in `app/`, the shared web and mobile code in `packages/shared/src/` and the tests are grouped into folders by area; the `python -m app.…` maintenance commands have new paths (see DEPLOYMENT.md) ([#124](https://github.com/j-jurion/kinetic/pull/124))
 - The schemes are Steady, Committed and Ambitious, found by a search over build-ups within safety limits ([#117](https://github.com/j-jurion/kinetic/pull/117))
 - Every campaign trains for exactly one A goal: it starts from that goal, and B and C goals are added on its page ([#117](https://github.com/j-jurion/kinetic/pull/117))

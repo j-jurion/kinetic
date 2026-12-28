@@ -22,8 +22,6 @@ export interface StravaFileInfo {
   title?: string
   type?: string
   description?: string
-  /** The name of the gear used ("Activity Gear"). */
-  gear?: string
   /** Start time (epoch ms) from the "Activity Date" column, when it could be read. */
   startMs?: number
 }
@@ -107,7 +105,6 @@ export function readActivitiesCsv(text: string): ActivitiesCsv {
   const type = column('activity type')
   const description = column('activity description')
   const date = column('activity date')
-  const gear = column('activity gear')
   if (file < 0) return byFile
   for (const row of rows) {
     const path = row[file]?.trim()
@@ -116,50 +113,10 @@ export function readActivitiesCsv(text: string): ActivitiesCsv {
       title: row[title]?.trim() || undefined,
       type: row[type]?.trim() || undefined,
       description: row[description]?.trim() || undefined,
-      gear: (gear >= 0 && row[gear]?.trim()) || undefined,
       startMs: parseStravaDate(row[date]),
     })
   }
   return byFile
-}
-
-/** A piece of gear from the export's shoes.csv or bikes.csv (POST /gear/import-strava). */
-export interface StravaGear {
-  name: string
-  kind: 'shoes' | 'bike'
-  brand?: string
-  model?: string
-  /** Strava activity types it is the default gear for. */
-  sport_types: string[]
-}
-
-export const isGearCsv = (path: string) => /(^|\/)(shoes|bikes)\.csv$/i.test(path)
-
-/**
- * The gear in shoes.csv or bikes.csv. Its name is the one activities.csv uses: the nickname,
- * or else brand and model.
- */
-export function readGearCsv(text: string, path: string): StravaGear[] {
-  const kind = /bikes\.csv$/i.test(path) ? 'bike' : 'shoes'
-  const prefix = kind === 'bike' ? 'bike' : 'shoe'
-  const [header, ...rows] = parseCsv(text.replace(/^\uFEFF/, ''))
-  if (!header) return []
-  const column = (name: string) => header.findIndex((h) => h.trim().toLowerCase() === `${prefix} ${name}`)
-  const [name, brand, model, sports] = ['name', 'brand', 'model', 'default sport types'].map(column)
-  const gear: StravaGear[] = []
-  for (const row of rows) {
-    const cell = (i: number) => (i >= 0 ? row[i]?.trim() ?? '' : '')
-    const title = cell(name) || [cell(brand), cell(model)].filter(Boolean).join(' ')
-    if (!title) continue
-    gear.push({
-      name: title,
-      kind,
-      brand: cell(brand) || undefined,
-      model: cell(model) || undefined,
-      sport_types: cell(sports).split(',').map((s) => s.trim()).filter(Boolean),
-    })
-  }
-  return gear
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']

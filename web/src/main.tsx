@@ -17,10 +17,9 @@ import { BestEffortsPage } from './pages/BestEfforts'
 import { TopActivitiesPage } from './pages/TopActivities'
 import { FriendsPage } from './pages/Friends'
 import { FriendDetailPage } from './pages/FriendDetail'
-import { GearPage } from './pages/Gear'
-import { GearDetailPage } from './pages/GearDetail'
 import { SyncPage } from './pages/Sync'
 import { GoalsPage } from './pages/Goals'
+import { PaceCalculatorPage } from './pages/PaceCalculator'
 import { PageLoading } from './components/PageLoading'
 import { reloadIfStale, reloadOnFailedPreload } from './lib/staleVersion'
 
@@ -54,6 +53,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/goals" element={<GoalsPage />} />
                 <Route path="/goals/:id" element={<Suspense fallback={<PageLoading />}><GoalPage /></Suspense>} />
                 <Route path="/campaigns/:id" element={<Suspense fallback={<PageLoading />}><CampaignPage /></Suspense>} />
+                <Route path="/pace-calculator" element={<PaceCalculatorPage />} />
                 <Route path="/map" element={<MapPage />} />
                 <Route path="/graphs" element={<Suspense fallback={<PageLoading />}><GraphsPage /></Suspense>} />
                 <Route path="/training" element={<Suspense fallback={<PageLoading />}><TrainingPage /></Suspense>} />
@@ -63,8 +63,6 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="/best-efforts/:distance" element={<Suspense fallback={<PageLoading />}><BestEffortDistancePage /></Suspense>} />
                 <Route path="/friends" element={<FriendsPage />} />
                 <Route path="/friends/:id" element={<FriendDetailPage />} />
-                <Route path="/gear" element={<GearPage />} />
-                <Route path="/gear/:id" element={<GearDetailPage />} />
                 <Route path="/sync" element={<SyncPage />} />
                 <Route path="*" element={<div className="text-grey-6 q-mt-xl">Page not found.</div>} />
               </Route>

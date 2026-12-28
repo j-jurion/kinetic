@@ -25,7 +25,7 @@ from app.accounts.token_crypto import TokenKeyError, cipher, read_encrypted, wri
 from app.core.database import engine, require_id
 from app.core.errors import UserError, public_message
 from app.core.formatting import format_date
-from app.core.models import Activity
+from app.core.models import Activity, SportType
 from app.core.ownership import UserSession as Session
 from app.core.ownership import current_owner
 from app.fit.fit_parser import parse_fit_file
@@ -157,15 +157,12 @@ def import_fit_bytes(
     fit_bytes: bytes,
     garmin_activity_id: int | None = None,
     name: str | None = None,
-    gear: str | None = None,
+    virtual: bool = False,
 ) -> int:
     """Write FIT bytes to uploads/, import them with any multisport legs and return the id.
 
-    ``gear`` names the activity's gear (added when missing); without it the activity and its
-    legs get the default gear of their sport.
+    ``virtual`` marks a ride the source calls virtual, for files that do not say so themselves.
     """
-    from app.training.gear import apply_default_gear, set_activity_gear
-
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     fit_path = UPLOAD_DIR / f"{uuid.uuid4().hex}.fit"
     fit_path.write_bytes(fit_bytes)
@@ -178,6 +175,8 @@ def import_fit_bytes(
 
     if name:
         activity.name = name
+    if virtual and activity.sport == SportType.cycling:
+        activity.is_virtual = True
 
     # One transaction for the activity, its multisport legs, laps and best efforts: a
     # failure part way leaves nothing behind, so the next sync simply tries again.
@@ -196,14 +195,12 @@ def import_fit_bytes(
                 session.add(be)
 
             imported = [parent_id]
-            child_activities = []
             for child, child_laps, child_bes, *_ in children:
                 child.parent_id = parent_id
                 session.add(child)
                 session.flush()
                 child_id = require_id(child.id)
                 imported.append(child_id)
-                child_activities.append(child)
                 for lap in child_laps:
                     lap.activity_id = child_id
                     session.add(lap)
@@ -211,8 +208,6 @@ def import_fit_bytes(
                     be.activity_id = child_id
                     session.add(be)
 
-            set_activity_gear(session, activity, gear)
-            apply_default_gear(session, [activity, *child_activities])
             session.commit()
     except Exception:
         fit_path.unlink(missing_ok=True)
@@ -381,7 +376,6 @@ def _sync(
             return garmin.download_activity(garmin_id, dl_fmt=fmt)
 
     existing = _existing_garmin_ids()
-    fresh: set[int] = set()
     imported = 0
     skipped = 0
     errors: list[str] = []
@@ -430,9 +424,14 @@ def _sync(
                     continue
                 fit_bytes = zf.read(fit_names[0])
 
-            import_fit_bytes(fit_bytes, garmin_activity_id=garmin_id, name=act_name)
+            type_key = str((act.get("activityType") or {}).get("typeKey") or "")
+            import_fit_bytes(
+                fit_bytes,
+                garmin_activity_id=garmin_id,
+                name=act_name,
+                virtual="virtual" in type_key,
+            )
             existing.add(garmin_id)
-            fresh.add(garmin_id)
             imported += 1
         except IntegrityError as exc:
             if garmin_id in _existing_garmin_ids():
@@ -447,23 +446,6 @@ def _sync(
                 exc, "could not be imported", f"Failed to import garmin activity {garmin_id}"
             )
             errors.append(f"{act_name}: {message}")
-
-    # Gear is not in the FIT files: copy it, and which activities use it, from Garmin Connect
-    _cb("Fetching gear from Garmin Connect…")
-    try:
-        from app.training.gear import sync_garmin_gear
-
-        gear = sync_garmin_gear(
-            garmin,
-            pause=DOWNLOAD_PAUSE_SECONDS if downloaded_any else 0,
-            fresh=frozenset(fresh),
-        )
-        if gear["gear"] or gear["activities"]:
-            _cb(f"Gear: {gear['gear']} added, {gear['activities']} activities linked.")
-    except GarminConnectAuthenticationError as exc:
-        logger.warning("Garmin rejected the gear request: {}", exc)
-    except Exception as exc:
-        logger.warning("Copying the Garmin gear failed: {}", exc)
 
     # Garmin may have refreshed the tokens during the sync; keep the latest ones
     try:

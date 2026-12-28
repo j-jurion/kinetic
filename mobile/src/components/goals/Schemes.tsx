@@ -5,8 +5,8 @@ import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { formatTimeInput } from '@kinetic/shared/format/time'
 import { effortSport, PHASE_COLORS } from '@kinetic/shared/goals/campaignTools'
-import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, hardText, sameScheme, SCHEME_COLORS, schemeText, suggestSchemes } from '@kinetic/shared/goals/campaignSchemes'
-import type { SchemeWeek, SuggestedScheme } from '@kinetic/shared/goals/campaignSchemes'
+import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, hardText, SCHEME_COLORS, schemeCards, schemeText, suggestSchemes } from '@kinetic/shared/goals/campaignSchemes'
+import type { DoneWeek, SchemeWeek, SuggestedScheme } from '@kinetic/shared/goals/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/goals/fitnessProjection'
 import type { ProjectionVerdict } from '@kinetic/shared/goals/fitnessProjection'
 import { goalDayText, mainGoal } from '@kinetic/shared/goals/goals'
@@ -28,10 +28,12 @@ function useVerdictColor(): (v: ProjectionVerdict) => string {
 }
 
 /**
- * The weekly distance of a scheme as bars, coloured by phase, against `scale` (the biggest week
- * of the schemes shown side by side), so a heavier scheme has taller bars.
+ * The weekly distance over the whole campaign as bars, coloured by phase: the finished weeks as
+ * they were run, then the scheme's, with the current week outlined. Against `scale` (the biggest week of the schemes
+ * shown side by side), so a heavier scheme has taller bars.
  */
-function WeekBars({ weeks, scale, profile }: { weeks: SchemeWeek[]; scale: number; profile: SportProfile }) {
+function WeekBars({ done, weeks, current, scale, profile }: { done: DoneWeek[]; weeks: SchemeWeek[]; current: number | null; scale: number; profile: SportProfile }) {
+  const c = useColors()
   const vol = profile.volumeText
   const most = Math.max(1, ...weeks.map((w) => w.meters))
   const top = Math.max(most, scale)
@@ -39,8 +41,21 @@ function WeekBars({ weeks, scale, profile }: { weeks: SchemeWeek[]; scale: numbe
     <View
       style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 48 }}
       accessible
-      accessibilityLabel={`Weekly distance from ${vol(weeks[0]?.meters ?? 0)} up to ${vol(most)}`}
+      accessibilityLabel={`Weekly distance over the ${done.length + weeks.length} weeks of the campaign${current ? `, now in week ${current}` : ''}, from ${vol(weeks[0]?.meters ?? 0)} now up to ${vol(most)}`}
     >
+      {done.map((w) => (
+        <View
+          key={w.week}
+          style={{
+            flex: 1,
+            height: `${Math.max(6, (w.meters / top) * 100)}%`,
+            backgroundColor: PHASE_COLORS[w.phase],
+            opacity: 0.85,
+            borderTopLeftRadius: 2,
+            borderTopRightRadius: 2,
+          }}
+        />
+      ))}
       {weeks.map((w) => (
         <View
           key={w.week}
@@ -48,9 +63,10 @@ function WeekBars({ weeks, scale, profile }: { weeks: SchemeWeek[]; scale: numbe
             flex: 1,
             height: `${Math.max(6, (w.meters / top) * 100)}%`,
             backgroundColor: PHASE_COLORS[w.phase],
-            opacity: w.light ? 0.45 : 0.85,
+            opacity: w.week === current ? 1 : w.light ? 0.45 : 0.85,
             borderTopLeftRadius: 2,
             borderTopRightRadius: 2,
+            ...(w.week === current ? { borderWidth: 2, borderColor: c.text } : {}),
           }}
         />
       ))}
@@ -59,7 +75,7 @@ function WeekBars({ weeks, scale, profile }: { weeks: SchemeWeek[]; scale: numbe
 }
 
 /** One scheme: its projection against the target, its weeks and what it asks. */
-function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale, day, profile }: {
+function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale, day, done, current, profile }: {
   s: SuggestedScheme
   /** Words the card by sport. */
   profile: SportProfile
@@ -73,8 +89,12 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale,
   onChoose?: () => void
   /** Stop following this scheme (shown on the chosen one). */
   onStop?: () => void
-  /** The biggest week of the schemes shown, for the bars. */
+  /** The biggest week of the campaign and the schemes shown, for the bars. */
   scale: number
+  /** The campaign's finished weeks, before the scheme's. */
+  done: DoneWeek[]
+  /** The campaign week it is now, or null before the campaign starts. */
+  current: number | null
 }) {
   const c = useColors()
   const verdictColor = useVerdictColor()
@@ -111,7 +131,7 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale,
       ) : (
         <Caption>{profile.predicts ? 'No finish time projected with this method.' : `No finish times are projected for ${profile.volumeWord}.`}</Caption>
       )}
-      <WeekBars weeks={s.weeks} scale={scale} profile={profile} />
+      <WeekBars done={done} weeks={s.weeks} current={current} scale={scale} profile={profile} />
       <T style={{ fontSize: 13 }}>
         {profile.sessionsText(s.scheme.runs_per_week)} a week · up to {profile.volumeText(s.peakMeters)} a week · {profile.longWord}s up to{' '}
         {profile.volumeText(s.longestRun)} · {hardText(s.scheme)} · up to {Math.round(s.scheme.ramp * 100)}% more a week ·{' '}
@@ -182,13 +202,11 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
 
   const target = main!.target_seconds
   const day = goalDayText(main)
-  // The bars of all schemes on one scale, so their weekly distances compare
-  const scale = Math.max(1, ...(suggestions?.schemes ?? []).flatMap((x) => x.weeks.map((w) => w.meters)))
   const { chosen } = suggestions
-  // The three suggestions; the chosen scheme in front when it is none of them (played out anew)
   const following = !!campaign.scheme
-  const matched = suggestions.schemes.some((x) => sameScheme(x.scheme, campaign.scheme))
-  const cards = chosen && !matched ? [chosen, ...suggestions.schemes] : suggestions.schemes
+  const cards = schemeCards(suggestions)
+  // The bars of all schemes on one scale, so their weekly distances compare
+  const scale = Math.max(1, ...[suggestions.done, ...cards.map((x) => x.weeks)].flat().map((w) => w.meters))
   const reachable = suggestions.schemes.some((x) => x.verdict === 'on_track')
   return (
     <>
@@ -208,12 +226,12 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
           {suggestions.realisticSeconds ? ` A realistic target for this campaign is about ${formatTimeInput(Math.round(suggestions.realisticSeconds))}.` : ''}
         </T>
       )}
-      {cards.map((x, i) => {
-        const isChosen = x === chosen || sameScheme(x.scheme, campaign.scheme)
+      {cards.map((x) => {
+        const isChosen = x === chosen
         return (
           <SchemeCard
             day={day}
-            key={`${x.scheme.key}-${i}`}
+            key={x.scheme.key}
             s={x}
             target={target}
             chosen={isChosen}
@@ -223,6 +241,8 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
             onStop={() => save(null)}
             scale={scale}
             profile={profile}
+            done={suggestions.done}
+            current={suggestions.currentWeek}
           />
         )
       })}
@@ -230,7 +250,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
         {suggestions.calibration ? `${calibrationText(suggestions.calibration)} ` : ''}
         {suggestions.searched && `${SEARCH_TEXT} `}
         {profile.predicts && `${RANGE_TEXT} On track: at least a 75% chance of making the target. `}
-        Bars are the weekly distance, coloured by phase.
+        Bars are the weekly distance, coloured by phase{suggestions.currentWeek !== null && '; the outlined one is this week'}{suggestions.done.length > 0 && `, those before it are what you ${profile.pastTense}`}.
       </Caption>
     </>
   )

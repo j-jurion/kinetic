@@ -64,6 +64,8 @@ interface GoalDialogProps {
   campaignSport?: string | null
   /** Campaigns a B or C goal may join (those whose period holds its date are offered). */
   campaigns?: Campaign[]
+  /** Values a new goal starts with; keep the object the same between renders, a new one resets the form. */
+  draft?: Partial<GoalForm>
   onClose: () => void
   onSaved: (goal: Goal) => void
 }
@@ -101,14 +103,14 @@ function useRecords(active: boolean, sport: string): Records | null {
 }
 
 /** Set or edit a goal: a race in a target time, or a new best effort. */
-export function GoalDialog({ open, goal, campaignId = null, campaignSport = null, campaigns, onClose, onSaved }: GoalDialogProps) {
+export function GoalDialog({ open, goal, campaignId = null, campaignSport = null, campaigns, draft, onClose, onSaved }: GoalDialogProps) {
   const notify = useNotify()
   const [form, setForm] = useState<GoalForm>(goalForm(null))
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (open) setForm(goalForm(goal, campaignId, campaignSport))
-  }, [open, goal, campaignId, campaignSport])
+    if (open) setForm({ ...goalForm(goal, campaignId, campaignSport), ...(goal ? {} : draft) })
+  }, [open, goal, campaignId, campaignSport, draft])
 
   // A new distance or sport makes a pace mean another time: the exact time behind it goes
   const set = <K extends keyof GoalForm>(key: K, value: GoalForm[K]) =>

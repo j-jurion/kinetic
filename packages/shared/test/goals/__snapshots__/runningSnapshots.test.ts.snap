@@ -820,6 +820,8 @@ exports[`running suggestions stay as they are > schemes: 5 km with target 1`] = 
       },
     ],
   },
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": null,
   "schemes": [
@@ -1362,6 +1364,8 @@ exports[`running suggestions stay as they are > schemes: 5 km with target 2`] = 
     "weight": 1,
   },
   "chosen": null,
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": 1500,
   "schemes": [
@@ -2017,6 +2021,8 @@ exports[`running suggestions stay as they are > schemes: 5 km with target 3`] = 
   "baselineMeters": 8000,
   "calibration": null,
   "chosen": null,
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": null,
   "schemes": [
@@ -2723,6 +2729,8 @@ exports[`running suggestions stay as they are > schemes: half with target 1`] = 
       },
     ],
   },
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": null,
   "schemes": [
@@ -3268,6 +3276,8 @@ exports[`running suggestions stay as they are > schemes: half with target 2`] = 
     "weight": 1,
   },
   "chosen": null,
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": 6900.298999884879,
   "schemes": [
@@ -3921,6 +3931,8 @@ exports[`running suggestions stay as they are > schemes: half with target 3`] = 
   "baselineMeters": 8000,
   "calibration": null,
   "chosen": null,
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": null,
   "schemes": [
@@ -4627,6 +4639,8 @@ exports[`running suggestions stay as they are > schemes: half without target 1`]
       },
     ],
   },
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": null,
   "schemes": [
@@ -5172,6 +5186,8 @@ exports[`running suggestions stay as they are > schemes: half without target 2`]
     "weight": 1,
   },
   "chosen": null,
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": null,
   "schemes": [
@@ -5825,6 +5841,8 @@ exports[`running suggestions stay as they are > schemes: half without target 3`]
   "baselineMeters": 8000,
   "calibration": null,
   "chosen": null,
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": null,
   "schemes": [
@@ -6531,6 +6549,8 @@ exports[`running suggestions stay as they are > schemes: marathon with target 1`
       },
     ],
   },
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": null,
   "schemes": [
@@ -7076,6 +7096,8 @@ exports[`running suggestions stay as they are > schemes: marathon with target 2`
     "weight": 1,
   },
   "chosen": null,
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": 15530.078823261509,
   "schemes": [
@@ -7736,6 +7758,8 @@ exports[`running suggestions stay as they are > schemes: marathon with target 3`
   "baselineMeters": 8000,
   "calibration": null,
   "chosen": null,
+  "currentWeek": 1,
+  "done": [],
   "kind": "schemes",
   "realisticSeconds": null,
   "schemes": [

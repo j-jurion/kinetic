@@ -15,14 +15,14 @@ describe('activity form', () => {
     const a = activity({
       name: 'Long run', date: '2026-03-29T09:15:00', sport: 'trail_running', kind: 'social', intensity: 'easy',
       duration_seconds: 7200, distance_meters: 21000, avg_heart_rate: 142, calories: 1500,
-      elevation_gain_meters: 640, avg_speed_ms: 2.9, notes: 'Muddy', gear_id: 7,
+      elevation_gain_meters: 640, avg_speed_ms: 2.9, notes: 'Muddy',
     })
     const result = activityPayload(activityForm(a), [3, 4])
     expect(result).toEqual({
       payload: {
         name: 'Long run', sport: 'trail_running', kind: 'social', intensity: 'easy', date: '2026-03-29T09:15:00',
         duration_seconds: 7200, distance_meters: 21000, avg_heart_rate: 142, calories: 1500,
-        elevation_gain_meters: 640, avg_speed_ms: 2.9, notes: 'Muddy', friend_ids: [3, 4], gear_id: 7,
+        elevation_gain_meters: 640, avg_speed_ms: 2.9, notes: 'Muddy', friend_ids: [3, 4],
       },
     })
   })
@@ -34,14 +34,6 @@ describe('activity form', () => {
       payload: { date: '2026-02-01T07:30:00', distance_meters: null, avg_heart_rate: 152, calories: null, avg_speed_ms: null, notes: null },
     })
     expect('friend_ids' in (result as { payload: object }).payload).toBe(false)
-  })
-
-  it('leaves the gear of a new activity to the server unless one is picked', () => {
-    const payload = (form: object) => (activityPayload({ ...activityForm(null), ...form }, null) as { payload: object }).payload
-    expect('gear_id' in payload({})).toBe(false)
-    expect(payload({ gear: '' })).toMatchObject({ gear_id: null })
-    expect(payload({ gear: '5' })).toMatchObject({ gear_id: 5 })
-    expect(activityForm(activity({ gear_id: null })).gear).toBe('')
   })
 
   it('rejects an invalid date', () => {

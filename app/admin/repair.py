@@ -16,13 +16,16 @@ Earlier versions also let any activity have a race result. Only races have one n
 
 Earlier versions did not keep whether a swim was in a pool or in open water, nor the pool's
 length. ``repair_swim_locations`` reads them from the FIT file of every swim without them.
+
+Earlier versions did not record whether a ride was virtual; ``fill_in_virtual_rides`` reads it
+from the FIT files.
 """
 
 import re
 from typing import Optional
 
 from loguru import logger
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlmodel import Session, col, select
 
 from app.core.database import engine
@@ -39,7 +42,13 @@ from app.core.models import (
     SwimLocation,
 )
 from app.core.ownership import current_owner
-from app.fit.fit_parser import MAX_EFFORT_SPEED_MS, parse_fit_file, resolve_sport, swim_details
+from app.fit.fit_parser import (
+    MAX_EFFORT_SPEED_MS,
+    is_virtual_ride,
+    parse_fit_file,
+    resolve_sport,
+    swim_details,
+)
 from app.fit.fit_summary import file_summaries
 from app.fit.streams import fit_path_for
 
@@ -62,6 +71,7 @@ _STATS = (
     "avg_power",
     "calories",
     "route_json",
+    "is_virtual",
 )
 
 
@@ -310,3 +320,41 @@ def repair_swim_locations() -> int:
     if ids:
         logger.info("Filled in where {} swims were", len(ids))
     return len(ids)
+
+
+def fill_in_virtual_rides() -> int:
+    """Set whether each ride, of all accounts, was virtual where that is not known yet; returns
+    how many were. Rides without a FIT file stay unknown, which counts as not virtual."""
+    with Session(engine) as session:
+        rides = session.exec(
+            select(Activity.id, Activity.fit_file_path).where(
+                Activity.sport == SportType.cycling,
+                col(Activity.is_virtual).is_(None),
+                col(Activity.fit_file_path).is_not(None),
+            )
+        ).all()
+        found = 0
+        for activity_id, stored_path in rides:
+            path = fit_path_for(stored_path)
+            if path is None:
+                continue
+            try:
+                sessions, _laps = file_summaries(path)
+            except Exception:
+                logger.exception("Could not re-read the FIT file of activity {}", activity_id)
+                sessions = []
+            # The file of a multisport leg holds the whole event
+            cycling = [
+                s
+                for s in sessions
+                if resolve_sport(s.get("sport"), s.get("sub_sport")) == SportType.cycling
+            ]
+            virtual = bool(cycling) and all(is_virtual_ride(s) for s in cycling)
+            found += virtual
+            session.exec(
+                update(Activity).where(col(Activity.id) == activity_id).values(is_virtual=virtual)
+            )
+        session.commit()
+    if found:
+        logger.info("Marked {} rides as virtual", found)
+    return found
