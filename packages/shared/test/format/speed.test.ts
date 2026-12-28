@@ -5,6 +5,7 @@ describe('speed display', () => {
   it('shows pace for sports on foot and swimming, km/h otherwise', () => {
     expect(formatSpeed(1000 / 275, 'running')).toBe('4:35 /km')
     expect(formatSpeed(100 / 112, 'swimming')).toBe('1:52 /100m')
+    expect(formatSpeed(1000 / 251.8, 'running')).toBe('4:12 /km')
     expect(formatSpeed(10, 'cycling')).toBe('36.0 km/h')
   })
 

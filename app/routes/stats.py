@@ -5,10 +5,10 @@ from datetime import date, datetime, time, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
-from sqlmodel import col, select
+from sqlmodel import and_, col, not_, or_, select
 
 from app.core.database import engine
-from app.core.formatting import SPORTS
+from app.core.formatting import MAP_SPORTS, VIRTUAL_CYCLING
 from app.core.models import (
     Activity,
     SportType,
@@ -72,6 +72,30 @@ def graph_stats(sport: Optional[str] = None) -> dict:
 
 # ── Map ───────────────────────────────────────────────────────────────────────
 
+def _map_sport_filter(sports: list[str]):
+    """The condition for the activities the map draws under these (map) sports.
+
+    A ride counts as virtual only when it has a route: one without is not on the map, and
+    stays among the cycling activities without GPS data.
+    """
+    virtual = and_(
+        col(Activity.sport) == SportType.cycling,
+        col(Activity.is_virtual).is_(True),
+        col(Activity.has_route),
+    )
+    # Written out as is_not(True), as most activities have no value (NULL)
+    real = or_(col(Activity.is_virtual).is_not(True), not_(col(Activity.has_route)))
+    conditions = []
+    for sport in sports:
+        if sport == VIRTUAL_CYCLING:
+            conditions.append(virtual)
+        elif sport == SportType.cycling.value:
+            conditions.append(and_(col(Activity.sport) == SportType.cycling, real))
+        else:
+            conditions.append(col(Activity.sport) == SportType(sport))
+    return or_(*conditions)
+
+
 @router.get("/map")
 def map_routes(
     sports: Optional[str] = None,
@@ -81,24 +105,31 @@ def map_routes(
     """Every activity with GPS data, for the all-activities map.
 
     ``sports`` is an optional comma-separated list of sports; by default every sport that has
-    a route is drawn. ``since`` and ``until`` keep the activities from and to those days, both
+    a route is drawn, except virtual cycling: its routes are not where they were ridden.
+    ``since`` and ``until`` keep the activities from and to those days, both
     included. ``available`` lists every sport with a route, whatever the period. A multisport
     leg is dropped when its parent is drawn as well, since both share the same GPS track.
     """
     with Session(engine) as session:
         present = {
-            s.value
-            for s in session.exec(
-                select(Activity.sport).where(col(Activity.has_route)).distinct()
+            VIRTUAL_CYCLING if virtual and sport == SportType.cycling else sport.value
+            for sport, virtual in session.exec(
+                select(Activity.sport, Activity.is_virtual)
+                .where(col(Activity.has_route))
+                .distinct()
             ).all()
         }
-        available = [s for s in SPORTS if s in present]
+        available = [s for s in MAP_SPORTS if s in present]
         wanted = (
-            [s.strip() for s in sports.split(",") if s.strip()] if sports is not None else available
+            [s.strip() for s in sports.split(",") if s.strip()]
+            if sports is not None
+            else [s for s in available if s != VIRTUAL_CYCLING]
         )
-        if any(s not in SPORTS for s in wanted):
+        if any(s not in MAP_SPORTS for s in wanted):
             raise HTTPException(status_code=400, detail="Unknown sport")
-        stmt = select(Activity).where(col(Activity.sport).in_([SportType(s) for s in wanted]))
+        stmt = select(Activity)
+        if wanted:
+            stmt = stmt.where(_map_sport_filter(wanted))
         if since is not None:
             stmt = stmt.where(col(Activity.date) >= datetime.combine(since, time.min))
         if until is not None:

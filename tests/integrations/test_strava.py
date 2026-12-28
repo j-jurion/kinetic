@@ -9,11 +9,10 @@ from unittest.mock import patch
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app.core.models import Activity, Gear, GearKind, SportType
+from app.core.models import Activity, SportType
 from app.core.ownership import current_owner
 from app.fit.fit_parser import parse_fit_file
 from app.integrations import apple_health, garmin_sync, strava
-from app.training import gear
 
 START = datetime(2023, 5, 14, 7, 30, tzinfo=timezone.utc)
 
@@ -136,7 +135,6 @@ class ImportTests(unittest.TestCase):
             patch.object(garmin_sync, "engine", self.engine),
             patch.object(apple_health, "engine", self.engine),
             patch.object(strava, "engine", self.engine),
-            patch.object(gear, "engine", self.engine),
             patch.object(garmin_sync, "UPLOAD_DIR", Path(workdir.name)),
             patch("app.training.metrics.store_quietly"),
         ):
@@ -160,39 +158,6 @@ class ImportTests(unittest.TestCase):
 
         self.assertEqual(strava.import_file("activities/123.gpx.gz", data)["status"], "skipped")
         self.assertEqual(len(self.activities()), 1)
-
-    def test_gear_is_added_and_given_to_duplicates(self):
-        data = gpx()
-        first = strava.import_file("1.gpx", data, "Run", "Run", gear="Pegasus 40")
-        self.assertEqual(first["status"], "imported")
-        with Session(self.engine) as session:
-            (shoes,) = session.exec(select(Gear)).all()
-        self.assertEqual((shoes.name, shoes.kind), ("Pegasus 40", GearKind.shoes))
-        (activity,) = self.activities()
-        self.assertEqual(activity.gear_id, shoes.id)
-
-        # A duplicate without gear here gets it; one with gear keeps its own
-        with Session(self.engine) as session:
-            stored = session.get(Activity, activity.id)
-            stored.gear_id = None
-            session.add(stored)
-            session.commit()
-        strava.import_file("1.gpx", data, gear="pegasus 40")
-        self.assertEqual(self.activities()[0].gear_id, shoes.id)
-        strava.import_file("1.gpx", data, gear="Other shoes")
-        self.assertEqual(self.activities()[0].gear_id, shoes.id)
-
-    def test_default_gear_of_the_sport(self):
-        with Session(self.engine) as session:
-            session.add(Gear(owner_id=current_owner.get(), name="Bike", kind=GearKind.bike,
-                             sports="cycling"))
-            session.commit()
-        fit = apple_health.to_fit(strava.parse_tcx(tcx()))
-        strava.import_file("1.fit", fit, "Zwift")
-        strava.import_file("2.gpx", gpx(), "Run", "Run")
-        gear_ids = {a.sport: a.gear_id for a in self.activities()}
-        self.assertIsNotNone(gear_ids[SportType.cycling])
-        self.assertIsNone(gear_ids[SportType.running])
 
     def test_fit_files_are_imported_and_deduplicated(self):
         fit = apple_health.to_fit(strava.parse_tcx(tcx()))

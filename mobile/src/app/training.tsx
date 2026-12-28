@@ -6,16 +6,12 @@ import { zonesChart } from '@kinetic/shared/charts/training'
 import { formBand } from '@kinetic/shared/training/training'
 import type { FormBand, Range } from '@kinetic/shared/training/training'
 import { TRAINING_CAPTIONS, intensityCaption, signed, thresholdText, trainingView } from '@kinetic/shared/training/trainingPage'
-import { analyseSummary } from '@kinetic/shared/training/analyse'
-import type { AnalyseFailure } from '@kinetic/shared/training/analyse'
-import type { AnalyseProgress, ZoneMode } from '@kinetic/shared/training/trainingPage'
+import type { ZoneMode } from '@kinetic/shared/training/trainingPage'
 import type { Campaign, Goal, TrainingOverview } from '@kinetic/shared/core/types'
 import { withCampaignBands } from '@kinetic/shared/charts/campaigns'
-import { Icon } from '../components/Icon'
-import { useNotify } from '../components/Notify'
+import { AnalyseNow } from '../components/AnalyseNow'
 import { ChartCard } from '../components/ChartCard'
-import { Button, Card, LoadFailed, Loading, PageHeader, Screen, SectionHeading, Stat, StatGrid, T, Toggle, loadErrorText, useColors } from '../components/ui'
-import { postStream } from '../lib/api'
+import { LoadFailed, Loading, PageHeader, Screen, SectionHeading, Stat, StatGrid, Toggle, loadErrorText } from '../components/ui'
 import { useApi } from '../lib/useApi'
 
 const FORM_COLORS: Record<FormBand, string> = {
@@ -23,60 +19,6 @@ const FORM_COLORS: Record<FormBand, string> = {
   Neutral: '#6b7280',
   Productive: '#f97316',
   Overreaching: '#c10015',
-}
-
-/** Banner offering to compute the metrics that are missing, with live progress. */
-function AnalyseBanner({ pending, onDone }: { pending: number; onDone: () => void }) {
-  const notify = useNotify()
-  const c = useColors()
-  const [progress, setProgress] = useState<AnalyseProgress | null>(null)
-  const [running, setRunning] = useState(false)
-
-  const analyse = async () => {
-    setRunning(true)
-    setProgress(null)
-    try {
-      await postStream('/training/analyse', {}, (message) => {
-        if (message.type === 'progress') {
-          setProgress({ done: message.done as number, total: message.total as number, name: (message.name as string) ?? '' })
-        } else if (message.type === 'result') {
-          const failed = (message.failures as AnalyseFailure[] | undefined) ?? []
-          const summary = analyseSummary(message.computed as number, failed)
-          if (!failed.length) notify(summary, 'success')
-          else notify(`${summary}: ${failed.map((f) => `${f.name} (${f.reason})`).join('; ')}`, 'warning', 15000)
-        } else if (message.type === 'error') {
-          notify(String(message.message), 'error', 8000)
-        }
-      })
-    } catch (error) {
-      notify((error as Error).message, 'error', 8000)
-    } finally {
-      setRunning(false)
-      onDone()
-    }
-  }
-
-  if (!pending && !running) return null
-  return (
-    <Card>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <Icon name="insights" color={c.primary} />
-        <T style={{ flex: 1 }}>
-          {running
-            ? progress
-              ? `Analysing ${progress.done} of ${progress.total}${progress.name ? ` · ${progress.name}` : ''}`
-              : 'Starting analysis…'
-            : `${pending} ${pending === 1 ? 'activity is' : 'activities are'} not analysed yet, so some charts are incomplete.`}
-        </T>
-      </View>
-      {running && progress?.total ? (
-        <View style={{ height: 4, borderRadius: 2, backgroundColor: c.soft }}>
-          <View style={{ height: 4, borderRadius: 2, backgroundColor: c.primary, width: `${(progress.done / progress.total) * 100}%` }} />
-        </View>
-      ) : null}
-      <Button title="Analyse now" onPress={analyse} busy={running} />
-    </Card>
-  )
 }
 
 export default function TrainingScreen() {
@@ -118,7 +60,7 @@ export default function TrainingScreen() {
         />
       </PageHeader>
 
-      <AnalyseBanner pending={overview.pending} onDone={reload} />
+      <AnalyseNow pending={overview.pending} onDone={reload} />
 
       <SectionHeading icon="trending_up" title="Fitness & form" />
       <ChartCard chart={view.fitness} height={380} caption={`${TRAINING_CAPTIONS.fitness}${thresholds ? ` ${thresholds}` : ''}${campaigns?.length ? ' Shaded periods are your campaigns; dotted lines are race goals.' : ''}`}>
