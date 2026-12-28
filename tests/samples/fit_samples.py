@@ -139,6 +139,7 @@ def write_sessions_fit(
     path: Path,
     sessions: list[tuple[str, float, float, float]],
     multisport_profile: bool = False,
+    sub_sport: str = "generic",
 ) -> Path:
     """A file with a GPS point every 10 s and one session per (sport, start offset, elapsed
     seconds, timer seconds); sport "transition" is a transition session."""
@@ -156,7 +157,8 @@ def write_sessions_fit(
         code = 3 if sport == "transition" else fit_writer.sport_codes(sport)[0]  # 3: transition
         writer.write("session", timestamp=start + timedelta(seconds=offset + elapsed),
                      message_index=index, event=9, event_type=1,
-                     start_time=start + timedelta(seconds=offset), sport=code, sub_sport=0,
+                     start_time=start + timedelta(seconds=offset), sport=code,
+                     sub_sport=fit_writer.SUB_SPORTS[sub_sport],
                      total_elapsed_time=elapsed, total_timer_time=timer, total_distance=elapsed * 3)
     writer.write("activity", timestamp=start + timedelta(seconds=end), total_timer_time=end,
                  num_sessions=len(sessions), type=1 if multisport_profile else 0, event=26,

@@ -2,7 +2,7 @@
 // profile over distance or time, heart-rate and power zones, laps, pool lengths and the
 // analysis tiles.
 import type { Data, Layout } from 'plotly.js-dist-min'
-import { formatDistance, formatDuration, formatPace, isSwimming, sportColor } from '../format/format'
+import { activitySport, formatDistance, formatDuration, formatPace, isSwimming, sportColor } from '../format/format'
 import { paceAsTime } from './graphs'
 import { PACE_SPORTS, formatClock, formatSpeed, heartRateAxis, paceAxis } from '../format/speed'
 import type { Activity, ActivityStreams, Lap, SwimLength } from '../core/types'
@@ -101,7 +101,7 @@ export function profileChart(activity: Activity, streams: ActivityStreams, xMode
   const p = streams.points
   if (!p || !p.t.length) return null
   const sport = activity.sport
-  const color = sportColor(sport, '#6b7280')
+  const color = sportColor(activitySport(activity), '#6b7280')
   const swim = isSwimming(sport)
   const byDistance = xMode === 'distance' && filled(p.distance)
   const x = byDistance
@@ -253,7 +253,7 @@ export function lapsChart(activity: Activity, laps: Lap[], streams: ActivityStre
   const usable = laps.filter((l) => l.distance_meters && l.duration_seconds)
   if (usable.length < 2) return null
   const sport = activity.sport
-  const color = sportColor(sport, '#6b7280')
+  const color = sportColor(activitySport(activity), '#6b7280')
   const swim = isSwimming(sport)
   const pace = PACE_SPORTS.has(sport)
   const per = swim ? 100 : 1000
@@ -504,7 +504,7 @@ export function summaryTiles(activity: Activity, s: Summary): SummaryTile[] {
     tiles.push({
       label: 'Grade-adjusted pace',
       value: formatSpeed(s.grade_adjusted_speed, activity.sport),
-      color: sportColor(activity.sport, '#6b7280'),
+      color: sportColor(activitySport(activity), '#6b7280'),
     })
   }
   if (has(s.avg_temperature)) tiles.push({ label: 'Avg temperature', value: `${s.avg_temperature.toFixed(1)} °C`, color: WARM })

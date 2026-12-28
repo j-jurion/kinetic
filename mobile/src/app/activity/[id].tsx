@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { Stack, router, useLocalSearchParams, type Href } from 'expo-router'
 import { Linking, Pressable, StyleSheet, View } from 'react-native'
 import {
+  activitySport,
   MEDAL_COLORS,
   cadenceUnit,
   distanceLabel,
+  distanceSlug,
+  filteredUrl,
   formatDate,
   formatDistance,
   formatDuration,
@@ -22,7 +25,6 @@ import { ActivityCharts } from '../../components/ActivityCharts'
 import { ActivityEditSheet, confirmDelete } from '../../components/ActivitySheets'
 import { FriendAvatar } from '../../components/FriendAvatar'
 import { FriendPicker } from '../../components/FriendPicker'
-import { ActivityGearCard } from '../../components/GearSheets'
 import { Medal, SportIcon } from '../../components/Icon'
 import { useNotify } from '../../components/Notify'
 import { ActivityBreakdown } from '../../components/RaceBreakdown'
@@ -103,7 +105,18 @@ function RaceResultCard({ result, onEdit, onDelete }: { result: RaceResult | nul
   )
 }
 
-function FriendsCard({ activityId, current, onChange }: { activityId: number; current: Friend[]; onChange: () => void }) {
+/** The friends of an activity; on a multisport leg they are shown only, and edited on the event. */
+function FriendsCard({
+  activityId,
+  current,
+  editable,
+  onChange,
+}: {
+  activityId: number
+  current: Friend[]
+  editable: boolean
+  onChange: () => void
+}) {
   const c = useColors()
   const notify = useNotify()
   const { data: all, reload } = useApi<Friend[]>('/friends')
@@ -122,7 +135,7 @@ function FriendsCard({ activityId, current, onChange }: { activityId: number; cu
 
   return (
     <Card>
-      <CardTitle right={<IconButton icon={adding ? 'expand_less' : 'person_add'} color={c.primaryText} onPress={() => setAdding((a) => !a)} label={adding ? 'Stop adding friends' : 'Add a friend'} />}>
+      <CardTitle right={editable ? <IconButton icon={adding ? 'expand_less' : 'person_add'} color={c.primaryText} onPress={() => setAdding((a) => !a)} label={adding ? 'Stop adding friends' : 'Add a friend'} /> : undefined}>
         Friends
       </CardTitle>
       {current.map((f) => (
@@ -137,11 +150,14 @@ function FriendsCard({ activityId, current, onChange }: { activityId: number; cu
             <T style={{ fontWeight: '600' }} numberOfLines={1}>{f.name}</T>
             <T style={{ fontSize: 12, color: f.username ? c.primaryText : c.muted }} numberOfLines={1}>{accountLabel(f)}</T>
           </View>
-          <IconButton icon="close" size={18} onPress={() => remove(f)} label={`Remove ${f.name}`} />
+          {editable && <IconButton icon="close" size={18} onPress={() => remove(f)} label={`Remove ${f.name}`} />}
         </Pressable>
       ))}
-      {current.length === 0 && !adding && <Caption>Who did you do this with? Tap + to tag a friend.</Caption>}
-      {adding && (
+      {!editable && (
+        <Caption>{current.length ? 'Friends are added and removed on the main activity.' : 'No friends yet. Add them on the main activity.'}</Caption>
+      )}
+      {editable && current.length === 0 && !adding && <Caption>Who did you do this with? Tap + to tag a friend.</Caption>}
+      {editable && adding && (
         <FriendPicker
           friends={all ?? []}
           selected={current.map((f) => f.id)}
@@ -196,6 +212,7 @@ export default function ActivityScreen() {
 
   const a = detail.activity
   const sport = a.sport
+  const shownSport = activitySport(a)
   const dist = a.distance_meters
   const dur = a.duration_seconds
 
@@ -213,9 +230,9 @@ export default function ActivityScreen() {
         }}
       />
 
-      <Card style={{ borderLeftWidth: 3, borderLeftColor: sportColor(sport, '#6b7280') }}>
+      <Card style={{ borderLeftWidth: 3, borderLeftColor: sportColor(shownSport, '#6b7280') }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <SportIcon sport={sport} size={32} />
+          <SportIcon sport={shownSport} size={32} />
           <View style={{ flex: 1, gap: 3 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <T style={{ fontSize: 20, fontWeight: '800', flexShrink: 1 }}>{a.name}</T>
@@ -223,7 +240,7 @@ export default function ActivityScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <T muted style={{ fontSize: 12 }}>{formatDate(a.date)}</T>
               <KindChip activity={a} />
-              <T muted style={{ fontSize: 12 }}>{sportLabel(sport)}</T>
+              <T muted style={{ fontSize: 12 }}>{sportLabel(shownSport)}</T>
             </View>
             <ActivityBadgeChips badges={detail.badges} />
             <ActivityPlanChips activityId={activityId} />
@@ -249,8 +266,8 @@ export default function ActivityScreen() {
         <Card>
           <CardTitle>Sub-activities</CardTitle>
           {detail.children.map((child) => {
-            const color = sportColor(child.sport, '#6b7280')
-            const parts = [child.name || sportLabel(child.sport)]
+            const color = sportColor(activitySport(child), '#6b7280')
+            const parts = [child.name || sportLabel(activitySport(child))]
             if (child.distance_meters) parts.push(formatDistance(child.distance_meters, child.sport))
             if (child.duration_seconds) parts.push(formatDuration(child.duration_seconds))
             return (
@@ -260,7 +277,7 @@ export default function ActivityScreen() {
                 accessibilityRole="link"
                 style={[styles.child, { borderColor: color }]}
               >
-                <SportIcon sport={child.sport} size={20} color={color} />
+                <SportIcon sport={activitySport(child)} size={20} color={color} />
                 <T style={{ color: textColor(color), fontWeight: '600', flex: 1 }}>{parts.join(' · ')}</T>
               </Pressable>
             )
@@ -323,6 +340,8 @@ export default function ActivityScreen() {
               <Stat
                 key={be.id}
                 label={distanceLabel(be.distance_meters, be.sport)}
+                // The rank is all-time within the effort's own sport, so the list opens on that sport and every year
+                onPress={() => router.push(filteredUrl(`/best-efforts/${distanceSlug(be.distance_meters)}`, be.sport) as Href)}
                 value={
                   <>
                     {formatDuration(be.duration_seconds)} {MEDAL_COLORS[be.rank] ? <Medal rank={be.rank} size={18} icon="rewarded_ads" /> : null}
@@ -335,8 +354,7 @@ export default function ActivityScreen() {
         </Card>
       )}
 
-      <ActivityGearCard activity={a} onChange={reload} />
-      <FriendsCard activityId={activityId} current={detail.friends} onChange={reload} />
+      <FriendsCard activityId={activityId} current={detail.friends} editable={!a.parent_id} onChange={reload} />
 
       <ActivityEditSheet visible={editing} activity={a} onClose={() => setEditing(false)} onSaved={reload} />
       <RaceResultSheet

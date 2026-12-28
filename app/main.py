@@ -18,6 +18,7 @@ from app.accounts.auth import router as auth_router
 from app.accounts.auth_guard import AuthGuard
 from app.accounts.token_crypto import warn_if_unconfigured
 from app.admin.repair import (
+    fill_in_virtual_rides,
     repair_impossible_best_efforts,
     repair_race_results_without_race,
     repair_single_leg_events,
@@ -26,7 +27,6 @@ from app.core.database import create_db_and_tables, lock_down_postgres_tables
 from app.routes import router
 from app.social.friends import router as friends_router
 from app.social.together import router as together_router
-from app.training.gear import router as gear_router
 
 # Endpoints that stream progress as JSON lines while they work
 STREAMING_PATHS = {"/api/garmin/sync", "/api/training/analyse"}
@@ -63,6 +63,10 @@ async def lifespan(_app: FastAPI):
         repair_race_results_without_race()
     except Exception:
         logger.exception("Tagging activities with a race result as races failed")
+    try:
+        fill_in_virtual_rides()
+    except Exception:
+        logger.exception("Looking up which rides are virtual failed")
     warn_if_unconfigured()
     yield
 
@@ -80,7 +84,6 @@ fastapi_app.include_router(router, prefix="/api")
 # Before the friends router, whose /friends/{friend_id} would take /friends/together
 fastapi_app.include_router(together_router, prefix="/api")
 fastapi_app.include_router(friends_router, prefix="/api")
-fastapi_app.include_router(gear_router, prefix="/api")
 
 
 @fastapi_app.get("/api/health")

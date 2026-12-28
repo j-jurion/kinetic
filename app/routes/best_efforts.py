@@ -1,5 +1,6 @@
 """Best efforts per distance and the top activities rankings."""
 
+import json
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException
@@ -9,8 +10,10 @@ from app.core.database import engine
 from app.core.models import (
     Activity,
     ActivityKind,
+    ActivityMetrics,
     BestEffort,
     RaceResult,
+    SportType,
 )
 from app.core.ownership import UserSession as Session
 from app.core.queries import multisport_parent_sports, multisport_parents
@@ -33,6 +36,19 @@ router = APIRouter()
 _DISTANCE_TOLERANCE = 0.5
 
 TOP_METRIC_FIELDS = {"elevation": "elevation_gain_meters", "distance": "distance_meters"}
+
+# Cycling power records: the seconds of the power curve each one ranks. Running power does
+# not compare with cycling power, so these only ever rank rides.
+POWER_DURATIONS = {
+    "power-1min": 60,
+    "power-5min": 300,
+    "power-20min": 1200,
+    "power-60min": 3600,
+}
+NORMALIZED_POWER = "normalized-power"
+POWER_METRICS = (*POWER_DURATIONS, NORMALIZED_POWER)
+# Normalized power of a shorter ride says little: a hard warm-up would take the record
+_NORMALIZED_POWER_MIN_SECONDS = 1200
 
 
 def _best_effort_rows(
@@ -115,6 +131,65 @@ def _top_activities(
         return with_badges(session, rows, activities)
 
 
+def _power_rides(
+    session: Session, sport: Optional[str], year: Optional[int]
+) -> list[tuple[Activity, ActivityMetrics]]:
+    """The rides that recorded power, as far as the sport filter includes cycling."""
+    sport_types = sport_filter(sport)
+    if sport_types and SportType.cycling not in sport_types:
+        return []
+    stmt = (
+        select(Activity, ActivityMetrics)
+        .join(ActivityMetrics, col(ActivityMetrics.activity_id) == col(Activity.id))
+        .where(Activity.sport == SportType.cycling)
+        .where(col(ActivityMetrics.power_curve).is_not(None))
+    )
+    return list(session.exec(in_year(stmt, Activity.date, year)).all())
+
+
+def _ride_power(metric: str, metrics: ActivityMetrics) -> Optional[float]:
+    """The watts of a ride for a power record; None when it was too short for it."""
+    curve = json.loads(metrics.power_curve or "{}")
+    if metric == NORMALIZED_POWER:
+        # The curve only has the durations the ride was long enough for
+        long_enough = str(_NORMALIZED_POWER_MIN_SECONDS) in curve
+        return metrics.normalized_power if long_enough else None
+    return curve.get(str(POWER_DURATIONS[metric]))
+
+
+def _top_power(
+    session: Session,
+    metric: str,
+    rides: list[tuple[Activity, ActivityMetrics]],
+    limit: Optional[int] = None,
+) -> tuple[list[dict], list[Activity]]:
+    """Rides ranked by the power record, most watts first, and their activities."""
+    ranked = [(watts, a, m) for a, m in rides if (watts := _ride_power(metric, m))]
+    ranked.sort(key=lambda row: row[0], reverse=True)
+    ranked = ranked[:limit] if limit else ranked
+    # The weight at the time of the ride, else the last one known
+    last_weight = session.exec(
+        select(ActivityMetrics.weight_kg)
+        .join(Activity, col(ActivityMetrics.activity_id) == col(Activity.id))
+        .where(col(ActivityMetrics.weight_kg) > 0)
+        .order_by(col(Activity.date).desc())
+        .limit(1)
+    ).first()
+    parents = multisport_parent_sports(session, (a.parent_id for _, a, _ in ranked))
+    rows = []
+    for watts, activity, metrics in ranked:
+        weight = metrics.weight_kg or last_weight
+        rows.append(
+            {
+                **activity_dump(activity),
+                "parent_sport": parents.get(activity.parent_id) if activity.parent_id else None,
+                "power_watts": watts,
+                "watts_per_kg": round(watts / weight, 2) if weight else None,
+            }
+        )
+    return rows, [a for _, a, _ in ranked]
+
+
 @router.get("/best-efforts")
 def list_best_efforts(sport: Optional[str] = None, year: Optional[int] = None) -> list[dict]:
     return _best_effort_rows(sport, year)
@@ -122,7 +197,8 @@ def list_best_efforts(sport: Optional[str] = None, year: Optional[int] = None) -
 
 @router.get("/best-efforts/overview")
 def best_efforts_overview(sport: Optional[str] = None, year: Optional[int] = None) -> dict:
-    """Everything the trophy case shows: the record per distance, standouts and totals."""
+    """Everything the trophy case shows: the record per distance, standouts, cycling
+    power records and totals."""
     records: dict[float, dict] = {}
     for effort in _best_effort_rows(sport, year):
         records.setdefault(effort["distance_meters"], effort)
@@ -140,9 +216,19 @@ def best_efforts_overview(sport: Optional[str] = None, year: Optional[int] = Non
         if top:
             standouts[metric] = top[0]
 
+    power = {}
+    if sport_types == [SportType.cycling]:
+        with Session(engine) as session:
+            rides = _power_rides(session, sport, year)
+            for metric in POWER_METRICS:
+                rows, _ = _top_power(session, metric, rides, limit=1)
+                if rows:
+                    power[metric] = rows[0]
+
     return {
         "records": [records[d] for d in sorted(records)],
         "standouts": standouts,
+        "power": power,
         "summary": {
             "count": len(activities),
             "distance_meters": sum(a.distance_meters or 0 for a in activities),
@@ -166,4 +252,9 @@ def top_activities(
     year: Optional[int] = None,
     limit: Optional[int] = None,
 ) -> list[dict]:
+    if metric in POWER_METRICS:
+        with Session(engine) as session:
+            rides = _power_rides(session, sport, year)
+            rows, activities = _top_power(session, metric, rides, limit)
+            return with_badges(session, rows, activities)
     return _top_activities(metric, sport, year, limit)

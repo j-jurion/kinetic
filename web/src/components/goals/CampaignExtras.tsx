@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Button, Dialog, DialogContent, MenuItem, TextField } from '@mui/material'
 import { Link } from 'react-router-dom'
 import { api, qs } from '../../lib/api'
-import { formatDate, formatDistance, formatDuration } from '@kinetic/shared/format/format'
+import { activitySport, formatDate, formatDistance, formatDuration } from '@kinetic/shared/format/format'
 import {
   PHASE_ADVICE,
   PHASE_COLORS,
@@ -150,7 +150,7 @@ export function TuneUpRaces({ races, campaignId, onAdded }: { races: CampaignAct
       </div>
       {races.map((race) => (
         <div key={race.id} className="row items-center no-wrap gap-3 w-full campaign-activity">
-          <SportIcon sport={race.sport} size={22} />
+          <SportIcon sport={activitySport(race)} size={22} />
           <Link to={`/activity/${race.id}`} className="column gap-0 min-w-0 flex-1 card-link">
             <span className="text-weight-medium ellipsis">{race.name}</span>
             <span className="text-caption text-grey-6">
