@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { suggestCampaignLength, suggestSchemes, withinLimits } from '../../src/goals/campaignSchemes'
-import { canSuggest, profileFor, SWIMMING_PROFILE } from '../../src/goals/profiles'
+import { canSuggest, profileFor, RUNNING_PROFILE, SWIMMING_PROFILE } from '../../src/goals/profiles'
 import {
   balancedSwimPeak,
   longSwimMeters,
@@ -10,7 +10,7 @@ import {
   swimPaces,
   thresholdPace,
 } from '../../src/goals/profiles/swimming'
-import { campaignSuggestedWeek, paceSourceText, suggestedWeek } from '../../src/goals/suggestedWeek'
+import { campaignSuggestedWeek, MATCHING_TEXT, needsEfforts, paceSourceText, progressText, suggestedWeek } from '../../src/goals/suggestedWeek'
 import type { SuggestedWeek } from '../../src/goals/suggestedWeek'
 import { addDays, dayKey } from '../../src/training/training'
 import type { BestEffortRow, Goal, TrainingActivity } from '../../src/core/types'
@@ -171,5 +171,26 @@ describe('swim schemes and campaign length', () => {
     expect(length.tailored).toBe(true)
     expect(length.suggested.weeks).toBe(12)
     expect(length.choices.every((c) => c.schemes === null)).toBe(true)
+  })
+})
+
+describe('swim wording for the screens', () => {
+  it('names swims, long swims and how they tick off', () => {
+    expect([SWIMMING_PROFILE.sessionWord, SWIMMING_PROFILE.longWord, SWIMMING_PROFILE.pastTense]).toEqual(['swim', 'long swim', 'swam'])
+    expect(SWIMMING_PROFILE.matchingText).toMatch(/^A swim ticks off a session/)
+    expect(RUNNING_PROFILE.matchingText).toBe(MATCHING_TEXT)
+  })
+  it('writes progress with the unit once', () => {
+    expect(progressText(4200, 30000)).toBe('4.2 of ≈ 30 km')
+    expect(progressText(0, 30000)).toBe('0 of ≈ 30 km')
+    expect(progressText(1200, 9500, SWIMMING_PROFILE)).toBe('1200 of ≈ 9500 m')
+    expect(progressText(12000, 14000, SWIMMING_PROFILE)).toBe('12 of ≈ 14 km')
+    expect(progressText(9000, 14000, SWIMMING_PROFILE)).toBe('9000 m of ≈ 14 km')
+  })
+  it('wants best efforts without a target, for running and swimming alike', () => {
+    expect(needsEfforts(goal())).toBe(true)
+    expect(needsEfforts(goal({ target_seconds: 4000 }))).toBe(false)
+    expect(needsEfforts(goal({ sport: 'cycling' }))).toBe(false)
+    expect(needsEfforts(null)).toBe(false)
   })
 })

@@ -264,6 +264,12 @@ export function swimFits(session: Pick<SuggestedSession, 'minMeters' | 'maxPace'
   return (swim.distance_meters || 0) >= session.minMeters
 }
 
+/** How swims tick off sessions, to show under them. */
+export const SWIM_MATCHING_TEXT =
+  'A swim ticks off a session when it covers at least 70% of an easy swim, 80% of a long swim or a set, warm-up and ' +
+  'cool-down included; pace does not count, as sets come with rest. Set a swim\'s intensity to tempo or interval to tick ' +
+  'off the matching set.'
+
 export const SWIMMING_PROFILE: SportProfile = {
   key: 'swimming',
   sports: new Set(['swimming']),
@@ -271,6 +277,10 @@ export const SWIMMING_PROFILE: SportProfile = {
   pastParticiple: 'swum',
   volumeText: swimDistanceText,
   sessionsText: (count) => `${count} swims`,
+  sessionWord: 'swim',
+  longWord: 'long swim',
+  pastTense: 'swam',
+  matchingText: SWIM_MATCHING_TEXT,
   predicts: false,
   minWeekMeters: MIN_SWIM_WEEK_METERS,
   minSessions: MIN_SWIMS,

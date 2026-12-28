@@ -22,6 +22,8 @@ export { canSuggest } from './profiles'
 export { HARD_SESSIONS, MATCH_SHARE, SESSION_LABELS } from './profiles/sessions'
 export type { SessionDone, SessionType, SuggestedSession } from './profiles/sessions'
 export { kmText } from './profiles/running'
+export { profileFor } from './profiles'
+import { RUN_MATCHING_TEXT } from './profiles/running'
 
 /** Weeks before this one that the volume and the number of sessions come from. */
 export const HISTORY_WEEKS = 4
@@ -43,11 +45,27 @@ export function rampedVolume(level: number, ramp: number, peak: number | null): 
   return level >= peak ? level : Math.min(peak, level * (1 + ramp))
 }
 
-/** How runs tick off sessions, to show under them. */
-export const MATCHING_TEXT =
-  'A run ticks off a session when it covers at least 70% of an easy run, 80% of a long run or hard session, and for a hard ' +
-  'session averages faster than easy pace (grade-adjusted on hills). Set a run\'s intensity to tempo or interval to tick off ' +
-  'the matching hard session.'
+/** How runs tick off sessions (see SportProfile.matchingText for other sports). */
+export const MATCHING_TEXT = RUN_MATCHING_TEXT
+
+/**
+ * Whether the week wants best efforts to take paces from: without a target time, a running goal
+ * takes them from its predicted finish and a swim from its threshold pace.
+ */
+export function needsEfforts(goal: Pick<Goal, 'kind' | 'sport' | 'distance_meters' | 'target_seconds'> | null): boolean {
+  return !!goal && !goal.target_seconds && canSuggest(goal)
+}
+
+/** The profile a week or scheme is worded by: the main goal's, else running's. */
+export const wordingProfile = (goal: Pick<Goal, 'sport' | 'distance_meters'> | null): SportProfile => profileFor(goal) ?? RUNNING_PROFILE
+
+/** "4.2 of ≈ 30 km": done against planned, the unit once when both share it. */
+export function progressText(doneMeters: number, plannedMeters: number, profile: Pick<SportProfile, 'volumeText'> = RUNNING_PROFILE): string {
+  const done = profile.volumeText(doneMeters)
+  const planned = profile.volumeText(plannedMeters)
+  const unit = planned.slice(planned.lastIndexOf(' '))
+  return `${done.endsWith(unit) ? done.slice(0, -unit.length) : done} of ≈ ${planned}`
+}
 
 export interface SuggestedWeek {
   kind: 'week'
