@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import L from 'leaflet'
 import 'leaflet.markercluster'
 import 'leaflet.markercluster/dist/MarkerCluster.css'
-import { formatDate, formatDistance, formatDuration, formatPace, sportColor } from '@kinetic/shared/format/format'
+import { activitySport, formatDate, formatDistance, formatDuration, formatPace, sportColor, sportLabel } from '@kinetic/shared/format/format'
 import { RECENT_AREA_MAX_ZOOM, recentArea } from '@kinetic/shared/maps/mapView'
 import type { MapMode } from '@kinetic/shared/maps/mapView'
 import type { MapRoute } from '@kinetic/shared/core/types'
@@ -197,7 +197,7 @@ export function ActivitiesMap({ routes, mode = 'lines', baseLayer = 'streets', i
     }).addTo(map)
 
     const items: Item[] = routes.map((r) => {
-      const color = sportColor(r.sport, '#6b7280')
+      const color = sportColor(activitySport(r), '#6b7280')
       const line = L.polyline(r.coords, { color, ...LINE, interactive: false, renderer })
       const mid = r.coords[Math.floor(r.coords.length / 2)]
       // Pins are found by the same hand-made hit-testing as lines, so they let events through
@@ -307,7 +307,7 @@ export function ActivitiesMap({ routes, mode = 'lines', baseLayer = 'streets', i
 
     const singleHtml = (it: Item) =>
       `<div class="kin-title">${esc(it.r.name)}</div>` +
-      `<div class="kin-sport" style="color:${esc(it.color)}">${esc(it.r.sport)}</div>` +
+      `<div class="kin-sport" style="color:${esc(it.color)}">${esc(sportLabel(activitySport(it.r)))}</div>` +
       statsTable(it.r) +
       `<a class="kin-link" href="/activity/${it.r.id}" data-activity="${it.r.id}">View activity →</a>`
 

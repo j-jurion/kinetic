@@ -21,7 +21,7 @@ SPORTS = {
 }
 SUB_SPORTS = {
     "generic": 0, "treadmill": 1, "trail": 3, "indoor_cycling": 6, "lap_swimming": 17,
-    "open_water": 18, "strength_training": 20, "yoga": 43,
+    "open_water": 18, "strength_training": 20, "yoga": 43, "virtual_activity": 58,
 }
 
 

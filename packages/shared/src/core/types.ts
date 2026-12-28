@@ -23,14 +23,17 @@ export interface Activity {
   parent_id: number | null
   garmin_activity_id: number | null
   has_route: boolean
-  /** The gear used (see Gear), if any. */
-  gear_id?: number | null
+  /** A virtual or indoor ride, whose route is not where it was ridden; null when not known. */
+  is_virtual?: boolean | null
   /** What the activity stands out for (see badges.ts); only where an endpoint adds them. */
   badges?: ActivityBadge[]
 }
 
 export interface ActivityRow extends Activity {
   parent_sport?: string | null
+  /** The watts and W/kg a power ranking ranks the ride by. */
+  power_watts?: number
+  watts_per_kg?: number | null
 }
 
 export interface Lap {
@@ -70,36 +73,6 @@ export interface BestEffortRow extends BestEffort {
   is_race: boolean
   elevation_gain_meters: number | null
   parent_sport: string | null
-}
-
-export type GearKind = 'shoes' | 'bike' | 'other'
-
-/** Shoes, a bike or other equipment, with what it has done (GET /gear). */
-export interface Gear {
-  id: number
-  name: string
-  kind: GearKind
-  brand: string | null
-  model: string | null
-  /** Sports whose new activities get this gear by default. */
-  sports: string[]
-  /** Distance it had done before Kinetic tracked it. */
-  start_distance_meters: number
-  /** Distance after which it is due for replacement. */
-  max_distance_meters: number | null
-  retired: boolean
-  notes: string | null
-  garmin_uuid: string | null
-  created_at: string
-  activity_count: number
-  /** Distance of its activities in Kinetic. */
-  activity_distance_meters: number
-  /** Total distance: the starting distance plus its activities. */
-  distance_meters: number
-  duration_seconds: number
-  elevation_gain_meters: number
-  first_used: string | null
-  last_used: string | null
 }
 
 export interface Friend {
@@ -368,9 +341,13 @@ export interface Totals {
   duration_seconds: number
 }
 
+export type PowerMetric = 'power-1min' | 'power-5min' | 'power-20min' | 'power-60min' | 'normalized-power'
+
 export interface BestEffortsOverview {
   records: BestEffortRow[]
   standouts: Partial<Record<'elevation' | 'distance', ActivityRow>>
+  /** The best ride per power record; empty unless the sport is cycling. */
+  power: Partial<Record<PowerMetric, ActivityRow>>
   summary: Totals
 }
 

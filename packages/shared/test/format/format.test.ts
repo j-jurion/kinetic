@@ -80,7 +80,9 @@ describe('dates', () => {
 describe('durations, distances and paces', () => {
   it('formats durations as m:ss or h mm ss', () => {
     expect(formatDuration(0)).toBe('0:00')
-    expect(formatDuration(59.9)).toBe('0:59')
+    expect(formatDuration(59.4)).toBe('0:59')
+    expect(formatDuration(59.5)).toBe('1:00')
+    expect(formatDuration(3599.8)).toBe('1h 00m 00s')
     expect(formatDuration(65)).toBe('1:05')
     expect(formatDuration(3600)).toBe('1h 00m 00s')
     expect(formatDuration(3 * 3600 + 25 * 60 + 7)).toBe('3h 25m 07s')
@@ -90,6 +92,7 @@ describe('durations, distances and paces', () => {
     expect(formatDistance(1500, 'swimming')).toBe('1500 m')
     expect(formatDistance(21097.5, 'running')).toBe('21.10 km')
     expect(formatDistance(1234)).toBe('1.23 km')
+    expect(formatDistance(1005)).toBe('1.01 km')
   })
 
   it('names the standard distances', () => {
@@ -102,8 +105,11 @@ describe('durations, distances and paces', () => {
 
   it('gives pace per km, or per 100 m for swimming', () => {
     expect(formatPace(10000, 2700)).toBe('4:30 /km')
-    expect(formatPace(5000, 1499, 'running')).toBe('4:59 /km')
+    expect(formatPace(5000, 1499, 'running')).toBe('5:00 /km') // 299.8 s
     expect(formatPace(1000, 1050, 'swimming')).toBe('1:45 /100m')
+    expect(formatPace(1000, 251.8)).toBe('4:12 /km')
+    expect(formatPace(1000, 251.4)).toBe('4:11 /km')
+    expect(formatPace(1000, 299.7)).toBe('5:00 /km')
     expect(formatPace(0, 100)).toBe('-')
   })
 

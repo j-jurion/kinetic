@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { router, useLocalSearchParams } from 'expo-router'
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
+import { AnalyseNow } from '../components/AnalyseNow'
 import { Icon } from '../components/Icon'
 import { AppleSection, type AppleTokenInfo } from '../components/sync/AppleSection'
 import { GarminSection, type GarminStatus } from '../components/sync/GarminSection'
 import { StravaSection } from '../components/sync/StravaSection'
-import { LoadFailed, Loading, PageHeader, Screen, T, loadErrorText, useColors } from '../components/ui'
+import { Caption, LoadFailed, Loading, PageHeader, Screen, SectionHeading, T, loadErrorText, useColors } from '../components/ui'
 import { api } from '../lib/api'
 
 type Platform = 'garmin' | 'apple' | 'strava'
@@ -26,6 +27,7 @@ export default function SyncScreen() {
   const [garmin, setGarmin] = useState<GarminStatus | null>(null)
   const [garminError, setGarminError] = useState<Error | null>(null)
   const [appleToken, setAppleToken] = useState<AppleTokenInfo | null | undefined>(undefined)
+  const [pending, setPending] = useState(0)
 
   const refreshGarmin = useCallback(async () => {
     const status = await api.get<GarminStatus>('/garmin/status')
@@ -33,6 +35,15 @@ export default function SyncScreen() {
     setGarminError(null)
     return status
   }, [])
+
+  const refreshPending = useCallback(() => {
+    api
+      .get<{ pending: number }>('/training/pending')
+      .then((r) => setPending(r.pending))
+      .catch(() => undefined)
+  }, [])
+  // Recounted on every visit and on pull-to-refresh, as an import may leave activities behind
+  useFocusEffect(refreshPending)
 
   useEffect(() => {
     refreshGarmin().catch((error: Error) => setGarminError(error))
@@ -54,7 +65,7 @@ export default function SyncScreen() {
   }
 
   return (
-    <Screen>
+    <Screen onRefresh={refreshPending}>
       <PageHeader kicker="Import" title="Sync" subtitle="Bring in activities from Garmin Connect, Apple Watch and Strava." />
 
       <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="tablist">
@@ -119,6 +130,13 @@ export default function SyncScreen() {
       ))}
       {platform === 'apple' && <AppleSection onChange={setAppleToken} />}
       {platform === 'strava' && <StravaSection />}
+
+      <SectionHeading icon="insights" title="Analysis" />
+      <Caption>
+        Imports analyse their activities as they come in. Analyse now computes whatever is still missing, for instance
+        after an import was stopped or a FIT file became available later.
+      </Caption>
+      <AnalyseNow pending={pending} onDone={refreshPending} always />
     </Screen>
   )
 }

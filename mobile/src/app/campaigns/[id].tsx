@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { Pressable, View } from 'react-native'
-import { formatDate, formatDistance, formatDuration, parseDate, sportLabel } from '@kinetic/shared/format/format'
+import { activitySport, formatDate, formatDistance, formatDuration, parseDate, sportLabel } from '@kinetic/shared/format/format'
 import { campaignPeriod, campaignStateText, campaignWeeks, daysUntil, goalsLoadError, goalSummary, mainGoal } from '@kinetic/shared/goals/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals/goals'
 import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training/training'
@@ -56,7 +56,7 @@ function ActivityWeeks({ weeks, activities, onToggle }: { weeks: CampaignWeek[];
               key={a.id}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderTopWidth: 1, borderColor: c.cardBorder, opacity: a.excluded ? 0.5 : 1 }}
             >
-              <SportIcon sport={a.sport} size={22} />
+              <SportIcon sport={activitySport(a)} size={22} />
               <Pressable
                 style={{ flex: 1 }}
                 onPress={() => router.push(`/activity/${a.id}`)}

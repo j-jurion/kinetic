@@ -47,7 +47,7 @@ export function TopActivitiesPage() {
     )
   }
 
-  const other = TOP_METRICS[metric === 'elevation' ? 'distance' : 'elevation']
+  const other = config.other
   const values = rows.map((a) => a[config.field] ?? 0)
 
   return (
@@ -60,7 +60,7 @@ export function TopActivitiesPage() {
       {activities === null && <PageLoading />}
       {activities && activities.length === 0 && (
         <EmptyCard icon={config.icon}>
-          No {sportLabel(sport || ALL_RUNNING).toLowerCase()} activities with {metric} data yet.
+          No {sportLabel(sport || ALL_RUNNING).toLowerCase()} activities with {config.dataLabel} yet.
         </EmptyCard>
       )}
 
@@ -71,7 +71,7 @@ export function TopActivitiesPage() {
               <StatTile label="Activities" value={rows.length} />
               <StatTile label={config.bestLabel} value={config.format(Math.max(...values), sport)} />
               <StatTile label="Average" value={config.format(values.reduce((s, v) => s + v, 0) / values.length, sport)} />
-              <StatTile label={config.totalLabel} value={config.formatTotal(values.reduce((s, v) => s + v, 0), sport)} />
+              {config.total && <StatTile label={config.total.label} value={config.total.format(values.reduce((s, v) => s + v, 0), sport)} />}
             </div>
           </div>
 

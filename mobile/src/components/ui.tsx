@@ -188,16 +188,34 @@ export function Caption({ children }: { children: ReactNode }) {
 }
 
 /** A labelled number in a soft tile; wrap several in a StatGrid. */
-export function Stat({ label, value, color, hint }: { label: string; value: ReactNode; color?: string; hint?: string }) {
+export function Stat({ label, value, color, hint, onPress }: { label: string; value: ReactNode; color?: string; hint?: string; onPress?: () => void }) {
   const c = useColors()
   const textColor = useTextColor()
   // Read as one item, "Distance, 12.3 km", instead of two separate texts
   const spoken = typeof value === 'string' || typeof value === 'number' ? `${label}, ${value}` : undefined
-  return (
-    <View style={[styles.stat, { backgroundColor: c.soft }]} accessible={spoken !== undefined} accessibilityLabel={spoken} accessibilityHint={hint}>
+  const content = (
+    <>
       <T muted style={styles.statLabel}>{label}</T>
       <T style={[styles.statValue, color ? { color: textColor(color) } : null]}>{value}</T>
       {hint && <T muted style={{ fontSize: 11 }}>{hint}</T>}
+    </>
+  )
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.stat, { backgroundColor: c.soft }, pressed && { opacity: 0.6 }]}
+        accessibilityRole="link"
+        accessibilityLabel={spoken}
+        accessibilityHint={hint}
+      >
+        {content}
+      </Pressable>
+    )
+  }
+  return (
+    <View style={[styles.stat, { backgroundColor: c.soft }]} accessible={spoken !== undefined} accessibilityLabel={spoken} accessibilityHint={hint}>
+      {content}
     </View>
   )
 }

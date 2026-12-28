@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, IconButton, LinearProgress, Tooltip } from '@mui/material'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
-import { formatDate, formatDistance, formatDuration, sportLabel } from '@kinetic/shared/format/format'
+import { activitySport, formatDate, formatDistance, formatDuration, sportLabel } from '@kinetic/shared/format/format'
 import { campaignPeriod, campaignStateText, campaignWeeks, daysUntil, goalsLoadError, goalSummary, mainGoal } from '@kinetic/shared/goals/goals'
 import type { CampaignWeek } from '@kinetic/shared/goals/goals'
 import { activitiesByDay, addDays, fitnessSeries, formBand, startOfDay } from '@kinetic/shared/training/training'
@@ -67,7 +67,7 @@ function ActivityWeeks({
           </div>
           {[...items].reverse().map((a) => (
             <div key={a.id} className={`row items-center no-wrap gap-3 w-full campaign-activity ${a.excluded ? 'campaign-activity--excluded' : ''}`}>
-              <SportIcon sport={a.sport} size={22} />
+              <SportIcon sport={activitySport(a)} size={22} />
               <Link to={`/activity/${a.id}`} className="column gap-0 min-w-0 flex-1 card-link">
                 <span className="row items-center no-wrap gap-1 min-w-0">
                   <span className="text-weight-medium ellipsis">{a.name}</span>
