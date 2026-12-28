@@ -115,6 +115,8 @@
     width: 100%;
 }
 .activity-best-effort-tile {
+    display: block;
+    text-decoration: none;
     position: relative;
     overflow: hidden;
     min-width: 0;
@@ -137,6 +139,7 @@
     border-color: rgba(205, 161, 77, .58);
     box-shadow: 0 8px 18px rgba(75, 54, 23, .12);
 }
+.activity-best-effort-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .activity-best-effort-heading {
     width: calc(100% + 24px);
     margin: -10px -12px 8px;

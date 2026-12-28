@@ -1,6 +1,6 @@
 // Pure performance calculations for the Best Efforts and Races pages (race predictions are in
 // predictionMethods.ts): personal-record progressions, power curves, FTP estimates and race split breakdowns.
-import { parseDate } from '../format/format'
+import { SPORT_COLORS, parseDate } from '../format/format'
 import type { BestEffortRow, MultisportEvent, RaceRow, TrainingActivity } from '../core/types'
 
 const DAY_MS = 86_400_000
@@ -235,32 +235,27 @@ export function splitKind(label: string): SplitKind {
   return 'other'
 }
 
-/** Colours of the disciplines and transitions, shared by the breakdown bars and route maps. */
+/**
+ * Colours of the disciplines and transitions, shared by the breakdown bars and route maps: each
+ * discipline in its sport's own activity colour.
+ */
 export const KIND_COLORS: Partial<Record<SplitKind, string>> = {
-  swim: '#00a3ff',
+  swim: SPORT_COLORS.swimming,
   t1: '#9ca3af',
-  bike: '#00c853',
+  bike: SPORT_COLORS.cycling,
   t2: '#6b7280',
-  run: '#f97316',
+  run: SPORT_COLORS.running,
 }
 /** Labels that are not swim, bike, run or a first/second transition. */
 export const OTHER_COLORS = ['#7c4dff', '#ff4dd8', '#14b8a6', '#ffb300', '#ff2d55', '#64748b']
-// Repeated disciplines (a duathlon's Run 1 and Run 2) get a lighter shade for the second one
-const SECOND_SHADE: Partial<Record<SplitKind, string>> = { swim: '#66c7ff', bike: '#5ee08f', run: '#fdba74' }
 
 export const isTransition = (label: string) => /^t\d+$/.test(splitKind(label)) || /^T\s*\d+$/i.test(label.trim())
 
-/** Colour per segment label of one event: by discipline, lighter for its second run/ride/swim. */
+/** Colour per segment label of one event: by discipline, the same for a repeated run/ride/swim. */
 export function segmentColors(labels: string[]): string[] {
-  const used = new Map<SplitKind, number>()
   return labels.map((label) => {
     if (isTransition(label)) return splitKind(label) === 't2' ? KIND_COLORS.t2! : KIND_COLORS.t1!
-    const kind = splitKind(label)
-    const base = KIND_COLORS[kind]
-    if (!base) return OTHER_COLORS[0]
-    const count = used.get(kind) ?? 0
-    used.set(kind, count + 1)
-    return count > 0 ? (SECOND_SHADE[kind] ?? base) : base
+    return KIND_COLORS[splitKind(label)] ?? OTHER_COLORS[0]
   })
 }
 

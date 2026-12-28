@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { router } from 'expo-router'
 import { View } from 'react-native'
 import { filterRaces } from '@kinetic/shared/activities/activityList'
-import { activityTag, formatDate, formatDistance, formatDuration, kindLabel } from '@kinetic/shared/format/format'
+import { activitySport, activityTag, formatDate, formatDistance, formatDuration, kindLabel } from '@kinetic/shared/format/format'
 import { formatRank } from '@kinetic/shared/format/forms'
 import { signedDuration } from '@kinetic/shared/goals/goals'
 import type { RaceRow } from '@kinetic/shared/core/types'
@@ -73,7 +73,7 @@ export default function RacesScreen() {
         return (
           <Card key={a.id} onPress={() => router.push(`/activity/${a.id}`)}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <SportIcon sport={a.sport} size={28} />
+              <SportIcon sport={activitySport(a)} size={28} />
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <T style={{ fontWeight: '600', flexShrink: 1 }}>{a.name}</T>

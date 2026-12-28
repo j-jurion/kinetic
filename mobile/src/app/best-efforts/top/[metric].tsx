@@ -27,7 +27,7 @@ export default function TopActivitiesScreen() {
   }, [activities])
 
   if (!config) return <Empty icon="error_outline">Unknown ranking '{metric}'.</Empty>
-  const other = TOP_METRICS[metric === 'elevation' ? 'distance' : 'elevation']
+  const other = config.other
   const values = rows.map((a) => a[config.field] ?? 0)
 
   return (
@@ -43,7 +43,7 @@ export default function TopActivitiesScreen() {
       {!error && !activities && <Loading />}
       {activities && activities.length === 0 && (
         <Empty icon={config.icon}>
-          No {sportLabel(sport || ALL_RUNNING).toLowerCase()} activities with {metric} data yet.
+          No {sportLabel(sport || ALL_RUNNING).toLowerCase()} activities with {config.dataLabel} yet.
         </Empty>
       )}
       {activities && activities.length > 0 && (
@@ -52,7 +52,7 @@ export default function TopActivitiesScreen() {
             <Stat label="Activities" value={rows.length} />
             <Stat label={config.bestLabel} value={config.format(Math.max(...values), sport)} />
             <Stat label="Average" value={config.format(values.reduce((s, v) => s + v, 0) / values.length, sport)} />
-            <Stat label={config.totalLabel} value={config.formatTotal(values.reduce((s, v) => s + v, 0), sport)} />
+            {config.total && <Stat label={config.total.label} value={config.total.format(values.reduce((s, v) => s + v, 0), sport)} />}
           </StatGrid>
           <Card>
             <Table

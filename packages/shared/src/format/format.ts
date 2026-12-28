@@ -25,6 +25,8 @@ export const SPORT_COLORS: Record<string, string> = {
   running: '#ff2d55',
   trail_running: '#ff7a00',
   cycling: '#00c853',
+  // How a virtual or indoor ride is shown (activitySport); its sport is cycling
+  virtual_cycling: '#7cb342',
   swimming: '#00a3ff',
   hiking: '#ffb300',
   walking: '#aeea00',
@@ -68,6 +70,14 @@ export const SILVER = '#a8a9ad'
 export const BRONZE = '#cd7f32'
 export const MEDAL_COLORS: Record<number, string> = { 1: GOLD, 2: SILVER, 3: BRONZE }
 export const MEDAL_LABELS: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd' }
+
+/** Virtual and indoor rides: cycling in every calculation and filter but the map's, shown as a kind of their own. */
+export const VIRTUAL_CYCLING = 'virtual_cycling'
+
+/** What an activity is shown as (icon, colour and label): its sport, or virtual cycling. */
+export function activitySport(activity: { sport: string; is_virtual?: boolean | null }): string {
+  return activity.sport === 'cycling' && activity.is_virtual ? VIRTUAL_CYCLING : activity.sport
+}
 
 export function sportLabel(sport: string): string {
   if (SPORT_GROUP_LABELS[sport]) return SPORT_GROUP_LABELS[sport]
@@ -172,10 +182,13 @@ export function toIsoLocal(d: Date): string {
   )
 }
 
+/** A time rounded to the nearest second. */
 export function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = Math.floor(seconds % 60)
+  // Round the whole time first, so 59.6 s becomes 1:00 and never 0:60
+  const total = Math.round(seconds)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
   if (h > 0) return `${h}h ${pad(m)}m ${pad(s)}s`
   return `${m}:${pad(s)}`
 }
@@ -183,21 +196,22 @@ export function formatDuration(seconds: number): string {
 /** Swimming distances are shown in metres, every other sport in kilometres. */
 export function formatDistance(meters: number, sport?: string | null): string {
   if (isSwimming(sport)) return `${meters.toFixed(0)} m`
-  return `${(meters / 1000).toFixed(2)} km`
+  // Round in whole units first: 1.005 is stored as slightly less, so toFixed alone gives 1.00
+  return `${(Math.round(meters / 10) / 100).toFixed(2)} km`
 }
 
 export function distanceLabel(distance: number, sport?: string | null): string {
   if (isSwimming(sport)) return `${distance.toFixed(0)} m`
-  return DISTANCE_LABELS[String(distance)] ?? `${(distance / 1000).toFixed(1)} km`
+  return DISTANCE_LABELS[String(distance)] ?? `${(Math.round(distance / 100) / 10).toFixed(1)} km`
 }
 
-/** Pace per 100 m for swimming, per kilometre for every other sport. */
+/** Pace per 100 m for swimming, per kilometre for every other sport, to the nearest second. */
 export function formatPace(distanceM: number, durationS: number, sport?: string | null): string {
   if (distanceM <= 0) return '-'
   const reference = isSwimming(sport) ? 100 : 1000
-  const pace = durationS / (distanceM / reference)
+  const pace = Math.round(durationS / (distanceM / reference))
   const m = Math.floor(pace / 60)
-  const s = Math.floor(pace % 60)
+  const s = pace % 60
   return `${m}:${pad(s)} /${reference === 100 ? '100m' : 'km'}`
 }
 

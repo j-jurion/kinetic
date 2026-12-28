@@ -7,14 +7,13 @@ original FIT file on request. Parsing is slow, so files are cached once read.
 import gzip
 import hashlib
 import json
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
 from loguru import logger
 
+from app.fit.fit_decode import FitData, read_fit
 from app.integrations.garmin_sync import UPLOAD_DIR
 from app.training import analysis
 
@@ -46,23 +45,6 @@ FIELDS = (
 _SEMICIRCLES_TO_DEG = 180.0 / (2**31)
 # Decimals kept per field when averaging (positions need ~10 cm precision)
 _DECIMALS = {"lat": 6, "lon": 6}
-# Garmin writes its VO2max estimate in an undocumented message (140) that the FIT profile does
-# not name. Field 7 holds it as VO2max / 3.5 in 16.16 fixed point, as decoded by the community
-# (not by Garmin): a raw 1051147 is 56.1 ml/kg/min. It is the running VO2max.
-GARMIN_METRICS_MESSAGE = 140
-GARMIN_VO2MAX_FIELD = 7
-_VO2MAX_SCALE = 3.5 / 65536
-
-
-@dataclass(frozen=True)
-class FitData:
-    records: tuple[dict, ...]
-    lengths: tuple[dict, ...]
-    # Values the watch was set up with: max_hr, threshold_hr, ftp, weight, resting_hr; and
-    # vo2max, the watch's running VO2max estimate
-    settings: dict
-    # Per session: start_time, sport and the training effects
-    sessions: tuple[dict, ...] = ()
 
 
 def _value(record: dict, *names: str) -> Optional[float]:
@@ -78,70 +60,6 @@ def _value(record: dict, *names: str) -> Optional[float]:
 
 def _as_utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-
-
-def _plausible(value, low: float, high: float) -> Optional[float]:
-    """A setting only when it is a sensible number (watches store 0 or junk for unset)."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    return number if low <= number <= high else None
-
-
-@lru_cache(maxsize=32)
-def _read_fit(path: str, mtime: float) -> FitData:
-    """Records, pool lengths and watch settings of a FIT file (cached per file version)."""
-    import fitparse
-
-    records, lengths, sessions = [], [], []
-    settings: dict = {}
-    for message in fitparse.FitFile(path).get_messages(
-        ["record", "length", "zones_target", "user_profile", "session", GARMIN_METRICS_MESSAGE]
-    ):
-        values = {field.name: field.value for field in message.fields}
-        if message.mesg_num == GARMIN_METRICS_MESSAGE:
-            raw = next(
-                (f.raw_value for f in message.fields if f.def_num == GARMIN_VO2MAX_FIELD), None
-            )
-            if isinstance(raw, int):
-                settings.setdefault("vo2max", _plausible(raw * _VO2MAX_SCALE, 20, 95))
-        elif message.name == "session":
-            sessions.append(
-                {
-                    "start_time": values.get("start_time"),
-                    "sport": values.get("sport"),
-                    "aerobic_te": _plausible(values.get("total_training_effect"), 0, 5),
-                    "anaerobic_te": _plausible(
-                        values.get("total_anaerobic_training_effect"), 0, 5
-                    ),
-                }
-            )
-        elif message.name == "record":
-            records.append(values)
-        elif message.name == "length":
-            lengths.append(values)
-        elif message.name == "zones_target":
-            settings.setdefault("max_hr", _plausible(values.get("max_heart_rate"), 120, 230))
-            settings.setdefault(
-                "threshold_hr", _plausible(values.get("threshold_heart_rate"), 100, 220)
-            )
-            settings.setdefault(
-                "ftp", _plausible(values.get("functional_threshold_power"), 50, 600)
-            )
-        elif message.name == "user_profile":
-            settings.setdefault("weight", _plausible(values.get("weight"), 30, 200))
-            settings.setdefault("resting_hr", _plausible(values.get("resting_heart_rate"), 30, 100))
-    return FitData(
-        tuple(records),
-        tuple(lengths),
-        {k: v for k, v in settings.items() if v},
-        tuple(sessions),
-    )
-
-
-def read_fit(path: Path) -> FitData:
-    return _read_fit(str(path), path.stat().st_mtime)
 
 
 def fit_path_for(stored: Optional[str]) -> Optional[Path]:

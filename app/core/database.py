@@ -72,10 +72,11 @@ def create_db_and_tables() -> None:
                 )
             )
             conn.commit()
+        if "is_virtual" not in existing:
+            conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN is_virtual BOOLEAN"))
+            conn.commit()
         if "owner_id" not in existing:
             conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN owner_id VARCHAR"))
-        if "gear_id" not in existing:
-            conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN gear_id INTEGER"))
         if "swim_location" not in existing:
             conn.execute(
                 sqlalchemy.text("ALTER TABLE activity ADD COLUMN swim_location VARCHAR(10)")
@@ -84,9 +85,6 @@ def create_db_and_tables() -> None:
             conn.execute(
                 sqlalchemy.text("ALTER TABLE activity ADD COLUMN pool_length_meters FLOAT")
             )
-        conn.execute(
-            sqlalchemy.text("CREATE INDEX IF NOT EXISTS ix_activity_gear_id ON activity(gear_id)")
-        )
         friend_columns = _columns(conn, "friend")
         if "owner_id" not in friend_columns:
             conn.execute(sqlalchemy.text("ALTER TABLE friend ADD COLUMN owner_id VARCHAR"))
@@ -119,9 +117,19 @@ def create_db_and_tables() -> None:
         if "target_amount" not in goal_columns:
             conn.execute(sqlalchemy.text("ALTER TABLE goal ADD COLUMN target_amount FLOAT"))
         _add_garmin_id_index(conn)
+        _drop_gear(conn, existing)
         conn.commit()
         _split_activity_kinds(conn)
         _backfill_route_shapes(conn)
+
+
+def _drop_gear(conn, activity_columns: set[str]) -> None:
+    """Drop the gear table and activity.gear_id, left over from the removed gear feature."""
+    if "gear_id" in activity_columns:
+        # SQLite will not drop a column that is indexed; Postgres drops the index with it
+        conn.execute(sqlalchemy.text("DROP INDEX IF EXISTS ix_activity_gear_id"))
+        conn.execute(sqlalchemy.text("ALTER TABLE activity DROP COLUMN gear_id"))
+    conn.execute(sqlalchemy.text("DROP TABLE IF EXISTS gear"))
 
 
 def _add_intensity_column(conn) -> None:

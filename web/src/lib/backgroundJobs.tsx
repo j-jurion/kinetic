@@ -6,7 +6,7 @@ import { api, ApiError } from './api'
 import { importAppleHealthExport } from './appleHealthExport'
 import type { ImportProgress, ImportSummary } from './appleHealthExport'
 import type { DateRange } from '@kinetic/shared/format/format'
-import { activitiesFromFiles, activitiesFromZip, importStravaActivities, importStravaGear } from './stravaExport'
+import { activitiesFromFiles, activitiesFromZip, importStravaActivities } from './stravaExport'
 import { exportKind } from './exportKind'
 import type { StravaProgress, StravaSummary } from './stravaExport'
 import { useNotify } from '../components/Notify'
@@ -267,8 +267,6 @@ export function BackgroundJobsProvider({ children }: { children: ReactNode }) {
           const activities =
             source.kind === 'zip' ? await activitiesFromZip(source.file) : activitiesFromFiles(source.files)
           if (!activities.length) throw new Error('No .fit, .gpx or .tcx files chosen')
-          // The shoes and bikes first, so the activities find their gear with its details
-          if (source.kind === 'zip') await importStravaGear(source.file)
           const summary = await importStravaActivities(activities, {
             range,
             signal: controller.signal,

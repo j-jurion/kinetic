@@ -16,7 +16,7 @@ import {
   chanceRangeText,
   pickedLength,
   timeRangeText,
-  sameScheme,
+  schemeCards,
   schemeText,
   schemeWeeks,
   suggestCampaignLength,
@@ -252,8 +252,34 @@ describe('suggestSchemes', () => {
     const result = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY, chosen })!
     expect(result.chosen!.scheme).toBe(chosen)
     expect(result.chosen!.peakMeters).toBeLessThanOrEqual(33000)
-    expect(sameScheme(result.chosen!.scheme, chosen)).toBe(true)
-    expect(sameScheme(result.schemes[2].scheme, chosen)).toBe(false)
+    expect(result.schemes[2].scheme).not.toEqual(chosen)
+  })
+
+  it('has the whole campaign: the finished weeks as they were run, then the scheme', () => {
+    const today = day('2026-02-25') // Wednesday of week 8 of 16
+    const activities = [
+      trainingActivity({ date: '2026-01-06T08:00:00', distance_meters: 12000 }),
+      trainingActivity({ date: '2026-01-11T08:00:00', sport: 'trail_running', distance_meters: 8000 }),
+      trainingActivity({ date: '2026-01-07T08:00:00', sport: 'cycling', distance_meters: 50000 }),
+      trainingActivity({ date: '2026-02-24T08:00:00', distance_meters: 9000 }), // this week: the scheme's
+    ]
+    const { done, schemes, currentWeek } = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), activities, { today })!
+    expect([...done, ...schemes[0].weeks].map((w) => w.week)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1))
+    expect(currentWeek).toBe(8)
+    expect(done.map((w) => w.meters)).toEqual([20000, 0, 0, 0, 0, 0, 0])
+    const whole = schemeWeeks(scheme(), CAMPAIGN, goal(), 30000)
+    expect([...done, ...schemes[0].weeks].map((w) => w.phase)).toEqual(whole.map((w) => w.phase))
+    expect(suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY })!).toMatchObject({ done: [], currentWeek: 1 })
+    expect(suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: addDays(TODAY, -14) })!.currentWeek).toBeNull()
+  })
+
+  it('shows the chosen scheme once, in the place of the suggestion of its kind', () => {
+    const chosen = scheme({ key: 'with_margin', peak_weekly_meters: 33000, runs_per_week: 5 })
+    const result = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY, chosen })!
+    expect(schemeCards(result)).toEqual([result.schemes[0], result.schemes[1], result.chosen])
+    expect(schemeCards({ ...result, chosen: null })).toBe(result.schemes)
+    // A kind that is not suggested now still shows
+    expect(schemeCards({ schemes: result.schemes.slice(0, 2), chosen: result.chosen })[0]).toBe(result.chosen)
   })
 })
 
@@ -269,7 +295,7 @@ describe('suggestCampaignLength', () => {
     expect(usualCampaignWeeks(100000)).toEqual({ usual: 20, least: 16 })
   })
 
-  it('without a dated running race: three plain lengths from this week, and why', () => {
+  it('without a date: three plain lengths from this week, and why', () => {
     const none = suggestCampaignLength(null, runner.activities, { today: day('2026-01-07') })!
     expect(none.tailored).toBe(false)
     expect(weeksOf(none)).toEqual([8, 12, 16])
@@ -278,7 +304,29 @@ describe('suggestCampaignLength', () => {
     expect(dayKey(none.suggested.end)).toBe('2026-03-29')
     expect(none.reason).toBe('Pick a goal to tune the length to it.')
     expect(suggestCampaignLength(race({ date: null }), runner.activities, { today: TODAY })!.reason).toMatch(/has no date yet/)
-    expect(suggestCampaignLength(race({ sport: 'cycling' }), runner.activities, { today: TODAY })!.reason).toMatch(/not a running race/)
+  })
+
+  it('ends on the date of a goal it cannot tune to: another sport, or no distance', () => {
+    for (const fields of [{ sport: 'cycling' }, { sport: 'swimming' }, { distance_meters: null }]) {
+      const s = suggestCampaignLength(race({ ...fields, date: '2026-07-25' }), [], { today: day('2026-01-07') })!
+      expect(s.tailored).toBe(false)
+      expect(weeksOf(s)).toEqual([8, 12, 16])
+      expect(s.choices.map((c) => dayKey(c.end))).toEqual(['2026-07-25', '2026-07-25', '2026-07-25'])
+      expect(s.choices.map((c) => dayKey(c.start))).toEqual(['2026-06-01', '2026-05-04', '2026-04-06'])
+      expect(s.reason).toMatch(/not a running race.* up to race day\.$/)
+    }
+  })
+
+  it('never starts plain lengths before this week, nor offers any once the date has passed', () => {
+    const until = (date: string) => suggestCampaignLength(race({ sport: 'cycling', date }), [], { today: day('2026-01-07') })
+    expect(weeksOf(until('2026-04-12')!)).toEqual([8, 12, 14])
+    const close = until('2026-02-15')!
+    expect(weeksOf(close)).toEqual([2, 4, 6])
+    expect(close.choices.map((c) => c.label)).toEqual(['Sharp', 'Compact', 'Standard'])
+    expect(dayKey(close.suggested.start)).toBe('2026-01-05')
+    expect(close.reason).toMatch(/^Only 6 weeks left/)
+    expect(weeksOf(until('2026-01-07')!)).toEqual([1])
+    expect(until('2026-01-06')).toBeNull()
   })
 
   it('tunes the length to a PR with a deadline as to a race', () => {
