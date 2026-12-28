@@ -634,7 +634,7 @@ const WORTHWHILE_CHANCE = 0.05
 export const MAX_CAMPAIGN_WEEKS = 24
 /** The longer choice runs this many weeks more than the suggested one. */
 const LONGER_WEEKS = 4
-/** Lengths offered without a dated running race to tune them to, from this week on. */
+/** Lengths offered without a dated running race to tune them to: up to the goal's date, or from this week on without one. */
 export const PLAIN_CAMPAIGN_WEEKS = [8, 12, 16]
 
 export type LengthKey = 'shorter' | 'suggested' | 'longer'
@@ -674,7 +674,7 @@ export interface CampaignLength {
   suggested: LengthChoice
   /** Why the suggested length, in a sentence. */
   reason: string
-  /** Tuned to a dated running race (else plain lengths from this week). */
+  /** Tuned to a dated running race (else plain lengths: up to the goal's date, or from this week without one). */
   tailored: boolean
 }
 
@@ -685,7 +685,7 @@ function rampWeeks(from: number, to: number, ramp: number): number {
   return steps + Math.floor(steps / (LIGHT_WEEK_EVERY - 1))
 }
 
-/** Three plain lengths from this week's Monday, for a campaign without a dated running race. */
+/** Three plain lengths from this week's Monday, for a campaign towards no date. */
 function plainLengths(today: Date, main: Goal | null): CampaignLength {
   const monday = mondayOf(today)
   const choices = PLAIN_CAMPAIGN_WEEKS.map((weeks, i): LengthChoice => {
@@ -702,10 +702,45 @@ function plainLengths(today: Date, main: Goal | null): CampaignLength {
   })
   const why = !main
     ? 'Pick a goal to tune the length to it.'
-    : !canSuggest(main)
-      ? `${main.name} is not a running race or PR over a distance, so these are plain lengths from this week.`
-      : `${main.name} has no ${main.kind === 'pr' ? 'deadline' : 'date'} yet, so these are plain lengths from this week.`
+    : `${main.name} has no ${main.kind === 'pr' ? 'deadline' : 'date'} yet, so these are plain lengths from this week.`
   return { choices, suggested: choices[1], reason: why, tailored: false }
+}
+
+/** Two lengths on one side of the suggested one: tell them apart. */
+function relabelDoubles(choices: LengthChoice[]): void {
+  const shorter = choices.filter((c) => c.key === 'shorter')
+  if (shorter.length > 1) shorter[0].label = 'Sharp'
+  const longer = choices.filter((c) => c.key === 'longer')
+  if (longer.length > 1) longer[longer.length - 1].label = 'Unhurried'
+}
+
+/**
+ * Plain lengths up to a dated goal there is no build-up to tune for (another sport, or no
+ * distance): all end on its date and start on a Monday, this week's at the earliest.
+ */
+function plainLengthsUntil(end: Date, today: Date, goal: Goal): CampaignLength {
+  const available = weeksBetween(mondayOf(today), mondayOf(end)) + 1
+  const weeks = Math.min(PLAIN_CAMPAIGN_WEEKS[1], available)
+  const lengths = new Set(PLAIN_CAMPAIGN_WEEKS.map((w) => Math.min(w, available)))
+  // Little time left: shorter ones instead
+  for (const extra of [weeks - 2, weeks - 4, weeks - 1]) {
+    if (lengths.size < 3 && extra >= 1) lengths.add(extra)
+  }
+  const reason =
+    available < PLAIN_CAMPAIGN_WEEKS[0]
+      ? `Only ${available} week${available === 1 ? '' : 's'} left before ${goal.name}.`
+      : `${goal.name} is not a running race or PR over a distance, so these are plain lengths up to ${goalDayText(goal)}.`
+  const choices = [...lengths]
+    .sort((a, b) => a - b)
+    .map((w): LengthChoice => {
+      const key: LengthKey = w === weeks ? 'suggested' : w < weeks ? 'shorter' : 'longer'
+      const apart = Math.abs(w - weeks)
+      const apartText = `${apart} week${apart === 1 ? '' : 's'}`
+      const text = key === 'suggested' ? reason : key === 'shorter' ? `Starts ${apartText} later.` : `${apartText} more to build up gradually.`
+      return { key, label: LENGTH_LABELS[key], weeks: w, start: addDays(mondayOf(end), -(w - 1) * 7), end, text, schemes: null }
+    })
+  relabelDoubles(choices)
+  return { choices, suggested: choices.find((c) => c.key === 'suggested')!, reason, tailored: false }
 }
 
 /**
@@ -716,8 +751,9 @@ function plainLengths(today: Date, main: Goal | null): CampaignLength {
  * distance asks; with a target, the shortest length from there whose Committed scheme is on
  * track for it (or, when none is, no longer than extra weeks still raise the chance). Next to
  * it: the least the distance takes, and a few weeks more (as far as there is time), each with
- * its Steady, Committed and Ambitious schemes played out to race day. Without such a race (no goal, no date, another sport): plain
- * lengths from this week. Null once race day has passed.
+ * its Steady, Committed and Ambitious schemes played out to race day. Any other dated goal
+ * (another sport, no distance): plain lengths that end on its date. Without a date: plain
+ * lengths from this week. Null once the goal's date has passed.
  */
 export function suggestCampaignLength(
   main: Goal | null,
@@ -725,11 +761,12 @@ export function suggestCampaignLength(
   options: Omit<SchemeOptions, 'chosen' | 'model' | 'quick'> = {},
 ): CampaignLength | null {
   const today = startOfDay(options.today ?? new Date())
-  if (!canSuggest(main) || !main!.date) return plainLengths(today, main)
-  const raceDay = parseDate(main!.date)
+  if (!main?.date) return plainLengths(today, main)
+  const raceDay = parseDate(main.date)
   if (!raceDay || startOfDay(raceDay) < today) return null
-  const goal = main!
+  const goal = main
   const end = startOfDay(raceDay)
+  if (!canSuggest(goal)) return plainLengthsUntil(end, today, goal)
   const raceMeters = goal.distance_meters!
   // Campaigns start on a Monday, so race week (Monday to race day) is the last of `weeks`
   const startFor = (weeks: number) => addDays(mondayOf(end), -(weeks - 1) * 7)
@@ -830,11 +867,7 @@ export function suggestCampaignLength(
           : `${w - weeks} week${w - weeks === 1 ? '' : 's'} more to build up gradually${w === available ? ': all the time there is' : ''}.`
     return { key, label: LENGTH_LABELS[key], weeks: w, start: startFor(w), end, text, schemes: outcomes(w) }
   })
-  // Two on one side: tell them apart
-  const shorter = choices.filter((c) => c.key === 'shorter')
-  if (shorter.length > 1) shorter[0].label = 'Sharp'
-  const longer = choices.filter((c) => c.key === 'longer')
-  if (longer.length > 1) longer[longer.length - 1].label = 'Unhurried'
+  relabelDoubles(choices)
   return { choices, suggested: choices.find((c) => c.key === 'suggested')!, reason, tailored: true }
 }
 
