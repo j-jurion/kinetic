@@ -10,7 +10,7 @@ import type { SplitStrategy } from '../goals/campaignTools'
 import { bestPerDistance, distanceInput, distanceUnit, paceUnit, parseDistanceInput } from '../goals/goals'
 import type { GoalForm } from '../goals/goals'
 import { vdot, vdotTime } from '../goals/predictionMethods'
-import { paceRange, trainingPaces } from '../goals/suggestedWeek'
+import { paceRange, trainingPaces } from '../goals/profiles/running'
 import { MIN_PREDICTION_SOURCE } from './performance'
 
 export type CalcSport = 'running' | 'cycling' | 'swimming'

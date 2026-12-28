@@ -5,6 +5,9 @@ Each entry links to its pull request.
 
 ## 2026-12-28
 
+### Changed
+- Campaign suggestions read their running rules from a sport profile, so other sports can follow; nothing changes for running ([#129](https://github.com/j-jurion/kinetic/pull/129))
+
 ### Fixed
 - The lengths proposed for a new campaign now end on your A goal's date for every sport, instead of starting this week when the goal is not a run over a distance ([#153](https://github.com/j-jurion/kinetic/pull/153))
 
