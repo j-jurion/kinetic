@@ -3,6 +3,11 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-28
+
+### Fixed
+- The lengths proposed for a new campaign now end on your A goal's date for every sport, instead of starting this week when the goal is not a run over a distance ([#153](https://github.com/j-jurion/kinetic/pull/153))
+
 ## 2026-12-27
 
 ### Added
