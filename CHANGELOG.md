@@ -5,6 +5,9 @@ Each entry links to its pull request.
 
 ## 2026-12-28
 
+### Added
+- Swims keep whether they were in a pool or open water, and the pool's length, from the watch's file; swims imported before are filled in, and the place can be corrected by hand ([#131](https://github.com/j-jurion/kinetic/pull/131))
+
 ### Changed
 - Campaign suggestions read their running rules from a sport profile, so other sports can follow; nothing changes for running ([#129](https://github.com/j-jurion/kinetic/pull/129))
 - A campaign's taper follows how long the main race takes, not its distance: over 2½ hours 3 weeks, over 75 minutes 2, shorter 1 ([#130](https://github.com/j-jurion/kinetic/pull/130))

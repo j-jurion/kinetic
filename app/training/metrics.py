@@ -333,6 +333,8 @@ def overview() -> dict[str, Any]:
                 "avg_vertical_ratio": metrics.avg_vertical_ratio if metrics else None,
                 "avg_swolf": metrics.avg_swolf if metrics else None,
                 "avg_stroke_rate": metrics.avg_stroke_rate if metrics else None,
+                "swim_location": activity.swim_location,
+                "pool_length_meters": activity.pool_length_meters,
                 "vo2max": metrics.vo2max if metrics else None,
                 "aerobic_training_effect": metrics.aerobic_training_effect if metrics else None,
                 "anaerobic_training_effect": (

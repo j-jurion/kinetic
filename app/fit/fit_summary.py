@@ -7,11 +7,12 @@ known from the message definitions, so a file takes milliseconds.
 
 Only these fields are read, named and scaled as fitparse names and scales them:
 ``total_elapsed_time``, ``total_timer_time``, ``total_distance`` and, for sessions,
-``sport`` and ``sub_sport``. A file this reader cannot follow raises ``FitSummaryError``;
-callers fall back to fitparse then.
+``sport``, ``sub_sport`` and ``pool_length``. A file this reader cannot follow raises
+``FitSummaryError``; callers fall back to fitparse then.
 """
 
 import struct
+from pathlib import Path
 
 from fitparse.profile import FIELD_TYPES
 
@@ -26,7 +27,10 @@ _TIMES = {
 }
 # Session field number: enum name (one byte)
 _SESSION_ENUMS = {5: "sport", 6: "sub_sport"}
+# Session field number: (name, scale), 16-bit unsigned
+_SESSION_UINT16 = {44: ("pool_length", 100)}
 _INVALID_UINT32 = 0xFFFFFFFF
+_INVALID_UINT16 = 0xFFFF
 _INVALID_ENUM = 0xFF
 
 
@@ -97,6 +101,11 @@ def read_summaries(data: bytes) -> tuple[list[dict], list[dict]]:
                         if raw != _INVALID_ENUM:
                             name = _SESSION_ENUMS[field_number]
                             values[name] = _enum(name, raw)
+                    elif number == SESSION and field_number in _SESSION_UINT16 and field_size == 2:
+                        raw = struct.unpack_from(endian + "H", data, offset)[0]
+                        if raw != _INVALID_UINT16:
+                            name, scale = _SESSION_UINT16[field_number]
+                            values[name] = raw / scale
                     offset += field_size
                 (sessions if number == SESSION else laps).append(values)
             pos += size
@@ -104,4 +113,21 @@ def read_summaries(data: bytes) -> tuple[list[dict], list[dict]]:
         raise FitSummaryError("Truncated FIT message") from exc
     if pos != end:
         raise FitSummaryError("A message runs past the end of the data")
+    return sessions, laps
+
+
+def file_summaries(path: Path) -> tuple[list[dict], list[dict]]:
+    """The session and lap messages of a FIT file: read quickly without decoding the records,
+    or with fitparse for a file the quick reader cannot follow."""
+    try:
+        return read_summaries(path.read_bytes())
+    except FitSummaryError:
+        pass
+    import fitparse
+
+    sessions: list[dict] = []
+    laps: list[dict] = []
+    for message in fitparse.FitFile(str(path)).get_messages(["session", "lap"]):
+        values = {f.name: f.value for f in message.fields}
+        (sessions if message.name == "session" else laps).append(values)
     return sessions, laps

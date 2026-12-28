@@ -6,7 +6,7 @@ const activity = (id: number, date: string, sport = 'running', distance: number 
   id, name: `Activity ${id}`, sport, kind: 'training', intensity: null, date, duration_seconds: 3600,
   distance_meters: distance, elevation_gain_meters: null, avg_heart_rate: null, max_heart_rate: null,
   avg_speed_ms: null, max_speed_ms: null, avg_cadence: null, avg_power: null, calories: null, notes: null,
-  parent_id: null, garmin_activity_id: null, has_route: false,
+  parent_id: null, garmin_activity_id: null, has_route: false, swim_location: null, pool_length_meters: null,
 })
 
 const goal = (id: number, date: string | null, priority: Goal['priority'] = 'A'): Goal => ({

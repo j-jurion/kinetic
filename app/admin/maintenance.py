@@ -179,21 +179,7 @@ class DurationReport:
     skipped: str = ""
 
 
-def _file_summaries(path: Path) -> tuple[list[dict], list[dict]]:
-    """The session and lap messages of a FIT file: read quickly without decoding the records,
-    or with fitparse for a file the quick reader cannot follow."""
-    try:
-        return fit_summary.read_summaries(path.read_bytes())
-    except fit_summary.FitSummaryError:
-        pass
-    import fitparse
-
-    sessions: list[dict] = []
-    laps: list[dict] = []
-    for message in fitparse.FitFile(str(path)).get_messages(["session", "lap"]):
-        values = {f.name: f.value for f in message.fields}
-        (sessions if message.name == "session" else laps).append(values)
-    return sessions, laps
+_file_summaries = fit_summary.file_summaries
 
 
 def _recalculate_duration(

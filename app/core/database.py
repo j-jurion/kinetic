@@ -77,6 +77,14 @@ def create_db_and_tables() -> None:
             conn.commit()
         if "owner_id" not in existing:
             conn.execute(sqlalchemy.text("ALTER TABLE activity ADD COLUMN owner_id VARCHAR"))
+        if "swim_location" not in existing:
+            conn.execute(
+                sqlalchemy.text("ALTER TABLE activity ADD COLUMN swim_location VARCHAR(10)")
+            )
+        if "pool_length_meters" not in existing:
+            conn.execute(
+                sqlalchemy.text("ALTER TABLE activity ADD COLUMN pool_length_meters FLOAT")
+            )
         friend_columns = _columns(conn, "friend")
         if "owner_id" not in friend_columns:
             conn.execute(sqlalchemy.text("ALTER TABLE friend ADD COLUMN owner_id VARCHAR"))
