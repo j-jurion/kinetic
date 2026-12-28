@@ -312,13 +312,22 @@ describe('suggestCampaignLength', () => {
   })
 
   it('ends on the date of a goal it cannot tune to: another sport, or no distance', () => {
-    for (const fields of [{ sport: 'cycling' }, { sport: 'swimming' }, { distance_meters: null }]) {
+    for (const fields of [{ sport: 'cycling' }, { distance_meters: null }, { sport: 'swimming', distance_meters: null }]) {
       const s = suggestCampaignLength(race({ ...fields, date: '2026-07-25' }), [], { today: day('2026-01-07') })!
       expect(s.tailored).toBe(false)
       expect(weeksOf(s)).toEqual([8, 12, 16])
       expect(s.choices.map((c) => dayKey(c.end))).toEqual(['2026-07-25', '2026-07-25', '2026-07-25'])
       expect(s.choices.map((c) => dayKey(c.start))).toEqual(['2026-06-01', '2026-05-04', '2026-04-06'])
-      expect(s.reason).toMatch(/not a running race.* up to race day\.$/)
+      expect(s.reason).toMatch(/not a running or swimming race.* up to race day\.$/)
+    }
+  })
+
+  it('tunes a swim over a distance, and still ends every length on its date', () => {
+    const s = suggestCampaignLength(race({ sport: 'swimming', distance_meters: 3800, date: '2026-07-25' }), [], { today: day('2026-01-07') })!
+    expect(s.tailored).toBe(true)
+    for (const c of s.choices) {
+      expect(dayKey(c.end)).toBe('2026-07-25')
+      expect(c.start.getDay()).toBe(1)
     }
   })
 

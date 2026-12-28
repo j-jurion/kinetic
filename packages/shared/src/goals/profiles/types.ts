@@ -3,7 +3,7 @@
 // and the sessions that differ. A campaign follows the profile of its main goal's sport.
 
 import type { PhaseName } from '../campaignTools'
-import type { CampaignScheme, Goal, TrainingActivity } from '../../core/types'
+import type { BestEffortRow, CampaignScheme, Goal, TrainingActivity } from '../../core/types'
 import type { PlannedSession, SuggestedSession } from './sessions'
 
 export type SchemeKey = CampaignScheme['key']
@@ -52,7 +52,13 @@ export interface WeekContext {
   tsb: number | null
   /** Race time to take the paces from (the target, else the prediction), or null. */
   raceSeconds: number | null
+  /** Best efforts, for profiles that take paces from them; may be empty. */
+  efforts: BestEffortRow[]
+  today: Date
 }
+
+/** Where a week's paces come from. */
+export type PaceSource = 'target' | 'prediction' | 'threshold' | null
 
 export interface SportProfile {
   key: string
@@ -66,6 +72,12 @@ export interface SportProfile {
   volumeText(meters: number): string
   /** "4 runs" */
   sessionsText(count: number): string
+  /**
+   * Whether the finish predictions and the fitness projection (predictionMethods.ts,
+   * fitnessProjection.ts) work for this sport. Without them schemes follow the distance and
+   * paces come from the target or the profile's own way.
+   */
+  predicts: boolean
 
   /** Weekly volume suggested without any in the weeks before. */
   minWeekMeters: number
@@ -99,8 +111,8 @@ export interface SportProfile {
   /** The long session of a week with this volume. */
   longSessionMeters(weekMeters: number, phase: PhaseName, raceMeters: number): number
 
-  /** The sessions of a week, and notes on them. */
-  buildWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: string[] }
+  /** The sessions of a week, and notes on them; `paceSource` when the paces come from elsewhere than the race time. */
+  buildWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: string[]; paceSource?: PaceSource }
   /** Whether an activity does a session: far enough, and fast enough for a hard one. */
   fits(session: Pick<SuggestedSession, 'minMeters' | 'maxPace'>, activity: FitActivity): boolean
 }

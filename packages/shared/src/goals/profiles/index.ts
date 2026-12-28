@@ -2,13 +2,15 @@
 
 import type { Goal } from '../../core/types'
 import { RUNNING_PROFILE } from './running'
+import { SWIMMING_PROFILE } from './swimming'
 import type { SportProfile } from './types'
 
 export type { SportProfile } from './types'
 export { RUNNING_PROFILE } from './running'
+export { SWIMMING_PROFILE } from './swimming'
 
 /** Every profile, one per sport family. */
-export const PROFILES: SportProfile[] = [RUNNING_PROFILE]
+export const PROFILES: SportProfile[] = [RUNNING_PROFILE, SWIMMING_PROFILE]
 
 /** The profile a goal's sport follows, or null when there is none for it. */
 export function profileForSport(sport: string): SportProfile | null {

@@ -15,7 +15,7 @@ import { addDays, dayKey, fitnessSeries, formBand, startOfDay } from '../trainin
 import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } from '../core/types'
 import { canSuggest, profileFor, RUNNING_PROFILE } from './profiles'
 import type { SportProfile } from './profiles'
-import type { FitActivity } from './profiles/types'
+import type { FitActivity, PaceSource } from './profiles/types'
 import type { SessionDone, SessionType, SuggestedSession } from './profiles/sessions'
 
 export { canSuggest } from './profiles'
@@ -66,7 +66,7 @@ export interface SuggestedWeek {
   /** Activities this week that match no session. */
   extra: SessionDone[]
   /** Where the paces come from, or null without any (efforts in words instead). */
-  paceSource: 'target' | 'prediction' | null
+  paceSource: PaceSource
   /** Why the week looks the way it does. */
   notes: string[]
 }
@@ -116,6 +116,8 @@ export interface SuggestOptions {
   scheme?: CampaignScheme | null
   /** Activities taken out of the campaign: they do not tick a session off. */
   excludedIds?: Set<number>
+  /** Best efforts, for profiles that take paces from them (swimming's threshold pace). */
+  efforts?: BestEffortRow[]
   today?: Date
 }
 
@@ -145,7 +147,7 @@ export function suggestedWeek(
   if (period.state !== 'active') return null
   const profile = profileFor(main)
   if (!profile) {
-    return { kind: 'none', reason: 'Make a running race or PR over a distance the main goal to get suggested sessions for each week.' }
+    return { kind: 'none', reason: 'Make a running or swimming race or PR over a distance the main goal to get suggested sessions for each week.' }
   }
   const goal = main!
   const raceMeters = goal.distance_meters!
@@ -164,7 +166,7 @@ export function suggestedWeek(
 
   // Paces
   const raceSeconds = goal.target_seconds || options.predictedSeconds || null
-  const paceSource = goal.target_seconds ? 'target' : options.predictedSeconds ? 'prediction' : null
+  let paceSource: PaceSource = goal.target_seconds ? 'target' : options.predictedSeconds ? 'prediction' : null
 
   // Volume
   const history = volumeHistory(activities, start, profile)
@@ -230,9 +232,12 @@ export function suggestedWeek(
     overreaching,
     tsb,
     raceSeconds,
+    efforts: options.efforts ?? [],
+    today,
   })
   const sessions = planned.sessions
   notes.push(...planned.notes)
+  if (planned.paceSource) paceSource = planned.paceSource
 
   // This week's activities in the sport
   const excluded = options.excludedIds ?? new Set<number>()
@@ -314,6 +319,9 @@ export function matchRuns(
 export function paceSourceText(source: SuggestedWeek['paceSource'], main: Pick<Goal, 'name' | 'target_seconds'> | null): string {
   if (source === 'target' && main?.target_seconds) return `Paces from your target of ${formatDuration(main.target_seconds)} for ${main.name}.`
   if (source === 'prediction') return 'Paces from your predicted finish time; add a target time to the goal to train for that instead.'
+  if (source === 'threshold') {
+    return 'Paces from your threshold pace (critical swim speed), from your best 200 m and 400 m in the pool of the last 12 weeks; add a target time to the goal to train for that instead.'
+  }
   return 'Add a target time to the goal to get paces.'
 }
 
@@ -335,10 +343,17 @@ export function campaignSuggestedWeek(
   tanda = false,
 ): SuggestedWeek | NoSuggestions | null {
   const main = mainGoal(campaign.goals)
-  const method = main && !main.target_seconds && efforts ? methodFor(main, activities, efforts, choice, today) : 'personal'
-  const predictedSeconds =
-    main && !main.target_seconds && efforts ? (predictToday(main, efforts, today, activities, undefined, method, tanda)?.seconds ?? null) : null
-  return suggestedWeek(campaign, main, activities, { predictedSeconds, excludedIds, today, scheme: campaign.scheme ?? null })
+  // Only sports the predictions know (running) get a predicted finish to take paces from
+  const predict = !!main && !main.target_seconds && !!efforts && !!profileFor(main)?.predicts
+  const method = predict ? methodFor(main, activities, efforts, choice, today) : 'personal'
+  const predictedSeconds = predict ? (predictToday(main, efforts, today, activities, undefined, method, tanda)?.seconds ?? null) : null
+  return suggestedWeek(campaign, main, activities, {
+    predictedSeconds,
+    excludedIds,
+    today,
+    scheme: campaign.scheme ?? null,
+    efforts: efforts ?? [],
+  })
 }
 
 /**

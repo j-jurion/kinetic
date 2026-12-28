@@ -7,6 +7,7 @@ Each entry links to its pull request.
 
 ### Added
 - Swims keep whether they were in a pool or open water, and the pool's length, from the watch's file; swims imported before are filled in, and the place can be corrected by hand ([#131](https://github.com/j-jurion/kinetic/pull/131))
+- Swim races and PRs get campaign suggestions: weekly swims with paces per 100 m from the target or your threshold pace, schemes and a suggested length ([#132](https://github.com/j-jurion/kinetic/pull/132))
 
 ### Changed
 - Campaign suggestions read their running rules from a sport profile, so other sports can follow; nothing changes for running ([#129](https://github.com/j-jurion/kinetic/pull/129))

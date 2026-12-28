@@ -355,8 +355,9 @@ export function suggestSchemes(
   const most = mostWeeklyVolume(activities, profile)
   const recentWeeks = history.map((w) => w.meters)
 
-  // The history says how speed follows fitness: work it out once for every scheme
-  const efforts = options.efforts ?? []
+  // The history says how speed follows fitness: work it out once for every scheme (for sports
+  // the projection knows; others follow the distance)
+  const efforts = profile.predicts ? (options.efforts ?? []) : []
   const points = efforts.length && !options.model ? performanceHistory(activities, options.maxHr ?? null, today) : []
   const calibration = options.model ? options.model.calibration : efforts.length ? calibrate(points) : null
   const test = options.model ? options.model.backtest : efforts.length ? backtest(points) : null
@@ -696,7 +697,7 @@ function plainLengthsUntil(end: Date, today: Date, goal: Goal): CampaignLength {
   const reason =
     available < PLAIN_CAMPAIGN_WEEKS[0]
       ? `Only ${available} week${available === 1 ? '' : 's'} left before ${goal.name}.`
-      : `${goal.name} is not a running race or PR over a distance, so these are plain lengths up to ${goalDayText(goal)}.`
+      : `${goal.name} is not a running or swimming race or PR over a distance, so these are plain lengths up to ${goalDayText(goal)}.`
   const choices = [...lengths]
     .sort((a, b) => a - b)
     .map((w): LengthChoice => {
@@ -762,7 +763,7 @@ export function suggestCampaignLength(
   // With a target: the schemes played out over a length, as the campaign page will show them,
   // worked out once per length. The length is chosen on Committed.
   const target = goal.target_seconds
-  const efforts = options.efforts ?? []
+  const efforts = profile.predicts ? (options.efforts ?? []) : []
   type Outcomes = NonNullable<LengthChoice['schemes']>
   let outcomes: (weeks: number) => Outcomes | null = () => null
   if (target && efforts.length) {
