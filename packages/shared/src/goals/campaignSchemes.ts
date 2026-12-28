@@ -211,6 +211,30 @@ export function schemeWeeks(
   return weeks
 }
 
+/** A finished week of the campaign: its phase and the volume done in it. */
+export type DoneWeek = Pick<SchemeWeek, 'week' | 'phase' | 'meters'>
+
+/** The campaign's weeks before `fromWeek`, with what was done in them in the profile's sports. */
+export function doneWeeks(
+  campaign: Pick<Campaign, 'start_date' | 'end_date'>,
+  main: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'>,
+  activities: TrainingActivity[],
+  fromWeek: number,
+  profile: Pick<SportProfile, 'sports'> = RUNNING_PROFILE,
+): DoneWeek[] {
+  const weeks = campaignPhases(campaign, main).flatMap((p): DoneWeek[] =>
+    Array.from({ length: Math.max(0, Math.min(p.lastWeek, fromWeek - 1) - p.firstWeek + 1) }, (_, i) => ({ week: p.firstWeek + i, phase: p.name, meters: 0 })),
+  )
+  if (!weeks.length) return weeks
+  for (const a of activities) {
+    if (!profile.sports.has(a.sport) || !a.distance_meters) continue
+    const d = parseDate(a.date)
+    const week = d && weeks.find((w) => w.week === campaignWeekOf(campaign, d))
+    if (week) week.meters += a.distance_meters
+  }
+  return weeks
+}
+
 /** The most volume in the profile's sports in any 4 weeks in a row, as a weekly average. */
 export function mostWeeklyVolume(activities: TrainingActivity[], profile: Pick<SportProfile, 'sports'> = RUNNING_PROFILE): number {
   const byDay = new Map<string, number>()
@@ -264,6 +288,10 @@ export interface SchemeSuggestions {
   schemes: SuggestedScheme[]
   /** The campaign's chosen scheme played out with its own values, or null without one. */
   chosen: SuggestedScheme | null
+  /** The campaign's weeks before the schemes start, as they were done. */
+  done: DoneWeek[]
+  /** The campaign week it is now, or null before the campaign starts. */
+  currentWeek: number | null
   /** Volume per week lately, which the schemes start from. */
   baselineMeters: number
   /** Whether the schemes come from the search (else they follow the distance). */
@@ -321,6 +349,9 @@ export function suggestSchemes(
   const baselineMeters = history.reduce((s, w) => s + w.meters, 0) / HISTORY_WEEKS
   const activeDays = history.map((w) => w.days).filter((d) => d > 0).sort((a, b) => a - b)
   const usualSessions = activeDays.length ? activeDays[Math.floor(activeDays.length / 2)] : profile.minSessions
+  const done = doneWeeks(campaign, goal, activities, fromWeek, profile)
+  const thisWeek = campaignWeekOf(campaign, today)
+  const currentWeek = thisWeek >= 1 ? thisWeek : null
   const most = mostWeeklyVolume(activities, profile)
   const recentWeeks = history.map((w) => w.meters)
 
@@ -417,6 +448,8 @@ export function suggestSchemes(
       kind: 'schemes',
       schemes: [steady, balanced, margin].filter((x): x is SuggestedScheme => x !== null),
       chosen: options.chosen ? evaluate(options.chosen) : null,
+      done,
+      currentWeek,
       baselineMeters,
       searched: false,
       realisticSeconds: unlikely(margin),
@@ -430,6 +463,8 @@ export function suggestSchemes(
     kind: 'schemes',
     schemes: [steady, committed, ambitious],
     chosen: options.chosen ? evaluate(options.chosen) : null,
+    done,
+    currentWeek,
     baselineMeters,
     searched: true,
     realisticSeconds: unlikely(ambitious),
@@ -543,16 +578,16 @@ export function chanceRangeText(o: { steady: Pick<LengthOutcome, 'chance'>; ambi
   return a === b ? a : `${a.slice(0, -1)}–${b}`
 }
 
-/** Whether two schemes are the same (a suggestion and the chosen one). */
-export const sameScheme = (a: CampaignScheme | null, b: CampaignScheme | null) =>
-  !!a &&
-  !!b &&
-  a.key === b.key &&
-  a.runs_per_week === b.runs_per_week &&
-  a.peak_weekly_meters === b.peak_weekly_meters &&
-  a.ramp === b.ramp &&
-  a.hard_build === b.hard_build &&
-  a.hard_peak === b.hard_peak
+/**
+ * The schemes to show, each kind once: the suggestions, with the chosen scheme in the place of
+ * the suggestion of its kind. The suggestions are worked out anew from your latest running, so
+ * that one drifts away from the scheme as it was chosen.
+ */
+export function schemeCards({ schemes, chosen }: Pick<SchemeSuggestions, 'schemes' | 'chosen'>): SuggestedScheme[] {
+  if (!chosen) return schemes
+  if (!schemes.some((s) => s.scheme.key === chosen.scheme.key)) return [chosen, ...schemes]
+  return schemes.map((s) => (s.scheme.key === chosen.scheme.key ? chosen : s))
+}
 
 /** A chosen scheme in words, for when its suggestions cannot be worked out. */
 export function schemeText(scheme: CampaignScheme, profile: Pick<SportProfile, 'sessionsText' | 'volumeText'> = RUNNING_PROFILE): string {
@@ -567,7 +602,7 @@ const WORTHWHILE_CHANCE = 0.05
 export const MAX_CAMPAIGN_WEEKS = 24
 /** The longer choice runs this many weeks more than the suggested one. */
 const LONGER_WEEKS = 4
-/** Lengths offered without a dated running race to tune them to, from this week on. */
+/** Lengths offered without a dated running race to tune them to: up to the goal's date, or from this week on without one. */
 export const PLAIN_CAMPAIGN_WEEKS = [8, 12, 16]
 
 export type LengthKey = 'shorter' | 'suggested' | 'longer'
@@ -607,7 +642,7 @@ export interface CampaignLength {
   suggested: LengthChoice
   /** Why the suggested length, in a sentence. */
   reason: string
-  /** Tuned to a dated running race (else plain lengths from this week). */
+  /** Tuned to a dated running race (else plain lengths: up to the goal's date, or from this week without one). */
   tailored: boolean
 }
 
@@ -618,7 +653,7 @@ function rampWeeks(from: number, to: number, ramp: number, lightEvery: number): 
   return steps + Math.floor(steps / (lightEvery - 1))
 }
 
-/** Three plain lengths from this week's Monday, for a campaign without a dated running race. */
+/** Three plain lengths from this week's Monday, for a campaign towards no date. */
 function plainLengths(today: Date, main: Goal | null): CampaignLength {
   const monday = mondayOf(today)
   const choices = PLAIN_CAMPAIGN_WEEKS.map((weeks, i): LengthChoice => {
@@ -635,10 +670,45 @@ function plainLengths(today: Date, main: Goal | null): CampaignLength {
   })
   const why = !main
     ? 'Pick a goal to tune the length to it.'
-    : !profileFor(main)
-      ? `${main.name} is not a running or swimming race or PR over a distance, so these are plain lengths from this week.`
-      : `${main.name} has no ${main.kind === 'pr' ? 'deadline' : 'date'} yet, so these are plain lengths from this week.`
+    : `${main.name} has no ${main.kind === 'pr' ? 'deadline' : 'date'} yet, so these are plain lengths from this week.`
   return { choices, suggested: choices[1], reason: why, tailored: false }
+}
+
+/** Two lengths on one side of the suggested one: tell them apart. */
+function relabelDoubles(choices: LengthChoice[]): void {
+  const shorter = choices.filter((c) => c.key === 'shorter')
+  if (shorter.length > 1) shorter[0].label = 'Sharp'
+  const longer = choices.filter((c) => c.key === 'longer')
+  if (longer.length > 1) longer[longer.length - 1].label = 'Unhurried'
+}
+
+/**
+ * Plain lengths up to a dated goal there is no build-up to tune for (another sport, or no
+ * distance): all end on its date and start on a Monday, this week's at the earliest.
+ */
+function plainLengthsUntil(end: Date, today: Date, goal: Goal): CampaignLength {
+  const available = weeksBetween(mondayOf(today), mondayOf(end)) + 1
+  const weeks = Math.min(PLAIN_CAMPAIGN_WEEKS[1], available)
+  const lengths = new Set(PLAIN_CAMPAIGN_WEEKS.map((w) => Math.min(w, available)))
+  // Little time left: shorter ones instead
+  for (const extra of [weeks - 2, weeks - 4, weeks - 1]) {
+    if (lengths.size < 3 && extra >= 1) lengths.add(extra)
+  }
+  const reason =
+    available < PLAIN_CAMPAIGN_WEEKS[0]
+      ? `Only ${available} week${available === 1 ? '' : 's'} left before ${goal.name}.`
+      : `${goal.name} is not a running or swimming race or PR over a distance, so these are plain lengths up to ${goalDayText(goal)}.`
+  const choices = [...lengths]
+    .sort((a, b) => a - b)
+    .map((w): LengthChoice => {
+      const key: LengthKey = w === weeks ? 'suggested' : w < weeks ? 'shorter' : 'longer'
+      const apart = Math.abs(w - weeks)
+      const apartText = `${apart} week${apart === 1 ? '' : 's'}`
+      const text = key === 'suggested' ? reason : key === 'shorter' ? `Starts ${apartText} later.` : `${apartText} more to build up gradually.`
+      return { key, label: LENGTH_LABELS[key], weeks: w, start: addDays(mondayOf(end), -(w - 1) * 7), end, text, schemes: null }
+    })
+  relabelDoubles(choices)
+  return { choices, suggested: choices.find((c) => c.key === 'suggested')!, reason, tailored: false }
 }
 
 /**
@@ -649,8 +719,9 @@ function plainLengths(today: Date, main: Goal | null): CampaignLength {
  * distance asks; with a target, the shortest length from there whose Committed scheme is on
  * track for it (or, when none is, no longer than extra weeks still raise the chance). Next to
  * it: the least the distance takes, and a few weeks more (as far as there is time), each with
- * its Steady, Committed and Ambitious schemes played out to race day. Without such a race (no goal, no date, another sport): plain
- * lengths from this week. Null once race day has passed.
+ * its Steady, Committed and Ambitious schemes played out to race day. Any other dated goal
+ * (another sport, no distance): plain lengths that end on its date. Without a date: plain
+ * lengths from this week. Null once the goal's date has passed.
  */
 export function suggestCampaignLength(
   main: Goal | null,
@@ -658,12 +729,13 @@ export function suggestCampaignLength(
   options: Omit<SchemeOptions, 'chosen' | 'model' | 'quick'> = {},
 ): CampaignLength | null {
   const today = startOfDay(options.today ?? new Date())
+  if (!main?.date) return plainLengths(today, main)
   const profile = profileFor(main)
-  if (!profile || !main!.date) return plainLengths(today, main)
-  const raceDay = parseDate(main!.date)
+  const raceDay = parseDate(main.date)
   if (!raceDay || startOfDay(raceDay) < today) return null
-  const goal = main!
+  const goal = main
   const end = startOfDay(raceDay)
+  if (!profile) return plainLengthsUntil(end, today, goal)
   const raceMeters = goal.distance_meters!
   // Campaigns start on a Monday, so race week (Monday to race day) is the last of `weeks`
   const startFor = (weeks: number) => addDays(mondayOf(end), -(weeks - 1) * 7)
@@ -770,11 +842,7 @@ export function suggestCampaignLength(
           : `${w - weeks} week${w - weeks === 1 ? '' : 's'} more to build up gradually${w === available ? ': all the time there is' : ''}.`
     return { key, label: LENGTH_LABELS[key], weeks: w, start: startFor(w), end, text, schemes: outcomes(w) }
   })
-  // Two on one side: tell them apart
-  const shorter = choices.filter((c) => c.key === 'shorter')
-  if (shorter.length > 1) shorter[0].label = 'Sharp'
-  const longer = choices.filter((c) => c.key === 'longer')
-  if (longer.length > 1) longer[longer.length - 1].label = 'Unhurried'
+  relabelDoubles(choices)
   return { choices, suggested: choices.find((c) => c.key === 'suggested')!, reason, tailored: true }
 }
 

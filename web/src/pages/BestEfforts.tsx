@@ -13,8 +13,7 @@ import {
   resolveSports,
   sportLabel,
 } from '@kinetic/shared/format/format'
-import { TOP_METRICS, topActivitiesUrl } from '@kinetic/shared/training/topMetrics'
-import type { TopMetric } from '@kinetic/shared/training/topMetrics'
+import { POWER_METRICS, STANDOUT_METRICS, TOP_METRICS, powerDetail, topActivitiesUrl } from '@kinetic/shared/training/topMetrics'
 import type { BestEffortRow, BestEffortsOverview } from '@kinetic/shared/core/types'
 import { useFilters } from '../lib/useFilters'
 import { useLatestRequest } from '../lib/useLatestRequest'
@@ -86,9 +85,8 @@ export function BestEffortsPage() {
   const sports = resolveSports(sport || ALL_RUNNING) ?? []
   const running = sports.length > 0 && sports.every((s) => s === 'running' || s === 'trail_running')
 
-  const standouts = overview
-    ? (Object.keys(TOP_METRICS) as TopMetric[]).filter((m) => overview.standouts[m])
-    : []
+  const standouts = overview ? STANDOUT_METRICS.filter((m) => overview.standouts[m]) : []
+  const power = overview ? POWER_METRICS.filter((m) => overview.power[m]) : []
 
   return (
     <>
@@ -163,6 +161,31 @@ export function BestEffortsPage() {
                 </div>
               ))
             )}
+
+            {power.length > 0 && (
+              <div className="row items-center no-wrap gap-3 trophy-section-divider">
+                <div className="separator" />
+                <span className="text-caption text-weight-bold trophy-date">Power</span>
+                <div className="separator" />
+              </div>
+            )}
+            {power.map((metric) => {
+              const config = TOP_METRICS[metric]
+              const best = overview.power[metric]!
+              return (
+                <div key={metric} className="trophy-grid-item">
+                  <TrophyTile
+                    title={config.cardTitle}
+                    icon={config.icon}
+                    value={config.format(best.power_watts ?? 0)}
+                    activityName={best.name}
+                    activityDate={best.date}
+                    url={topActivitiesUrl(metric, sport, year)}
+                    detail={powerDetail(best)}
+                  />
+                </div>
+              )
+            })}
 
             {standouts.length > 0 && (
               <div className="row items-center no-wrap gap-3 trophy-section-divider">

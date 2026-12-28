@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { Icon } from './icons'
 
-/** The arrow back to a page, as on the activity and gear pages. */
+/** The arrow back to a page, as on the activity pages. */
 function BackArrow({ to, label }: { to: string; label: string }) {
   const navigate = useNavigate()
   return (

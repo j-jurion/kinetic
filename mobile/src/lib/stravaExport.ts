@@ -1,6 +1,6 @@
 // Reads a Strava bulk export zip on the phone and uploads each activity's original file
-// (.fit, .gpx or .tcx, often gzipped) with its name, type, description and gear from
-// activities.csv; the gear itself (shoes.csv, bikes.csv) goes first. The zip can be gigabytes because of photos, so it is never loaded whole:
+// (.fit, .gpx or .tcx, often gzipped) with its name, type and description from
+// activities.csv. The zip can be gigabytes because of photos, so it is never loaded whole:
 // expo-file-system reads just the byte ranges of the zip directory and of each activity file
 // as it is uploaded, and fflate inflates them (Hermes has no DecompressionStream).
 
@@ -16,16 +16,13 @@ import {
   fileName,
   isActivitiesCsv,
   isActivityFile,
-  isGearCsv,
   NO_ACTIVITY_FILES,
   readActivitiesCsv,
-  readGearCsv,
   runImports,
   type ImportFileResult,
   type ImportProgress,
   type ImportSummary,
   type StravaFileInfo,
-  type StravaGear,
 } from '@kinetic/shared/imports/stravaImport'
 import type { DateRange } from '@kinetic/shared/format/format'
 import { api } from './api'
@@ -45,8 +42,6 @@ export interface PickedFile {
 /** An open Strava export zip; call close() once the import is done. */
 export interface StravaZip {
   activities: StravaActivity[]
-  /** The shoes and bikes of shoes.csv and bikes.csv. */
-  gear: StravaGear[]
   close: () => void
 }
 
@@ -77,10 +72,6 @@ export async function openStravaZip(uri: string): Promise<StravaZip> {
     if (exportKindOf(entries.map((e) => e.name)) === 'apple') throw new Error(APPLE_EXPORT_ON_WEB)
     const csvEntry = entries.find((e) => isActivitiesCsv(e.name))
     const csv = csvEntry ? readActivitiesCsv(strFromU8(await entryBytes(csvEntry))) : new Map()
-    const gear: StravaGear[] = []
-    for (const entry of entries.filter((e) => isGearCsv(e.name))) {
-      gear.push(...readGearCsv(strFromU8(await entryBytes(entry)), entry.name))
-    }
     const files = entries.filter((e) => isActivityFile(e.name))
     if (!files.length) throw new Error(NO_ACTIVITY_FILES)
     const activities = files.map((entry) => ({
@@ -88,23 +79,10 @@ export async function openStravaZip(uri: string): Promise<StravaZip> {
       source: { bytes: () => entryBytes(entry) },
       ...csvInfoFor(csv, entry.name),
     }))
-    return { activities, gear, close }
+    return { activities, close }
   } catch (error) {
     close()
     throw error
-  }
-}
-
-/**
- * Add the shoes and bikes of the export with their brand, model and default sports. A failure
- * is not fatal: the activities still bring their gear by name.
- */
-export async function importStravaGear(gear: StravaGear[]): Promise<void> {
-  if (!gear.length) return
-  try {
-    await api.post('/gear/import-strava', gear)
-  } catch (error) {
-    console.warn('Could not import the Strava gear', error)
   }
 }
 
@@ -133,7 +111,6 @@ async function send(activity: StravaActivity, range: DateRange): Promise<ImportF
     if (activity.title) form.append('name', activity.title)
     if (activity.type) form.append('activity_type', activity.type)
     if (activity.description) form.append('description', activity.description)
-    if (activity.gear) form.append('gear', activity.gear)
     for (const [key, value] of dateRangeFields(range)) form.append(key, value)
     return await api.upload<ImportFileResult>('/activities/import-file', form)
   } finally {

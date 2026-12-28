@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { filterRaces } from '@kinetic/shared/activities/activityList'
-import { activityTag, formatDate, formatDistance, formatDuration, kindLabel } from '@kinetic/shared/format/format'
+import { activitySport, activityTag, formatDate, formatDistance, formatDuration, kindLabel } from '@kinetic/shared/format/format'
 import { formatRank } from '@kinetic/shared/format/forms'
 import { signedDuration } from '@kinetic/shared/goals/goals'
 import type { RaceRow } from '@kinetic/shared/core/types'
@@ -83,7 +83,7 @@ export function RacesPage() {
             return (
               <div key={a.id} className="card w-full q-pa-sm q-mb-sm races-result-card">
                 <Link to={`/activity/${a.id}`} className="row items-center no-wrap gap-3 w-full card-link">
-                  <SportIcon sport={a.sport} size={28} />
+                  <SportIcon sport={activitySport(a)} size={28} />
                   <div className="column gap-0 min-w-0">
                     <div className="row items-center no-wrap gap-1">
                       <span className="text-weight-medium text-body1">{a.name}</span>

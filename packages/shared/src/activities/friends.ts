@@ -1,5 +1,5 @@
 // Friend helpers shared by the web and mobile apps.
-import { formatDate } from '../format/format'
+import { activitySport, formatDate } from '../format/format'
 import type { ActivityRow, Friend } from '../core/types'
 
 /** Avatar colours; the web app draws each as a gradient ending in this colour. */
@@ -31,6 +31,9 @@ export function togetherLabel(friend: Pick<Friend, 'activity_count' | 'last_acti
 /** How many of the activities are of each sport, most first. */
 export function sportCounts(activities: ActivityRow[]): [string, number][] {
   const counts = new Map<string, number>()
-  for (const a of activities) counts.set(a.sport, (counts.get(a.sport) ?? 0) + 1)
+  for (const a of activities) {
+    const sport = activitySport(a)
+    counts.set(sport, (counts.get(sport) ?? 0) + 1)
+  }
   return [...counts.entries()].sort((a, b) => b[1] - a[1])
 }

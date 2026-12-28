@@ -43,6 +43,11 @@ export interface MapSpec {
   focusMaxZoom?: number
   /** Place the map on the first lines only; later specs (a filter change) keep the view. */
   keepView?: boolean
+  /**
+   * Draw the lines as a heatmap of how often each road was used (as the web's heatLayer.ts)
+   * instead of in their colours; a tapped line is drawn on top of it.
+   */
+  heat?: boolean
 }
 
 const HTML = `<!doctype html>
@@ -114,6 +119,95 @@ const HTML = `<!doctype html>
   }
   map.on('zoomend', layout)
 
+  // The heatmap: the same drawing as web/src/lib/heatLayer.ts. Every route adds STEP to the
+  // pixels it crosses, so a pixel's value counts the routes over it, coloured cold to hot.
+  var STEP = 6, SATURATE = 24, LINE_PX = 2.5
+  var STOPS = [[0, [91, 33, 182, 0.6]], [0.35, [219, 39, 119, 0.85]], [0.7, [249, 115, 22, 0.95]], [1, [253, 224, 71, 1]]]
+  var LUT = (function () {
+    var lut = new Uint8ClampedArray(256 * 4)
+    for (var v = 1; v < 256; v++) {
+      var n = v / STEP
+      var t = Math.min(1, Math.log1p(n) / Math.log1p(SATURATE))
+      var i = 1
+      while (i < STOPS.length - 1 && STOPS[i][0] < t) i++
+      var a = STOPS[i - 1][1], b = STOPS[i][1]
+      var f = Math.max(0, Math.min(1, (t - STOPS[i - 1][0]) / (STOPS[i][0] - STOPS[i - 1][0])))
+      for (var k = 0; k < 3; k++) lut[v * 4 + k] = a[k] + (b[k] - a[k]) * f
+      // Anti-aliased edges add less than one route: faded out instead of drawn cold
+      lut[v * 4 + 3] = 255 * (a[3] + (b[3] - a[3]) * f) * Math.min(1, n)
+    }
+    return lut
+  })()
+  // Under the lines, so a tapped route is drawn on top of it
+  map.createPane('kinHeat').style.zIndex = '390'
+  var HeatLines = L.Layer.extend({
+    initialize: function (routes) {
+      this.routes = routes.filter(function (c) { return c.length }).map(function (coords) { return { coords: coords, bounds: L.latLngBounds(coords) } })
+    },
+    onAdd: function (m) {
+      this.host = m
+      // Hidden while zooming (the old picture would sit at the wrong scale), drawn again after
+      this.canvas = L.DomUtil.create('canvas', 'leaflet-zoom-hide')
+      this.canvas.style.position = 'absolute'
+      this.canvas.style.pointerEvents = 'none'
+      m.getPane('kinHeat').appendChild(this.canvas)
+      m.on('moveend zoomend resize', this.redraw, this)
+      this.redraw()
+      return this
+    },
+    onRemove: function (m) {
+      m.off('moveend zoomend resize', this.redraw, this)
+      this.canvas.remove()
+      this.canvas = null
+      this.host = null
+      return this
+    },
+    redraw: function () {
+      var m = this.host, canvas = this.canvas
+      if (!m || !canvas) return
+      var size = m.getSize()
+      var dpr = Math.min(2, window.devicePixelRatio || 1)
+      var width = Math.max(1, Math.round(size.x * dpr)), height = Math.max(1, Math.round(size.y * dpr))
+      L.DomUtil.setPosition(canvas, m.containerPointToLayerPoint([0, 0]))
+      canvas.width = width
+      canvas.height = height
+      canvas.style.width = size.x + 'px'
+      canvas.style.height = size.y + 'px'
+      var ctx = canvas.getContext('2d', { willReadFrequently: true })
+      if (!ctx) return
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.strokeStyle = 'rgb(' + STEP + ',' + STEP + ',' + STEP + ')'
+      ctx.lineWidth = LINE_PX
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      var view = m.getBounds().pad(0.05)
+      this.routes.forEach(function (route) {
+        if (!view.intersects(route.bounds)) return
+        ctx.beginPath()
+        route.coords.forEach(function (c, i) {
+          var p = m.latLngToContainerPoint(c)
+          if (i) ctx.lineTo(p.x, p.y)
+          else ctx.moveTo(p.x, p.y)
+          // A one-point route still leaves a dot (round caps)
+          if (route.coords.length === 1) ctx.lineTo(p.x + 0.1, p.y)
+        })
+        ctx.stroke()
+      })
+      var image = ctx.getImageData(0, 0, width, height)
+      var px = image.data
+      for (var i = 0; i < px.length; i += 4) {
+        var v = px[i]
+        if (!v) continue
+        var j = v * 4
+        px[i] = LUT[j]; px[i + 1] = LUT[j + 1]; px[i + 2] = LUT[j + 2]; px[i + 3] = LUT[j + 3]
+      }
+      ctx.putImageData(image, 0, 0)
+    },
+  })
+  var heatLayer = null
+  var heat = false
+
   function pin(color, label, at) {
     var html = '<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);' +
       'background:' + color + ';border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)"></div>'
@@ -123,7 +217,11 @@ const HTML = `<!doctype html>
   window.renderMap = function (spec) {
     layers.clearLayers()
     clusters.clearLayers()
-    pinSmall = !!spec.pinSmall
+    heat = !!spec.heat
+    // The heatmap draws every route itself, small ones included
+    pinSmall = !!spec.pinSmall && !heat
+    if (heatLayer) heatLayer.remove()
+    heatLayer = heat ? new HeatLines(spec.lines.map(function (line) { return line.coords })).addTo(map) : null
     if (legend) legend.remove()
     if (showAll) showAll.remove()
     showAll = null
@@ -133,7 +231,9 @@ const HTML = `<!doctype html>
     spec.lines.forEach(function (line) {
       var drawn = L.polyline(line.coords, {
         color: line.color, weight: line.weight || 3, opacity: line.opacity == null ? 0.85 : line.opacity, interactive: false,
-      }).addTo(layers)
+      })
+      // On the heatmap a line is only drawn once tapped
+      if (!heat) drawn.addTo(layers)
       if (line.id != null) {
         var mid = line.coords[Math.floor(line.coords.length / 2)]
         tappable.push({
@@ -196,12 +296,14 @@ const HTML = `<!doctype html>
     })
     highlighted.forEach(function (t) {
       t.line.setStyle({ weight: t.weight })
+      if (heat) t.line.remove()
       var el = t.pin.getElement()
       if (el) el.classList.remove('is-hl')
     })
     highlighted = hits
     hits.forEach(function (t) {
-      t.line.setStyle({ weight: 7 })
+      t.line.setStyle({ weight: heat ? 4 : 7 })
+      if (heat) t.line.addTo(layers)
       if (!t.pinned) t.line.bringToFront()
       var el = t.pin.getElement()
       if (el) el.classList.add('is-hl')

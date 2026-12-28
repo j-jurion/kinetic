@@ -1,6 +1,6 @@
 // The all-activities map: where it opens, and its filters kept in the page address. Shared by
 // the web and mobile maps.
-import { SPORTS } from '../format/format'
+import { SPORTS, VIRTUAL_CYCLING } from '../format/format'
 import type { LatLng } from './routeMap'
 
 /** Routes this far from the latest one are left out of the opening view. */
@@ -40,6 +40,21 @@ export function recentArea<T extends Located>(routes: T[], km = RECENT_AREA_KM):
   return located.filter((r) => distanceKm(centre, middle(r.coords)) <= km).flatMap((r) => r.coords)
 }
 
+// ── Sports on the map ───────────────────────────────────────────────────────
+
+const MAP_SPORTS = SPORTS.flatMap((sport) => (sport === 'cycling' ? [sport, VIRTUAL_CYCLING] : [sport]))
+
+/** The sports drawn until you choose: all but virtual cycling, whose routes are in made-up places. */
+export function defaultMapSports(available: string[]): string[] {
+  return available.filter((sport) => sport !== VIRTUAL_CYCLING)
+}
+
+/** A selection as kept in the map's state: null when it is the default one. */
+export function mapSportsChoice(selected: string[], available: string[]): string[] | null {
+  const usual = defaultMapSports(available)
+  return selected.length === usual.length && usual.every((sport) => selected.includes(sport)) ? null : selected
+}
+
 // ── Filters and view, kept in the page address ──────────────────────────────
 
 /** Which activities the map draws, by date. */
@@ -57,7 +72,7 @@ export const MAP_PERIODS: [MapPeriod, string][] = [
 export type MapMode = 'lines' | 'heat'
 
 export interface MapState {
-  /** The sports drawn; null for every sport that has a route. */
+  /** The sports drawn; null for the default ones (defaultMapSports). */
   sports: string[] | null
   period: MapPeriod
   /** Days (YYYY-MM-DD) of a custom period, both included; either may be empty. */
@@ -102,7 +117,7 @@ export function parseMapState(params: URLSearchParams): MapState {
   const period = MAP_PERIODS.find(([key]) => key === params.get('period'))?.[0] ?? 'all'
   const at = (params.get('at') ?? '').split(',').map(Number)
   return {
-    sports: sportsParam === null ? null : sportsParam.split(',').filter((s) => SPORTS.includes(s)),
+    sports: sportsParam === null ? null : sportsParam.split(',').filter((s) => MAP_SPORTS.includes(s)),
     period,
     since: period === 'custom' && DAY.test(params.get('since') ?? '') ? params.get('since')! : '',
     until: period === 'custom' && DAY.test(params.get('until') ?? '') ? params.get('until')! : '',

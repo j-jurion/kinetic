@@ -15,10 +15,10 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.accounts import token_crypto
-from app.core.models import Activity, Gear, GearKind
+from app.core.models import Activity
 from app.core.ownership import current_owner
 from app.integrations import garmin_sync
-from app.training import gear, metrics
+from app.training import metrics
 
 ALICE, BOB = str(uuid.uuid4()), str(uuid.uuid4())
 
@@ -79,7 +79,6 @@ class GarminTestCase(unittest.TestCase):
             patch.dict(os.environ, {token_crypto.KEY_ENV: self.key}),
             patch.object(garmin_sync, "engine", self.engine),
             patch.object(metrics, "engine", self.engine),
-            patch.object(gear, "engine", self.engine),
             patch.object(garmin_sync, "TOKEN_ROOT", root / "tokens"),
             patch.object(garmin_sync, "UPLOAD_DIR", root / "uploads"),
             patch.object(garmin_sync, "DOWNLOAD_PAUSE_SECONDS", 0),
@@ -211,80 +210,6 @@ class GarminSyncRunTests(GarminTestCase):
         self.assertEqual(garmin.downloads, [7])
         self.assertEqual((result["imported"], result["skipped"], result["errors"]), (0, 1, []))
 
-
-
-class GearFakeGarmin(FakeGarmin):
-    profile_id = 77
-
-    def __init__(self, ids, gear_use):
-        super().__init__(ids)
-        self.gear_use = gear_use
-
-    def get_gear(self, profile):
-        assert profile == "77"
-        return [
-            {"uuid": "u-shoes", "displayName": "Pegasus", "gearTypeName": "Shoes",
-             "gearMakeName": "Nike", "gearModelName": "Pegasus 40", "maximumMeters": 800000,
-             "gearStatusName": "active"},
-            {"uuid": "u-old", "displayName": None, "customMakeModel": None,
-             "gearMakeName": "Asics", "gearModelName": "Novablast", "gearTypeName": "Shoes",
-             "gearStatusName": "retired"},
-        ]
-
-    def get_gear_activities(self, uuid):
-        return [{"activityId": i} for i in self.gear_use.get(uuid, [])]
-
-
-class GarminGearTests(GarminSyncRunTests):
-    def gear(self):
-        with Session(self.engine) as session:
-            return {g.name: g for g in session.exec(select(Gear)).all()}
-
-    def gear_of(self):
-        with Session(self.engine) as session:
-            return {
-                a.garmin_activity_id: a.gear_id for a in session.exec(select(Activity)).all()
-            }
-
-    def test_sync_copies_gear_and_links_activities(self):
-        result = self.sync(GearFakeGarmin([1, 2, 3], {"u-shoes": [1, 2], "u-old": [3]}))
-        self.assertEqual(result["imported"], 3)
-        gear_rows = self.gear()
-        self.assertEqual(set(gear_rows), {"Pegasus", "Asics Novablast"})
-        shoes = gear_rows["Pegasus"]
-        self.assertEqual((shoes.kind, shoes.brand, shoes.max_distance_meters, shoes.retired),
-                         (GearKind.shoes, "Nike", 800000, False))
-        self.assertTrue(gear_rows["Asics Novablast"].retired)
-        self.assertEqual(
-            self.gear_of(), {1: shoes.id, 2: shoes.id, 3: gear_rows["Asics Novablast"].id}
-        )
-
-    def test_user_edits_are_kept_on_later_syncs(self):
-        self.sync(GearFakeGarmin([1], {"u-shoes": [1]}))
-        with Session(self.engine) as session:
-            shoes = session.exec(select(Gear).where(Gear.name == "Pegasus")).one()
-            shoes.name = "Race shoes"
-            session.add(shoes)
-            other = Gear(owner_id=ALICE, name="Mine")
-            session.add(other)
-            session.commit()
-            activity = session.exec(select(Activity)).one()
-            activity.gear_id = other.id
-            session.add(activity)
-            session.commit()
-            other_id = other.id
-        self.sync(GearFakeGarmin([1], {"u-shoes": [1]}))
-        self.assertEqual(set(self.gear()), {"Race shoes", "Mine", "Asics Novablast"})
-        self.assertEqual(self.gear_of(), {1: other_id})
-
-    def test_gear_failure_does_not_fail_the_sync(self):
-        garmin = GearFakeGarmin([1], {})
-
-        def broken(_profile):
-            raise RuntimeError("boom")
-
-        garmin.get_gear = broken
-        self.assertEqual(self.sync(garmin)["imported"], 1)
 
 
 class GarminTokenEncryptionTests(GarminTestCase):
