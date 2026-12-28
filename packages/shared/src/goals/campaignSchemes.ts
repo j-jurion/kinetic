@@ -154,7 +154,7 @@ export function cappedHistory(history: number[], profile: Pick<SportProfile, 'mi
 export function schemeWeeks(
   scheme: CampaignScheme,
   campaign: Pick<Campaign, 'start_date' | 'end_date'>,
-  main: Pick<Goal, 'distance_meters'>,
+  main: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'>,
   level: number,
   fromWeek = 1,
   history: number[] | null = null,
@@ -217,7 +217,7 @@ export type DoneWeek = Pick<SchemeWeek, 'week' | 'phase' | 'meters'>
 /** The campaign's weeks before `fromWeek`, with what was done in them in the profile's sports. */
 export function doneWeeks(
   campaign: Pick<Campaign, 'start_date' | 'end_date'>,
-  main: Pick<Goal, 'distance_meters'>,
+  main: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'>,
   activities: TrainingActivity[],
   fromWeek: number,
   profile: Pick<SportProfile, 'sports'> = RUNNING_PROFILE,
