@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BALANCED_HISTORY_CAP,
-  balancedPeak,
-  CAUTION_LOAD_RATIO,
   COMMITTED_SHARE,
-  MAX_LOAD_RATIO,
   schemeRisk,
   searchSchemes,
   STEADY_CHANCE,
@@ -12,7 +8,7 @@ import {
   chanceText,
   rangeText,
   hardText,
-  mostWeeklyRunning,
+  mostWeeklyVolume,
   chanceRangeText,
   pickedLength,
   timeRangeText,
@@ -21,10 +17,19 @@ import {
   schemeWeeks,
   suggestCampaignLength,
   suggestSchemes,
-  usualCampaignWeeks,
 } from '../../src/goals/campaignSchemes'
 import { ON_TRACK_CHANCE } from '../../src/goals/fitnessProjection'
-import { campaignSuggestedWeek, LIGHT_WEEK_FACTOR, MIN_WEEK_METERS, phaseRamp, rampedVolume, TAPER_FACTORS } from '../../src/goals/suggestedWeek'
+import { campaignSuggestedWeek, phaseRamp, rampedVolume } from '../../src/goals/suggestedWeek'
+import {
+  BALANCED_HISTORY_CAP,
+  balancedPeak,
+  CAUTION_LOAD_RATIO,
+  LIGHT_WEEK_FACTOR,
+  MAX_LOAD_RATIO,
+  MIN_WEEK_METERS,
+  TAPER_FACTORS,
+  usualCampaignWeeks,
+} from '../../src/goals/profiles/running'
 import { addDays, dayKey } from '../../src/training/training'
 import type { SchemeWeek, SuggestedScheme } from '../../src/goals/campaignSchemes'
 import type { BestEffortRow, CampaignScheme, Goal, TrainingActivity } from '../../src/core/types'
@@ -178,7 +183,7 @@ describe('schemeWeeks', () => {
   })
 })
 
-describe('mostWeeklyRunning', () => {
+describe('mostWeeklyVolume', () => {
   it('is the most running in 4 weeks in a row, per week', () => {
     const runs = [
       trainingActivity({ date: '2026-01-01T08:00:00', distance_meters: 20000 }),
@@ -186,8 +191,8 @@ describe('mostWeeklyRunning', () => {
       trainingActivity({ date: '2026-03-01T08:00:00', distance_meters: 10000 }),
       trainingActivity({ date: '2026-01-10T08:00:00', sport: 'cycling', distance_meters: 90000 }),
     ]
-    expect(mostWeeklyRunning(runs)).toBe(10000)
-    expect(mostWeeklyRunning([])).toBe(0)
+    expect(mostWeeklyVolume(runs)).toBe(10000)
+    expect(mostWeeklyVolume([])).toBe(0)
   })
 })
 

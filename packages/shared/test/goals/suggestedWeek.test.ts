@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { HARD_SESSIONS, MATCH_SHARE, campaignSuggestedWeek, dashboardCampaign, matchRuns, runPace, paceRange, paceSourceText, runningHistory, suggestedWeek, trainingPaces } from '../../src/goals/suggestedWeek'
+import { HARD_SESSIONS, MATCH_SHARE, campaignSuggestedWeek, dashboardCampaign, matchRuns, paceSourceText, suggestedWeek, volumeHistory } from '../../src/goals/suggestedWeek'
+import { paceRange, runPace, trainingPaces } from '../../src/goals/profiles/running'
 import type { SessionType, SuggestedWeek } from '../../src/goals/suggestedWeek'
 import { addDays, dayKey } from '../../src/training/training'
 import type { Campaign, Goal, TrainingActivity } from '../../src/core/types'
@@ -249,7 +250,7 @@ describe('paceSourceText', () => {
   })
 })
 
-describe('runningHistory', () => {
+describe('volumeHistory', () => {
   it('counts running distance and days per week before the start', () => {
     const runs = [
       at(day(2026, 1, 5), { distance_meters: 5000 }),
@@ -258,7 +259,7 @@ describe('runningHistory', () => {
       at(day(2026, 1, 12), { distance_meters: 99000 }),
       at(day(2026, 1, 6), { sport: 'cycling', distance_meters: 40000 }),
     ]
-    expect(runningHistory(runs, new Date(2026, 0, 12)).at(-1)).toEqual({ meters: 18000, days: 2 })
+    expect(volumeHistory(runs, new Date(2026, 0, 12)).at(-1)).toEqual({ meters: 18000, days: 2 })
   })
 })
 

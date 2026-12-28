@@ -39,25 +39,62 @@ export interface CampaignPhase {
   lastWeek: number
 }
 
-/** Weeks of taper before a race: longer races need longer. */
-export function taperWeeks(distanceMeters: number | null): number {
-  if (distanceMeters === null) return 2
-  if (distanceMeters >= 30000) return 3
-  if (distanceMeters >= 15000) return 2
+/**
+ * A usual pace for a race in each sport, in metres per second, to tell how long a race without
+ * a target takes: 6:00 /km running, 2:00 /100 m swimming, 25 km/h cycling, 18 km/h over a
+ * triathlon or duathlon (transitions included), 5 km/h on foot.
+ */
+export const USUAL_RACE_SPEED: Record<string, number> = {
+  running: 1000 / 360,
+  trail_running: 1000 / 450,
+  swimming: 100 / 120,
+  cycling: 25 / 3.6,
+  triathlon: 18 / 3.6,
+  duathlon: 18 / 3.6,
+  multisport: 18 / 3.6,
+  hiking: 5 / 3.6,
+  walking: 5 / 3.6,
+}
+
+/** How long the main goal's race takes: its target time, else its distance at the sport's usual pace; null without either. */
+export function raceSeconds(goal: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'> | null): number | null {
+  if (!goal) return null
+  if (goal.target_seconds) return goal.target_seconds
+  const speed = USUAL_RACE_SPEED[goal.sport]
+  return goal.distance_meters && speed ? goal.distance_meters / speed : null
+}
+
+/** Races over this long get a 3-week taper. */
+export const LONG_RACE_SECONDS = 2.5 * 3600
+/** Races over this long get a 2-week taper; shorter ones 1 week. */
+export const MEDIUM_RACE_SECONDS = 75 * 60
+
+/**
+ * Weeks of taper before a race: the longer it takes, the longer the taper. Over 2½ hours (a
+ * marathon, a 10 km open-water swim, an Olympic triathlon) 3 weeks, over 75 minutes (a half
+ * marathon, a 3.8 km swim) 2, shorter 1. 2 weeks when how long it takes is not known.
+ */
+export function taperWeeks(seconds: number | null): number {
+  if (seconds === null) return 2
+  if (seconds > LONG_RACE_SECONDS) return 3
+  if (seconds > MEDIUM_RACE_SECONDS) return 2
   return 1
 }
 
 /**
- * The phases of a campaign, counted back from its last day (race day): a taper fitting the
- * main goal's distance, three peak weeks before it, and the weeks before that split into
+ * The phases of a campaign, counted back from its last day (race day): a taper fitting how long
+ * the main goal's race takes, three peak weeks before it, and the weeks before that split into
  * base (55%) and build (45%). Short campaigns keep the taper and drop phases from the front.
  */
-export function campaignPhases(campaign: Pick<Campaign, 'start_date' | 'end_date'>, main: Pick<Goal, 'distance_meters'> | null): CampaignPhase[] {
+export function campaignPhases(
+  campaign: Pick<Campaign, 'start_date' | 'end_date'>,
+  main: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'> | null,
+): CampaignPhase[] {
   const start = parseDate(campaign.start_date)
   const last = parseDate(campaign.end_date)
   if (!start || !last) return []
   const total = campaignPeriod(campaign).totalWeeks
-  const taper = Math.min(total, taperWeeks(main?.distance_meters ?? null))
+  const taper = Math.min(total, taperWeeks(raceSeconds(main)))
   const peak = Math.min(total - taper, 3)
   const rest = total - taper - peak
   const build = Math.round(rest * 0.45)
