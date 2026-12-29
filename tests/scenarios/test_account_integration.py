@@ -40,6 +40,9 @@ class AccountIntegrationTests(unittest.TestCase):
     def test_uploading_fit_gpx_and_tcx_files(self):
         self._run_scenario("upload_scenario.py")
 
+    def test_exporting_all_data(self):
+        self._run_scenario("export_scenario.py")
+
     def _run_scenario(self, script: str):
         root = Path(__file__).resolve().parents[2]
         env = os.environ.copy()

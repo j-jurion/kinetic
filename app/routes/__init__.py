@@ -12,6 +12,7 @@ from app.routes import (
     apple_health,
     best_efforts,
     campaigns,
+    export,
     garmin,
     races,
     stats,
@@ -20,6 +21,7 @@ from app.routes import (
 
 router = APIRouter()
 for module in (
-    activities, races, best_efforts, campaigns, stats, training, garmin, apple_health
+    activities, races, best_efforts, campaigns, stats, training, garmin, apple_health,
+    export,
 ):
     router.include_router(module.router)

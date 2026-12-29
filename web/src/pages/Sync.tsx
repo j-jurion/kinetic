@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { AppleHealthSection, type AppleTokenInfo } from '../components/sync/AppleHealthSection'
 import { GarminSection, type GarminStatus } from '../components/sync/GarminSection'
 import { StravaSection } from '../components/sync/StravaSection'
+import { ExportData } from '../components/sync/ExportData'
 import { Icon } from '../components/icons'
 import { PageHeader, SectionHeading } from '../components/PageHeader'
 import { AnalyseNow } from '../components/AnalyseNow'
@@ -134,6 +135,9 @@ export function SyncPage() {
         instance after an import was stopped or a FIT file became available later.
       </span>
       <AnalyseNow pending={pending} onDone={refreshPending} always />
+
+      <SectionHeading icon="download">Your data</SectionHeading>
+      <ExportData />
     </>
   )
 }
