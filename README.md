@@ -177,6 +177,10 @@ on the server; it prints a new generated password and signs the account out ever
 uv run python -m app.admin.reset_password <username>
 ```
 
+**Export all data** on the web app's **Sync** page downloads everything an account stored as one
+zip (`GET /api/export`): the original FIT files, the activities as CSV and JSON (with laps, best
+efforts, race results, friends and metrics), and the goals, campaigns and friends as JSON.
+
 Accounts created by earlier email-based versions are converted automatically at startup:
 the part of the email address before `@` becomes the username (with a numeric suffix if it is
 already taken). Back up `app.db` before upgrading.

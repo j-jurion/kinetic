@@ -29,8 +29,9 @@ from app.routes import router
 from app.social.friends import router as friends_router
 from app.social.together import router as together_router
 
-# Endpoints that stream progress as JSON lines while they work
-STREAMING_PATHS = {"/api/garmin/sync", "/api/training/analyse"}
+# Endpoints that stream progress as JSON lines while they work, and the export, which is
+# streamed too and already compressed
+STREAMING_PATHS = {"/api/garmin/sync", "/api/training/analyse", "/api/export"}
 
 
 class NoCompression:
