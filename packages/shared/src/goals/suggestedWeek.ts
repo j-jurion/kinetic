@@ -335,6 +335,12 @@ function volumeBySport(sessions: Pick<SuggestedSession, 'sport' | 'volume' | 'pa
   })).filter((s) => s.planned || s.done)
 }
 
+const SPORT_WORD: Record<SessionSport, string> = { swimming: 'Swim', cycling: 'Bike', running: 'Run' }
+
+/** "Swim 45 min of 1:00 h": done against planned for each sport of a week of several. */
+export const sportProgress = (week: Pick<SuggestedWeek, 'bySport'>, profile: Pick<SportProfile, 'volumeText'>): { sport: SessionSport; text: string }[] =>
+  (week.bySport ?? []).map((s) => ({ sport: s.sport, text: `${SPORT_WORD[s.sport]} ${profile.volumeText(s.done)} of ${profile.volumeText(s.planned)}` }))
+
 /** Why a campaign gets no suggestions, and what would give them. */
 function noSuggestionsText(main: Goal | null): string {
   if (main && isMultisport(main.sport)) {

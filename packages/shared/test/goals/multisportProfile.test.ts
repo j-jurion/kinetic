@@ -4,7 +4,7 @@ import { campaignPhases, raceSeconds } from '../../src/goals/campaignTools'
 import { LEG_PRESETS } from '../../src/goals/goals'
 import { canSuggest, profileFor } from '../../src/goals/profiles'
 import { raceShares, recentTenK, shareSessions, shareWeek, SPORT_RISE } from '../../src/goals/profiles/multisport'
-import { effortsPath, needsEfforts, suggestedWeek, volumeHistory, weekPaceText } from '../../src/goals/suggestedWeek'
+import { effortsPath, needsEfforts, sportProgress, suggestedWeek, volumeHistory, weekPaceText } from '../../src/goals/suggestedWeek'
 import type { SuggestedWeek } from '../../src/goals/suggestedWeek'
 import { addDays, dayKey } from '../../src/training/training'
 import type { BestEffortRow, CampaignScheme, Goal, GoalLeg, TrainingActivity } from '../../src/core/types'
@@ -154,6 +154,7 @@ describe('a suggested multisport week', () => {
     expect(w.sessions.every((s) => s.type === 'easy' || s.type === 'long')).toBe(true)
     expect(w.sessions.map((s) => s.title)).toEqual(expect.arrayContaining(['Technique swim', 'Long ride', 'Long run', 'Easy run with strides']))
     expect(w.bySport!.map((s) => s.sport)).toEqual(['swimming', 'cycling', 'running'])
+    expect(sportProgress(w, profileFor(goal())!)[0]).toEqual({ sport: 'swimming', text: expect.stringMatching(/^Swim 0 min of /) })
     expect(w.bySport!.reduce((sum, s) => sum + s.planned, 0)).toBe(w.plannedVolume)
   })
 

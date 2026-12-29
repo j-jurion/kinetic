@@ -4,16 +4,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Button } from '@mui/material'
-import { api, qs } from '../../lib/api'
+import { api } from '../../lib/api'
 import { formatDate } from '@kinetic/shared/format/format'
 import { formatTimeInput } from '@kinetic/shared/format/time'
-import { effortSport, PHASE_COLORS } from '@kinetic/shared/goals/campaignTools'
+import { PHASE_COLORS } from '@kinetic/shared/goals/campaignTools'
 import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, SCHEME_COLORS, schemeCards, schemeText, suggestSchemes } from '@kinetic/shared/goals/campaignSchemes'
 import type { DoneWeek, SchemeWeek, SuggestedScheme } from '@kinetic/shared/goals/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/goals/fitnessProjection'
 import { goalDayText, mainGoal } from '@kinetic/shared/goals/goals'
 import { methodAvailability } from '@kinetic/shared/goals/predictionMethods'
-import { canSuggest, wordingProfile } from '@kinetic/shared/goals/suggestedWeek'
+import { canSuggest, effortsPath, wordingProfile } from '@kinetic/shared/goals/suggestedWeek'
 import type { SportProfile } from '@kinetic/shared/goals/profiles'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/core/types'
 import { useNotify } from '../Notify'
@@ -116,7 +116,7 @@ function SchemeCard({
           )}
         </div>
       ) : (
-        <span className="text-caption text-grey-6">{profile.predicts ? 'No finish time projected with this method.' : `No finish times are projected for ${profile.volumeWord}.`}</span>
+        <span className="text-caption text-grey-6">{profile.predicts ? 'No finish time projected with this method.' : (profile.noPredictionText ?? `No finish times are projected for ${profile.volumeWord}.`)}</span>
       )}
       <WeekBars done={done} weeks={s.weeks} current={current} scale={scale} profile={profile} />
       <ul className="scheme-facts text-body2">
@@ -160,18 +160,18 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   const [efforts, setEfforts] = useState<BestEffortRow[] | null>(null)
   const [saving, setSaving] = useState(false)
   const suggestible = canSuggest(main)
-  const sport = suggestible ? effortSport(main!.sport) : null
+  const effortsFor = suggestible ? effortsPath(main!) : null
   useEffect(() => {
     if (!suggestible) return
     api.get<TrainingOverview>('/training').then(setOverview).catch(() => setOverview(null))
   }, [suggestible])
   useEffect(() => {
-    if (!sport) return
+    if (!effortsFor) return
     api
-      .get<BestEffortRow[]>(`/best-efforts${qs({ sport })}`)
+      .get<BestEffortRow[]>(effortsFor)
       .then(setEfforts)
       .catch(() => setEfforts([]))
-  }, [sport])
+  }, [effortsFor])
   const methods = useMemo(
     () => (overview && efforts && suggestible && profile.predicts ? methodAvailability(main!, overview.activities, efforts) : []),
     [overview, efforts, suggestible, main],

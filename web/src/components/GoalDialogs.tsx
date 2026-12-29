@@ -8,7 +8,7 @@ import { methodFor } from '@kinetic/shared/goals/predictionMethods'
 import { usePredictionChoice, useTandaEffect } from './MethodPicker'
 import type { CampaignLength, LengthChoice } from '@kinetic/shared/goals/campaignSchemes'
 import { effortSport } from '@kinetic/shared/goals/campaignTools'
-import { canSuggest } from '@kinetic/shared/goals/suggestedWeek'
+import { canSuggest, effortsPath } from '@kinetic/shared/goals/suggestedWeek'
 import {
   allowedPriorities,
   bestEffortName,
@@ -454,9 +454,9 @@ interface CampaignDialogProps {
  */
 function useCampaignLength(active: boolean, main: Goal | null): { length: CampaignLength | null; loading: boolean } {
   const tailored = active && !!main?.date && canSuggest(main)
-  const sport = tailored ? effortSport(main!.sport) : null
+  const path = tailored ? effortsPath(main!) : null
   const [overview, setOverview] = useState<TrainingOverview | null>(null)
-  const [efforts, setEfforts] = useState<{ sport: string; rows: BestEffortRow[] } | null>(null)
+  const [efforts, setEfforts] = useState<{ path: string; rows: BestEffortRow[] } | null>(null)
   useEffect(() => {
     if (!tailored || overview) return
     api
@@ -465,13 +465,13 @@ function useCampaignLength(active: boolean, main: Goal | null): { length: Campai
       .catch(() => setOverview({ activities: [], thresholds: { max_hr: null } } as unknown as TrainingOverview))
   }, [tailored, overview])
   useEffect(() => {
-    if (!sport || efforts?.sport === sport) return
+    if (!path || efforts?.path === path) return
     api
-      .get<BestEffortRow[]>(`/best-efforts${qs({ sport })}`)
-      .then((rows) => setEfforts({ sport, rows }))
-      .catch(() => setEfforts({ sport, rows: [] }))
-  }, [sport, efforts])
-  const loading = tailored && (!overview || efforts?.sport !== sport)
+      .get<BestEffortRow[]>(path)
+      .then((rows) => setEfforts({ path, rows }))
+      .catch(() => setEfforts({ path, rows: [] }))
+  }, [path, efforts])
+  const loading = tailored && (!overview || efforts?.path !== path)
   const choice = usePredictionChoice()
   const tanda = useTandaEffect()
   const length = useMemo(() => {

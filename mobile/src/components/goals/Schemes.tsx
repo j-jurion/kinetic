@@ -4,14 +4,14 @@
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { formatTimeInput } from '@kinetic/shared/format/time'
-import { effortSport, PHASE_COLORS } from '@kinetic/shared/goals/campaignTools'
+import { PHASE_COLORS } from '@kinetic/shared/goals/campaignTools'
 import { RANGE_TEXT, rangeText, SEARCH_TEXT, chanceText, hardText, SCHEME_COLORS, schemeCards, schemeText, suggestSchemes } from '@kinetic/shared/goals/campaignSchemes'
 import type { DoneWeek, SchemeWeek, SuggestedScheme } from '@kinetic/shared/goals/campaignSchemes'
 import { calibrationText, VERDICT_LABELS } from '@kinetic/shared/goals/fitnessProjection'
 import type { ProjectionVerdict } from '@kinetic/shared/goals/fitnessProjection'
 import { goalDayText, mainGoal } from '@kinetic/shared/goals/goals'
 import { methodAvailability } from '@kinetic/shared/goals/predictionMethods'
-import { canSuggest, wordingProfile } from '@kinetic/shared/goals/suggestedWeek'
+import { canSuggest, effortsPath, wordingProfile } from '@kinetic/shared/goals/suggestedWeek'
 import type { SportProfile } from '@kinetic/shared/goals/profiles'
 import type { BestEffortRow, CampaignDetail, CampaignScheme, TrainingOverview } from '@kinetic/shared/core/types'
 import { useNotify } from '../Notify'
@@ -129,7 +129,7 @@ function SchemeCard({ s, target, chosen, muted, saving, onChoose, onStop, scale,
           )}
         </View>
       ) : (
-        <Caption>{profile.predicts ? 'No finish time projected with this method.' : `No finish times are projected for ${profile.volumeWord}.`}</Caption>
+        <Caption>{profile.predicts ? 'No finish time projected with this method.' : (profile.noPredictionText ?? `No finish times are projected for ${profile.volumeWord}.`)}</Caption>
       )}
       <WeekBars done={done} weeks={s.weeks} current={current} scale={scale} profile={profile} />
       <T style={{ fontSize: 13 }}>
@@ -159,7 +159,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
   const suggestible = canSuggest(main)
   const { data: overview } = useApi<TrainingOverview>(suggestible ? '/training' : null)
   const { data: efforts, error: effortsError } = useApi<BestEffortRow[]>(
-    suggestible ? `/best-efforts?sport=${encodeURIComponent(effortSport(main!.sport))}` : null,
+    suggestible ? effortsPath(main!) : null,
   )
   const [saving, setSaving] = useState(false)
   const loaded = !!overview && (!!efforts || !!effortsError)

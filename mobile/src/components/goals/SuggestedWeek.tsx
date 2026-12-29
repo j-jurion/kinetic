@@ -5,7 +5,6 @@ import { useMemo } from 'react'
 import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
 import { formatDate } from '@kinetic/shared/format/format'
-import { effortSport } from '@kinetic/shared/goals/campaignTools'
 import { mainGoal } from '@kinetic/shared/goals/goals'
 import { usePredictionChoice, useTandaEffect } from '../MethodPicker'
 import {
@@ -13,14 +12,16 @@ import {
   campaignSuggestedWeek,
   dashboardCampaign,
   needsEfforts,
-  paceSourceText,
+  effortsPath,
   progressText,
+  sportProgress,
+  weekPaceText,
   wordingProfile,
 } from '@kinetic/shared/goals/suggestedWeek'
 import type { SuggestedSession, SuggestedWeek } from '@kinetic/shared/goals/suggestedWeek'
 import { addDays } from '@kinetic/shared/training/training'
 import type { BestEffortRow, Campaign, CampaignDetail, Goal, TrainingOverview } from '@kinetic/shared/core/types'
-import { Icon } from '../Icon'
+import { Icon, SportIcon } from '../Icon'
 import { Caption, Card, SectionHeading, T, useColors } from '../ui'
 import { useApi } from '../../lib/useApi'
 
@@ -33,14 +34,15 @@ const SESSION_ICONS: Record<SuggestedSession['type'], string> = {
   recovery: 'self_improvement',
   shakeout: 'directions_walk',
   race: 'sports_score',
+  brick: 'link',
 }
 
 /** A sport's own icon for its easy sessions; running has them in SESSION_ICONS. */
 const EASY_ICONS: Record<string, string> = { swimming: 'pool', cycling: 'directions_bike' }
 
-/** A session's icon: the easy ones show the sport. */
-const sessionIcon = (type: SuggestedSession['type'], sport: string) =>
-  ((type === 'easy' || type === 'shakeout') && EASY_ICONS[sport]) || SESSION_ICONS[type]
+/** A session's icon: the easy ones show the sport, and in a week of several sports all of them do. */
+const sessionIcon = (s: Pick<SuggestedSession, 'type' | 'sport'>, sport: string) =>
+  s.sport ? (EASY_ICONS[s.sport] ?? SESSION_ICONS.easy) : ((s.type === 'easy' || s.type === 'shakeout') && EASY_ICONS[sport]) || SESSION_ICONS[s.type]
 
 const excludedOf = (campaign: CampaignDetail) => new Set(campaign.activities.filter((a) => a.excluded).map((a) => a.id))
 
@@ -67,10 +69,20 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
       <T style={{ fontWeight: '700' }}>
         {done} of {week.sessions.length} done · {progressText(week.doneVolume, week.plannedVolume, profile)}
       </T>
+      {week.bySport && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2 }}>
+          {sportProgress(week, profile).map((s) => (
+            <View key={s.sport} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <SportIcon sport={s.sport} size={16} />
+              <Caption>{s.text}</Caption>
+            </View>
+          ))}
+        </View>
+      )}
       {week.sessions.map((s, i) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: c.cardBorder }}>
           <Icon
-            name={s.done ? 'check_circle' : sessionIcon(s.type, profile.key)}
+            name={s.done ? 'check_circle' : sessionIcon(s, profile.key)}
             size={22}
             color={s.done ? c.positive : HARD_SESSIONS.has(s.type) ? c.primaryText : c.muted}
             label={s.done ? 'Done' : undefined}
@@ -98,7 +110,7 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
       ))}
       {week.extra.length > 0 && <Caption>Also {profile.pastTense}: {week.extra.map((a) => `${a.name} (${vol(a.volume)})`).join(', ')}</Caption>}
       <Caption>
-        {week.notes.join(' ')} {paceSourceText(week.paceSource, main)} {profile.matchingText}
+        {week.notes.join(' ')} {weekPaceText(week, main)} {profile.matchingText}
       </Caption>
     </Card>
   )
@@ -107,11 +119,11 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
 /** The campaign screen's suggested sessions for this week, or nothing outside the campaign. */
 export function SuggestedWeekSection({ campaign }: { campaign: CampaignDetail }) {
   const main = mainGoal(campaign.goals)
-  // Without a target the paces come from best efforts: the predicted finish, or a swim's threshold pace
+  // Paces that come from best efforts: the predicted finish, a swim's threshold pace, or both for a multisport race
   const wantsEfforts = needsEfforts(main)
   const { data: overview } = useApi<TrainingOverview>('/training')
   const { data: efforts, error: effortsError } = useApi<BestEffortRow[]>(
-    wantsEfforts ? `/best-efforts?sport=${encodeURIComponent(effortSport(main!.sport))}` : null,
+    wantsEfforts ? effortsPath(main!) : null,
   )
   const choice = usePredictionChoice()
   const tanda = useTandaEffect()
@@ -150,7 +162,7 @@ export function DashboardWeek({ campaigns, next }: { campaigns: Campaign[]; next
   const wantsEfforts = needsEfforts(main)
   const { data: overview } = useApi<TrainingOverview>(chosen ? '/training' : null)
   const { data: efforts, error: effortsError } = useApi<BestEffortRow[]>(
-    wantsEfforts ? `/best-efforts?sport=${encodeURIComponent(effortSport(main!.sport))}` : null,
+    wantsEfforts ? effortsPath(main!) : null,
   )
   const choice = usePredictionChoice()
   const tanda = useTandaEffect()
