@@ -13,6 +13,7 @@ Each entry links to its pull request.
 - Swims, rides and runs can be B and C goals in a triathlon or duathlon campaign ([#158](https://github.com/j-jurion/kinetic/pull/158))
 - Triathlon and duathlon campaigns get suggestions: weeks of swims, rides, runs and bricks in hours, schemes and a suggested length, made from the legs of the race ([#159](https://github.com/j-jurion/kinetic/pull/159))
 - Triathlon and duathlon weeks show the time done and planned per sport, with paces for each, on web and mobile ([#160](https://github.com/j-jurion/kinetic/pull/160))
+- An "Export all data" button on the web Sync page: one zip with your original activity files, and your activities, race results, goals, campaigns and friends ([#161](https://github.com/j-jurion/kinetic/pull/161))
 
 ### Changed
 - Campaigns can count a sport's weeks in hours instead of kilometres, ready for cycling; nothing changes for running and swimming ([#155](https://github.com/j-jurion/kinetic/pull/155))
