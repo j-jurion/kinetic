@@ -8361,7 +8361,7 @@ exports[`running suggestions stay as they are > suggested week from little runni
 exports[`running suggestions stay as they are > suggested week from little running, and without a goal or with a non-running one 2`] = `
 {
   "kind": "none",
-  "reason": "Make a running, cycling or swimming race or PR over a distance the main goal to get suggested sessions for each week.",
+  "reason": "Make a running, cycling or swimming race or PR over a distance, or a triathlon or duathlon, the main goal to get suggested sessions for each week.",
 }
 `;
 

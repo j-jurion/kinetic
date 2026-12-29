@@ -3,7 +3,7 @@
 // calendar file of the goals.
 
 import { formatDuration, isSwimming, parseDate } from '../format/format'
-import { campaignPeriod, campaignWeekStart, goalSummary, mainGoal, paceFromTime, paceUnit, fitsCampaign, targetPace } from './goals'
+import { campaignPeriod, campaignWeekStart, goalLegs, goalSummary, mainGoal, paceFromTime, paceUnit, fitsCampaign, targetPace } from './goals'
 import type { CampaignWeek } from './goals'
 import { addDays, dayKey, startOfDay } from '../training/training'
 import { PREDICTION_WINDOW_WEEKS } from './predictionMethods'
@@ -56,10 +56,23 @@ export const USUAL_RACE_SPEED: Record<string, number> = {
   walking: 5 / 3.6,
 }
 
-/** How long the main goal's race takes: its target time, else its distance at the sport's usual pace; null without either. */
-export function raceSeconds(goal: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'> | null): number | null {
+/** What of a goal says how long its race takes. */
+export type RaceGoal = Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'> & Partial<Pick<Goal, 'legs' | 'kind'>>
+
+/** Time in the transitions of a multisport race, each. */
+const TRANSITION_SECONDS = 150
+
+/**
+ * How long the main goal's race takes: its target time, else its distance (that of every leg, and
+ * the transitions) at the sport's usual pace; null without either.
+ */
+export function raceSeconds(goal: RaceGoal | null): number | null {
   if (!goal) return null
   if (goal.target_seconds) return goal.target_seconds
+  const legs = goalLegs(goal)
+  if (legs?.every((l) => USUAL_RACE_SPEED[l.sport])) {
+    return legs.reduce((sum, l) => sum + l.distance_meters / USUAL_RACE_SPEED[l.sport], (legs.length - 1) * TRANSITION_SECONDS)
+  }
   const speed = USUAL_RACE_SPEED[goal.sport]
   return goal.distance_meters && speed ? goal.distance_meters / speed : null
 }
@@ -91,7 +104,7 @@ export function taperWeeks(seconds: number | null): number {
  */
 export function campaignPhases(
   campaign: Pick<Campaign, 'start_date' | 'end_date'>,
-  main: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'> | null,
+  main: RaceGoal | null,
 ): CampaignPhase[] {
   const start = parseDate(campaign.start_date)
   const last = parseDate(campaign.end_date)

@@ -33,6 +33,7 @@ const SESSION_ICONS: Record<SuggestedSession['type'], string> = {
   recovery: 'self_improvement',
   shakeout: 'directions_walk',
   race: 'sports_score',
+  brick: 'link',
 }
 
 /** A sport's own icon for its easy sessions; running has them in SESSION_ICONS. */
