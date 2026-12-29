@@ -12,6 +12,7 @@ Each entry links to its pull request.
 - Triathlon, duathlon and multisport race goals have a distance per leg, with the total worked out and presets that fill in every leg ([#157](https://github.com/j-jurion/kinetic/pull/157))
 - Swims, rides and runs can be B and C goals in a triathlon or duathlon campaign ([#158](https://github.com/j-jurion/kinetic/pull/158))
 - Triathlon and duathlon campaigns get suggestions: weeks of swims, rides, runs and bricks in hours, schemes and a suggested length, made from the legs of the race ([#159](https://github.com/j-jurion/kinetic/pull/159))
+- Triathlon and duathlon weeks show the time done and planned per sport, with paces for each, on web and mobile ([#160](https://github.com/j-jurion/kinetic/pull/160))
 
 ### Changed
 - Campaigns can count a sport's weeks in hours instead of kilometres, ready for cycling; nothing changes for running and swimming ([#155](https://github.com/j-jurion/kinetic/pull/155))
