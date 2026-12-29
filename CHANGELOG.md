@@ -3,6 +3,11 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-29
+
+### Changed
+- Campaigns can count a sport's weeks in hours instead of kilometres, ready for cycling; nothing changes for running and swimming ([#155](https://github.com/j-jurion/kinetic/pull/155))
+
 ## 2026-12-28
 
 ### Added
@@ -17,7 +22,6 @@ Each entry links to its pull request.
 - Campaign suggestions read their running rules from a sport profile, so other sports can follow; nothing changes for running ([#129](https://github.com/j-jurion/kinetic/pull/129))
 - A campaign's taper follows how long the main race takes, not its distance: over 2½ hours 3 weeks, over 75 minutes 2, shorter 1 ([#130](https://github.com/j-jurion/kinetic/pull/130))
 - Swim campaigns fit swimmers who swim a little: weeks from 1800 m, sets sized to the week, and a steadier threshold pace ([#134](https://github.com/j-jurion/kinetic/pull/134))
-- Campaigns can count a sport's weeks in hours instead of kilometres, ready for cycling; nothing changes for running and swimming ([#155](https://github.com/j-jurion/kinetic/pull/155))
 
 ### Fixed
 - The lengths proposed for a new campaign now end on your A goal's date for every sport, instead of starting this week when the goal is not a run over a distance ([#153](https://github.com/j-jurion/kinetic/pull/153))
