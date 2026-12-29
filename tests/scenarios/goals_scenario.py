@@ -322,6 +322,23 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     patch(f"/api/goals/{half['id']}", {"date": "2025-12-01"})
     assert client.get(f"/api/goals/{half['id']}").json()["campaign_id"] == campaign["id"]
 
+    # A triathlon campaign takes a run on the way, a running campaign no triathlon
+    olympic = post("/api/goals", {"name": "Tri", "sport": "triathlon", "distance_meters": 51500,
+                                  "date": "2026-07-05"})
+    tri_campaign = post("/api/campaigns", {"start_date": "2026-05-04", "goal_id": olympic["id"]})
+    in_tri = {"date": "2026-06-07", "priority": "B", "campaign_id": tri_campaign["id"]}
+    tune_up = post("/api/goals", {"name": "City 10K", "sport": "running",
+                                  "distance_meters": 10000, **in_tri})
+    post("/api/goals", {"name": "Hike", "sport": "hiking", "distance_meters": 10000, **in_tri},
+         status=422)
+    patch(f"/api/goals/{olympic['id']}", {"sport": "cycling"}, status=422)  # its B goal runs
+    delete(f"/api/campaigns/{tri_campaign['id']}")
+    delete(f"/api/goals/{tune_up['id']}")
+    delete(f"/api/goals/{olympic['id']}")
+    post("/api/goals", {"name": "Tri", "sport": "triathlon", "distance_meters": 51500,
+                        "date": "2026-03-20", "priority": "B", "campaign_id": campaign["id"]},
+         status=422)
+
     # A campaign for a PR goal ends on its deadline
     spare = post("/api/goals", {"name": "Spare", "kind": "pr", "distance_meters": 10000,
                                 "target_seconds": 2400, "date": "2026-06-01"})

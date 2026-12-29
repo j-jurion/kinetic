@@ -792,12 +792,22 @@ const GOAL_SPORT_FAMILIES = [
 /** Whether two goals' sports are the same for a campaign. */
 export const sameGoalSport = (a: string, b: string) => a === b || GOAL_SPORT_FAMILIES.some((f) => f.includes(a) && f.includes(b))
 
-/** The sports a goal in a campaign of `sport` may have: that sport and its family. */
-export const goalSportsFor = (sport: string, sports: string[]) => sports.filter((s) => sameGoalSport(s, sport))
+/** The sports of a multisport race's legs, which its campaign trains (as app/training/campaigns.py `_LEG_SPORTS`). */
+const TUNE_UP_SPORTS = ['swimming', 'cycling', 'running', 'trail_running']
 
 /**
- * The campaigns a goal may join: only as a B or C goal, only those of its sport (their A goal's,
- * when `goals` are known), and only those whose period holds its date (`date` as YYYY-MM-DD; a
+ * Whether a goal of `sport` fits a campaign whose main goal is of `mainSport`: the same sport, or
+ * a swim, ride or run on the way to a triathlon or duathlon (not the other way round).
+ */
+export const fitsCampaign = (sport: string, mainSport: string) =>
+  sameGoalSport(sport, mainSport) || (isMultisport(mainSport) && TUNE_UP_SPORTS.includes(sport))
+
+/** The sports a goal in a campaign of `sport` may have. */
+export const goalSportsFor = (sport: string, sports: string[]) => sports.filter((s) => fitsCampaign(s, sport))
+
+/**
+ * The campaigns a goal may join: only as a B or C goal, only those its sport fits (by their A
+ * goal's, when `goals` are known), and only those whose period holds its date (`date` as YYYY-MM-DD; a
  * PR goal without a deadline may join any). A goal already in a campaign keeps it on the list,
  * wherever its date has moved since.
  */
@@ -808,7 +818,7 @@ export function joinableCampaigns<C extends Pick<Campaign, 'id' | 'start_date' |
   if (goal.priority === 'A') return []
   return campaigns.filter((c) => {
     const sport = c.goals ? mainGoal(c.goals)?.sport : undefined
-    if (goal.sport && sport && !sameGoalSport(goal.sport, sport)) return false
+    if (goal.sport && sport && !fitsCampaign(goal.sport, sport)) return false
     return c.id === goal.campaignId || !goal.date || (goal.date >= c.start_date.slice(0, 10) && goal.date <= c.end_date.slice(0, 10))
   })
 }

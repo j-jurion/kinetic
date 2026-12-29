@@ -142,6 +142,8 @@ describe('tune-up races', () => {
     // Only races of the campaign's sport
     const ride = activity({ id: 4, kind: 'race', sport: 'cycling' })
     expect(tuneUpRaces([half, ride], [goal({ priority: 'A', sport: 'running' })]).map((a) => a.id)).toEqual([2])
+    // A triathlon campaign takes both
+    expect(tuneUpRaces([half, ride], [goal({ priority: 'A', sport: 'triathlon' })]).map((a) => a.id)).toEqual([2, 4])
     expect(tuneUpGoal(half, 7)).toMatchObject({ name: 'Egmond Half', date: '2026-01-11', priority: 'B', campaign_id: 7, distance_meters: 21150 })
   })
 })

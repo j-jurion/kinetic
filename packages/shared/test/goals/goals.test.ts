@@ -453,6 +453,13 @@ describe('joinableCampaigns', () => {
     expect(joinableCampaigns({ priority: 'B', date: '2026-03-01', sport: 'swimming', campaignId: 1 }, [run, ride])).toEqual([])
     expect(goalSportsFor('trail_running', ['running', 'trail_running', 'cycling'])).toEqual(['running', 'trail_running'])
   })
+  it('takes swims, rides and runs on the way to a multisport race, not the reverse', () => {
+    const at = (id: number, sport: string) => ({ id, start_date: '2026-01-01', end_date: '2026-04-12', goals: [{ priority: 'A' as const, date: '2026-04-12', sport }] })
+    const [tri, run] = [at(1, 'triathlon'), at(2, 'running')]
+    expect(joinableCampaigns({ priority: 'B', date: '2026-03-01', sport: 'running' }, [tri, run])).toEqual([tri, run])
+    expect(joinableCampaigns({ priority: 'B', date: '2026-03-01', sport: 'duathlon' }, [tri, run])).toEqual([tri])
+    expect(goalSportsFor('triathlon', ['running', 'swimming', 'cycling', 'hiking', 'duathlon'])).toEqual(['running', 'swimming', 'cycling', 'duathlon'])
+  })
 })
 
 describe('campaign form', () => {

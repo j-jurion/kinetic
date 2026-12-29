@@ -30,6 +30,7 @@ from app.training.campaigns import (
     MULTISPORT,
     campaign_activities,
     excluded_ids,
+    fits_campaign,
     goal_status,
     link_race,
     road_to_name,
@@ -227,21 +228,22 @@ def _validate_goal(session, goal: Goal) -> None:
 
 def _check_sport(session, goal: Goal) -> None:
     """A campaign trains for one sport: its B and C goals are of its A goal's sport (a trail run
-    counts as a run), and its A goal keeps to theirs."""
+    counts as a run), or a swim, ride or run on the way to a multisport A goal. Its A goal keeps
+    to theirs."""
     others = session.exec(
         select(Goal).where(Goal.campaign_id == goal.campaign_id, Goal.id != goal.id)
     ).all()
     if goal.priority == GoalPriority.a:
-        mismatch = [g for g in others if not same_sport(g.sport, goal.sport)]
+        mismatch = [g for g in others if not fits_campaign(g.sport, goal.sport)]
     else:
         mismatch = [
             g for g in others
-            if g.priority == GoalPriority.a and not same_sport(goal.sport, g.sport)
+            if g.priority == GoalPriority.a and not fits_campaign(goal.sport, g.sport)
         ]
     if mismatch:
         raise HTTPException(
             status_code=422,
-            detail="A campaign's goals are all of one sport: that of its A goal",
+            detail="A campaign's goals are of its A goal's sport, or a leg of its multisport race",
         )
 
 
