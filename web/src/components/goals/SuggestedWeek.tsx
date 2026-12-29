@@ -60,7 +60,7 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
           Week {week.week} · {week.phase} · {formatDate(week.start)} – {formatDate(addDays(week.end, -1))}
         </span>
         <span className="text-caption text-grey-6">
-          {done} of {week.sessions.length} done · {progressText(week.doneMeters, week.plannedMeters, profile)}
+          {done} of {week.sessions.length} done · {progressText(week.doneVolume, week.plannedVolume, profile)}
         </span>
       </div>
       <div className="column w-full">
@@ -75,12 +75,12 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
               <span className="text-weight-medium">
                 {s.title}
                 {/* The detail starts with the distance, except for hard sessions with a warm-up */}
-                {HARD_SESSIONS.has(s.type) && <span className="text-grey-6"> · {vol(s.meters)} in all</span>}
+                {HARD_SESSIONS.has(s.type) && <span className="text-grey-6"> · {vol(s.volume)} in all</span>}
               </span>
               <span className="text-caption text-grey-6">{s.detail}</span>
               {s.done && (
                 <span className="text-caption">
-                  Done: <Link to={`/activity/${s.done.id}`}>{s.done.name}</Link> on {formatDate(s.done.date)} ({vol(s.done.meters)})
+                  Done: <Link to={`/activity/${s.done.id}`}>{s.done.name}</Link> on {formatDate(s.done.date)} ({vol(s.done.volume)})
                 </span>
               )}
             </div>
@@ -93,7 +93,7 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
           {week.extra.map((a, i) => (
             <span key={a.id}>
               {i > 0 && ', '}
-              <Link to={`/activity/${a.id}`}>{a.name}</Link> ({vol(a.meters)})
+              <Link to={`/activity/${a.id}`}>{a.name}</Link> ({vol(a.volume)})
             </span>
           ))}
         </div>

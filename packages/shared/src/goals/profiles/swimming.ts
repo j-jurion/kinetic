@@ -182,9 +182,9 @@ function buildSwimWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: s
     sessions.push({
       type,
       title,
-      meters: hundred(meters),
+      volume: hundred(meters),
       detail,
-      minMeters: hundred(meters) * MATCH_SHARE[type],
+      minVolume: hundred(meters) * MATCH_SHARE[type],
       // Sets come with rest, so a swim's average pace says little: distance ticks them off
       maxPace: null,
     })
@@ -264,7 +264,7 @@ function buildSwimWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: s
   }
 
   const easySwims = Math.max(0, swims - 1 - hard.length)
-  const left = target - sessions.reduce((s, x) => s + x.meters, 0)
+  const left = target - sessions.reduce((s, x) => s + x.volume, 0)
   // No easy swim longer than the long one, unless the long swim is at its cap (the race)
   const easyCap = longMeters < longCap ? longMeters : MAX_SWIM_METERS
   const easyMeters = hundred(Math.min(easyCap, Math.max(MIN_EASY, left / Math.max(1, easySwims))))
@@ -283,8 +283,8 @@ function buildSwimWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: s
 }
 
 /** A swim does a session when it covers the session's least distance. */
-export function swimFits(session: Pick<SuggestedSession, 'minMeters' | 'maxPace'>, swim: FitActivity): boolean {
-  return (swim.distance_meters || 0) >= session.minMeters
+export function swimFits(session: Pick<SuggestedSession, 'minVolume' | 'maxPace'>, swim: FitActivity): boolean {
+  return (swim.distance_meters || 0) >= session.minVolume
 }
 
 /** How swims tick off sessions, to show under them. */
@@ -297,6 +297,10 @@ export const SWIMMING_PROFILE: SportProfile = {
   key: 'swimming',
   sports: new Set(['swimming']),
   volumeWord: 'swimming',
+  volumeUnit: 'meters',
+  volumeOf: (a) => a.distance_meters || 0,
+  raceVolume: (raceMeters) => raceMeters,
+  volumeNoun: 'distance',
   pastParticiple: 'swum',
   volumeText: swimDistanceText,
   sessionsText: (count) => `${count} swims`,
@@ -305,10 +309,10 @@ export const SWIMMING_PROFILE: SportProfile = {
   pastTense: 'swam',
   matchingText: SWIM_MATCHING_TEXT,
   predicts: false,
-  minWeekMeters: MIN_SWIM_WEEK_METERS,
+  minWeekVolume: MIN_SWIM_WEEK_METERS,
   minSessions: MIN_SWIMS,
   maxSessions: MAX_SWIMS,
-  maxSessionMeters: MAX_SWIM_METERS,
+  maxSessionVolume: MAX_SWIM_METERS,
   baseRamp: 0.08,
   buildRamp: 0.06,
   lightWeekEvery: 4,
@@ -318,10 +322,11 @@ export const SWIMMING_PROFILE: SportProfile = {
   presets: SWIM_PRESETS,
   searchRamps: [0.06, 0.08, 0.12],
   searchStep: 1000,
-  maxPeakMeters: 40000,
+  peakStep: 500,
+  maxPeakVolume: 40000,
   balancedPeak: balancedSwimPeak,
   usualCampaignWeeks: usualSwimWeeks,
-  longSessionMeters: longSwimMeters,
+  longSessionVolume: longSwimMeters,
   buildWeek: buildSwimWeek,
   fits: swimFits,
 }

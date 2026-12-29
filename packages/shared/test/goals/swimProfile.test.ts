@@ -107,14 +107,14 @@ describe('a suggested swim week', () => {
     const today = day('2026-03-04') // week 9: build (a 66-minute race tapers 1 week)
     const w = asWeek(suggestedWeek(CAMPAIGN, goal({ target_seconds: 3800 * 1.05 }), swimmer(today), { today }))
     expect(w.phase).toBe('Build')
-    expect(w.baselineMeters).toBe(9000)
+    expect(w.baselineVolume).toBe(9000)
     expect(w.sessions.map((s) => s.title)).toEqual(['Long swim', 'Threshold set', 'Easy swim'])
-    expect(w.sessions.every((s) => s.meters % 100 === 0)).toBe(true)
+    expect(w.sessions.every((s) => s.volume % 100 === 0)).toBe(true)
     expect(w.sessions[1].detail).toMatch(/^400 m easy, then 10 × 100 m at 1:4\d–1:4\d \/100m with 15 s rest, 200 m easy$/)
     expect(w.sessions[0].detail).toMatch(/in open water if you can/)
     expect(w.paceSource).toBe('target')
     expect(w.notes[0]).toMatch(/^Build: 6% more than the 9000 m a week/)
-    expect(w.plannedMeters).toBeCloseTo(9000 * 1.06, -2)
+    expect(w.plannedVolume).toBeCloseTo(9000 * 1.06, -2)
   })
 
   it('peaks with speed sets towards a short race, in the pool', () => {
@@ -149,8 +149,8 @@ describe('a suggested swim week', () => {
     ]
     const w = asWeek(suggestedWeek(CAMPAIGN, goal({ target_seconds: 4200 }), activities, { today }))
     expect(w.sessions.map((s) => s.type)).toEqual(['shakeout', 'easy', 'race'])
-    expect(w.sessions[0].done?.meters).toBe(1000)
-    expect(w.doneMeters).toBe(1000)
+    expect(w.sessions[0].done?.volume).toBe(1000)
+    expect(w.doneVolume).toBe(1000)
   })
 })
 
@@ -214,8 +214,8 @@ describe('a light swimmer: one or two swims of about 1000 m a week', () => {
     const today = day('2026-01-07')
     const w = asWeek(suggestedWeek(CAMPAIGN, goal({ distance_meters: 1900 }), light(today), { today }))
     // 1500 m a week now: the shortest week is a 1000 m long swim and an 800 m technique swim
-    expect(w.plannedMeters).toBe(1800)
-    expect(w.sessions.map((s) => s.meters)).toEqual([1000, 800])
+    expect(w.plannedVolume).toBe(1800)
+    expect(w.sessions.map((s) => s.volume)).toEqual([1000, 800])
   })
 
   it('keeps every set within the long swim, with a short warm-up', () => {
@@ -224,14 +224,14 @@ describe('a light swimmer: one or two swims of about 1000 m a week', () => {
     const long = w.sessions.find((s) => s.type === 'long')!
     const set = w.sessions.find((s) => s.type === 'tempo')!
     expect(set.detail).toMatch(/^200 m easy, then 6 × 100 m .* 100 m easy$/)
-    expect(set.meters).toBeLessThanOrEqual(long.meters)
-    expect(long.meters).toBeLessThanOrEqual(1500)
+    expect(set.volume).toBeLessThanOrEqual(long.volume)
+    expect(long.volume).toBeLessThanOrEqual(1500)
   })
 
   it('offers schemes that start near their week, not at a floor', () => {
     const today = day('2026-01-05')
     const s = suggestSchemes({ ...CAMPAIGN, goals: [goal({ distance_meters: 1900 })] }, goal({ distance_meters: 1900 }), light(today), { today })!
-    for (const x of s.schemes) expect(x.weeks[0].meters).toBeLessThan(2500)
+    for (const x of s.schemes) expect(x.weeks[0].volume).toBeLessThan(2500)
   })
 })
 

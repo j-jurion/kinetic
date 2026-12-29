@@ -27,14 +27,14 @@
 // (CampaignScheme) and the weekly suggestions follow it.
 
 import { campaignPeriod, campaignWeekOf, campaignWeekStart, goalDayText } from './goals'
-import { campaignPhases } from './campaignTools'
+import { campaignPhases, raceSeconds } from './campaignTools'
 import type { PhaseName } from './campaignTools'
 import { backtest, calibrate, performanceHistory, projectFinish, projectionVerdict, targetChance } from './fitnessProjection'
 import type { Backtest, Calibration, Projection, ProjectionVerdict } from './fitnessProjection'
 import type { PredictionMethod } from './predictionMethods'
 import { parseDate, parseDateInput } from '../format/format'
 import { formatTimeInput } from '../format/time'
-import { HISTORY_WEEKS, phaseRamp, rampedVolume, volumeHistory } from './suggestedWeek'
+import { HISTORY_WEEKS, phaseRamp, rampedVolume, schemePeak, volumeHistory } from './suggestedWeek'
 import { profileFor, RUNNING_PROFILE } from './profiles'
 import type { SportProfile } from './profiles'
 import type { SchemeKey } from './profiles/types'
@@ -68,7 +68,7 @@ export const MIN_SEARCH_GAIN = 30
 // Each profile sets its own (SafetyLimits in profiles/types.ts).
 
 export interface SchemeRisk {
-  /** The highest of a week's distance against the average of the 4 weeks before it. */
+  /** The highest of a week's volume against the average of the 4 weeks before it. */
   loadRatio: number
   /** The week it happens in. */
   loadRatioWeek: number
@@ -88,22 +88,22 @@ export function schemeRisk(
   history: number[],
   most: number,
   ramp: number,
-  profile: Pick<SportProfile, 'minWeekMeters'> = RUNNING_PROFILE,
+  profile: Pick<SportProfile, 'minWeekVolume'> = RUNNING_PROFILE,
 ): SchemeRisk {
-  const series = [...history, ...weeks.map((w) => w.meters)]
+  const series = [...history, ...weeks.map((w) => w.volume)]
   let loadRatio = 0
   let loadRatioWeek = weeks[0]?.week ?? 1
   weeks.forEach((w, i) => {
     const at = history.length + i
     const before = series.slice(Math.max(0, at - 4), at)
-    const chronic = Math.max(profile.minWeekMeters, before.length ? before.reduce((a, b) => a + b, 0) / before.length : 0)
-    const ratio = w.meters / chronic
+    const chronic = Math.max(profile.minWeekVolume, before.length ? before.reduce((a, b) => a + b, 0) / before.length : 0)
+    const ratio = w.volume / chronic
     if (ratio > loadRatio) {
       loadRatio = ratio
       loadRatioWeek = w.week
     }
   })
-  const peak = Math.max(0, ...weeks.map((w) => w.meters))
+  const peak = Math.max(0, ...weeks.map((w) => w.volume))
   return { loadRatio, loadRatioWeek, peakVsMost: most > 0 ? peak / most : null, ramp }
 }
 
@@ -122,8 +122,8 @@ export interface SchemeWeek {
   week: number
   start: Date
   phase: PhaseName
-  meters: number
-  longMeters: number
+  volume: number
+  longVolume: number
   hard: number
   light: boolean
 }
@@ -135,17 +135,17 @@ const HISTORY_OUTLIER = 1.5
  * The weeks before a plan as its safety cap sees them: each at most HISTORY_OUTLIER times the
  * median week (at least the profile's minimum week).
  */
-export function cappedHistory(history: number[], profile: Pick<SportProfile, 'minWeekMeters'> = RUNNING_PROFILE): number[] {
+export function cappedHistory(history: number[], profile: Pick<SportProfile, 'minWeekVolume'> = RUNNING_PROFILE): number[] {
   const sorted = [...history].sort((a, b) => a - b)
   const n = sorted.length
   const median = n ? (n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2) : 0
-  const cap = Math.max(profile.minWeekMeters, median * HISTORY_OUTLIER)
+  const cap = Math.max(profile.minWeekVolume, median * HISTORY_OUTLIER)
   return history.map((m) => Math.min(m, cap))
 }
 
 /**
- * A scheme's weeks from `fromWeek` (1-based) through race week, starting from `level` metres a
- * week: base and build weeks ramp up to the peak (every few weeks a lighter one), peak weeks
+ * A scheme's weeks from `fromWeek` (1-based) through race week, starting from a volume of `level`
+ * a week: base and build weeks ramp up to the peak (every few weeks a lighter one), peak weeks
  * hold, and the taper comes down from the volume before it, as the weekly suggestions do. With
  * the volume of the weeks before (`history`, oldest first) no week goes past the profile's
  * caution load ratio times the 4 weeks before it (those of the history as cappedHistory sees
@@ -160,7 +160,7 @@ export function schemeWeeks(
   history: number[] | null = null,
   profile: SportProfile = RUNNING_PROFILE,
 ): SchemeWeek[] {
-  const least = profile.minWeekMeters
+  const least = profile.minWeekVolume
   const before = history ? cappedHistory(history, profile) : []
   /** The most the next week may be after `planned`: the caution load ratio times the 4 weeks before it. */
   const capAfter = (planned: number[]) => {
@@ -173,27 +173,29 @@ export function schemeWeeks(
   const phases = campaignPhases(campaign, main)
   const total = campaignPeriod(campaign).totalWeeks
   const raceMeters = main.distance_meters ?? 10000
+  const seconds = raceSeconds(main) ?? 0
+  const top = schemePeak(scheme, profile)
   let current = Math.max(level, least)
   const weeks: SchemeWeek[] = []
   for (let week = Math.max(1, fromWeek); week <= total; week++) {
     const phase = phases.find((p) => week >= p.firstWeek && week <= p.lastWeek)?.name ?? 'Base'
-    let meters: number
+    let volume: number
     let light = false
     if (phase === 'Taper') {
-      meters = current * profile.taperFactors[Math.min(total - week, profile.taperFactors.length - 1)]
+      volume = current * profile.taperFactors[Math.min(total - week, profile.taperFactors.length - 1)]
     } else if (phase === 'Peak') {
-      meters = current
+      volume = current
     } else if (week % profile.lightWeekEvery === 0) {
-      meters = current * profile.lightWeekFactor
+      volume = current * profile.lightWeekFactor
       light = true
     } else {
-      current = rampedVolume(current, phaseRamp(phase, scheme, profile), scheme.peak_weekly_meters)
-      meters = current
+      current = rampedVolume(current, phaseRamp(phase, scheme, profile), top)
+      volume = current
     }
     if (phase !== 'Taper') {
-      const cap = capAfter(weeks.map((w) => w.meters))
-      if (meters > cap) {
-        meters = cap
+      const cap = capAfter(weeks.map((w) => w.volume))
+      if (volume > cap) {
+        volume = cap
         if (!light) current = cap
       }
     }
@@ -202,8 +204,8 @@ export function schemeWeeks(
       week,
       start: campaignWeekStart(campaign, week),
       phase,
-      meters,
-      longMeters: week === total ? raceMeters : profile.longSessionMeters(meters, phase, raceMeters),
+      volume,
+      longVolume: week === total ? profile.raceVolume(raceMeters, seconds) : profile.longSessionVolume(volume, phase, raceMeters, seconds),
       hard: Math.min(hard, scheme.runs_per_week - 1),
       light,
     })
@@ -212,7 +214,7 @@ export function schemeWeeks(
 }
 
 /** A finished week of the campaign: its phase and the volume done in it. */
-export type DoneWeek = Pick<SchemeWeek, 'week' | 'phase' | 'meters'>
+export type DoneWeek = Pick<SchemeWeek, 'week' | 'phase' | 'volume'>
 
 /** The campaign's weeks before `fromWeek`, with what was done in them in the profile's sports. */
 export function doneWeeks(
@@ -220,32 +222,33 @@ export function doneWeeks(
   main: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'>,
   activities: TrainingActivity[],
   fromWeek: number,
-  profile: Pick<SportProfile, 'sports'> = RUNNING_PROFILE,
+  profile: Pick<SportProfile, 'sports' | 'volumeOf'> = RUNNING_PROFILE,
 ): DoneWeek[] {
   const weeks = campaignPhases(campaign, main).flatMap((p): DoneWeek[] =>
-    Array.from({ length: Math.max(0, Math.min(p.lastWeek, fromWeek - 1) - p.firstWeek + 1) }, (_, i) => ({ week: p.firstWeek + i, phase: p.name, meters: 0 })),
+    Array.from({ length: Math.max(0, Math.min(p.lastWeek, fromWeek - 1) - p.firstWeek + 1) }, (_, i) => ({ week: p.firstWeek + i, phase: p.name, volume: 0 })),
   )
   if (!weeks.length) return weeks
   for (const a of activities) {
-    if (!profile.sports.has(a.sport) || !a.distance_meters) continue
+    if (!profile.sports.has(a.sport)) continue
     const d = parseDate(a.date)
     const week = d && weeks.find((w) => w.week === campaignWeekOf(campaign, d))
-    if (week) week.meters += a.distance_meters
+    if (week) week.volume += profile.volumeOf(a)
   }
   return weeks
 }
 
 /** The most volume in the profile's sports in any 4 weeks in a row, as a weekly average. */
-export function mostWeeklyVolume(activities: TrainingActivity[], profile: Pick<SportProfile, 'sports'> = RUNNING_PROFILE): number {
+export function mostWeeklyVolume(activities: TrainingActivity[], profile: Pick<SportProfile, 'sports' | 'volumeOf'> = RUNNING_PROFILE): number {
   const byDay = new Map<string, number>()
   let first: Date | null = null
   let last: Date | null = null
   for (const a of activities) {
-    if (!profile.sports.has(a.sport) || !a.distance_meters) continue
+    const volume = profile.sports.has(a.sport) ? profile.volumeOf(a) : 0
+    if (!volume) continue
     const d = parseDate(a.date)
     if (!d) continue
     const day = startOfDay(d)
-    byDay.set(dayKey(day), (byDay.get(dayKey(day)) ?? 0) + a.distance_meters)
+    byDay.set(dayKey(day), (byDay.get(dayKey(day)) ?? 0) + volume)
     if (!first || day < first) first = day
     if (!last || day > last) last = day
   }
@@ -268,9 +271,9 @@ export interface SuggestedScheme {
   summary: string
   weeks: SchemeWeek[]
   /** The most a week reaches, and its long run then. */
-  peakMeters: number
+  peakVolume: number
   /** All the volume it plans from now to race day: what it costs. */
-  totalMeters: number
+  totalVolume: number
   /** How hard it pushes, against the safety limits. */
   risk: SchemeRisk
   longestRun: number
@@ -293,7 +296,7 @@ export interface SchemeSuggestions {
   /** The campaign week it is now, or null before the campaign starts. */
   currentWeek: number | null
   /** Volume per week lately, which the schemes start from. */
-  baselineMeters: number
+  baselineVolume: number
   /** Whether the schemes come from the search (else they follow the distance). */
   searched: boolean
   /** When no scheme makes the target: the time the most demanding one projects. */
@@ -341,19 +344,20 @@ export function suggestSchemes(
   const end = parseDate(campaign.end_date)
   if (!start || !end || startOfDay(end) < today) return null
   const raceMeters = goal.distance_meters!
+  const seconds = raceSeconds(goal) ?? 0
   const raceDay = goal.date ? (parseDate(goal.date) ?? startOfDay(end)) : startOfDay(end)
 
   // Where the schemes start: this week of the campaign, or its first week
   const fromWeek = Math.max(1, campaignWeekOf(campaign, today))
   const history = volumeHistory(activities, today, profile)
-  const baselineMeters = history.reduce((s, w) => s + w.meters, 0) / HISTORY_WEEKS
+  const baselineVolume = history.reduce((s, w) => s + w.volume, 0) / HISTORY_WEEKS
   const activeDays = history.map((w) => w.days).filter((d) => d > 0).sort((a, b) => a - b)
   const usualSessions = activeDays.length ? activeDays[Math.floor(activeDays.length / 2)] : profile.minSessions
   const done = doneWeeks(campaign, goal, activities, fromWeek, profile)
   const thisWeek = campaignWeekOf(campaign, today)
   const currentWeek = thisWeek >= 1 ? thisWeek : null
   const most = mostWeeklyVolume(activities, profile)
-  const recentWeeks = history.map((w) => w.meters)
+  const recentWeeks = history.map((w) => w.volume)
 
   // The history says how speed follows fitness: work it out once for every scheme (for sports
   // the projection knows; others follow the distance)
@@ -363,13 +367,13 @@ export function suggestSchemes(
   const test = options.model ? options.model.backtest : efforts.length ? backtest(points) : null
 
   const evaluate = (scheme: CampaignScheme): SuggestedScheme => {
-    const weeks = schemeWeeks(scheme, campaign, goal, baselineMeters, fromWeek, recentWeeks, profile)
-    const peakWeek = weeks.reduce<SchemeWeek | null>((best, w) => (w.phase !== 'Taper' && (!best || w.meters > best.meters) ? w : best), null)
+    const weeks = schemeWeeks(scheme, campaign, goal, baselineVolume, fromWeek, recentWeeks, profile)
+    const peakWeek = weeks.reduce<SchemeWeek | null>((best, w) => (w.phase !== 'Taper' && (!best || w.volume > best.volume) ? w : best), null)
     // Planned volume per week from today: the weeks before the campaign keep today's level
     const planned: number[] = []
     for (let day = today; day < raceDay; day = addDays(day, 7)) {
       const week = campaignWeekOf(campaign, day)
-      planned.push(week < fromWeek ? Math.max(baselineMeters, profile.minWeekMeters) : (weeks[Math.min(week - fromWeek, weeks.length - 1)]?.meters ?? baselineMeters))
+      planned.push(week < fromWeek ? Math.max(baselineVolume, profile.minWeekVolume) : (weeks[Math.min(week - fromWeek, weeks.length - 1)]?.volume ?? baselineVolume))
     }
     const projection =
       calibration && test
@@ -385,28 +389,29 @@ export function suggestSchemes(
         : null
     const verdict = projection && goal.target_seconds ? projectionVerdict(projection, goal.target_seconds) : null
     const chance = projection && goal.target_seconds ? targetChance(projection, goal.target_seconds) : null
-    const peakMeters = peakWeek?.meters ?? baselineMeters
+    const peakVolume = peakWeek?.volume ?? baselineVolume
     const risk = schemeRisk(weeks, recentWeeks, most, scheme.ramp, profile)
     const notes: string[] = []
     if (scheme.ramp > limits.steepRamp) notes.push(`Steep: up to ${Math.round(scheme.ramp * 100)}% more a week. Back off when you feel worn.`)
     if (risk.loadRatio > limits.cautionLoadRatio) {
       notes.push(`Week ${risk.loadRatioWeek} is ${risk.loadRatio.toFixed(1)}× the 4 weeks before it: a jump that raises the risk of injury.`)
     }
-    if (most > 0 && peakMeters > most * limits.newGround) {
-      notes.push(`${vol(peakMeters)} a week is more than you have ever ${profile.pastParticiple} (${vol(most)}).`)
+    if (most > 0 && peakVolume > most * limits.newGround) {
+      notes.push(`${vol(peakVolume)} a week is more than you have ever ${profile.pastParticiple} (${vol(most)}).`)
     }
-    if (peakWeek && peakMeters < scheme.peak_weekly_meters * 0.95) {
-      notes.push(`There is not enough time to ramp up to ${vol(scheme.peak_weekly_meters)} a week: it gets to ${vol(peakMeters)}.`)
+    const top = schemePeak(scheme, profile) ?? 0
+    if (peakWeek && peakVolume < top * 0.95) {
+      notes.push(`There is not enough time to ramp up to ${vol(top)} a week: it gets to ${vol(peakVolume)}.`)
     }
     return {
       scheme,
       label: SCHEME_LABELS[scheme.key],
-      summary: `${profile.sessionsText(scheme.runs_per_week)} a week, up to ${vol(peakMeters)}, ${hardText(scheme)}`,
+      summary: `${profile.sessionsText(scheme.runs_per_week)} a week, up to ${vol(peakVolume)}, ${hardText(scheme)}`,
       weeks,
-      peakMeters,
-      totalMeters: weeks.reduce((sum, w) => sum + w.meters, 0),
+      peakVolume,
+      totalVolume: weeks.reduce((sum, w) => sum + w.volume, 0),
       risk,
-      longestRun: Math.max(0, ...weeks.filter((w) => w.week !== weeks[weeks.length - 1].week).map((w) => w.longMeters)),
+      longestRun: Math.max(0, ...weeks.filter((w) => w.week !== weeks[weeks.length - 1].week).map((w) => w.longVolume)),
       projection,
       verdict,
       chance,
@@ -416,41 +421,46 @@ export function suggestSchemes(
 
   const build = (key: SchemeKey, peak: number, ramp = profile.presets[key].ramp): SuggestedScheme => {
     const preset = profile.presets[key]
+    const rounded = Math.round(peak / profile.peakStep) * profile.peakStep
     return evaluate({
       key,
       runs_per_week: Math.min(
         profile.maxSessions,
-        Math.max(profile.minSessions, usualSessions + preset.extraSessions, Math.ceil(peak / profile.maxSessionMeters)),
+        Math.max(profile.minSessions, usualSessions + preset.extraSessions, Math.ceil(peak / profile.maxSessionVolume)),
       ),
-      peak_weekly_meters: Math.round(peak / 500) * 500,
+      ...(profile.volumeUnit === 'seconds' ? { peak_weekly_seconds: rounded } : { peak_weekly_meters: rounded }),
       ramp,
       hard_build: preset.hard_build,
       hard_peak: preset.hard_peak,
     })
   }
-  const as = (key: SchemeKey, s: SuggestedScheme) => build(key, s.scheme.peak_weekly_meters, s.scheme.ramp)
+  const peakOf = (s: SuggestedScheme) => schemePeak(s.scheme, profile)!
+  const as = (key: SchemeKey, s: SuggestedScheme) => build(key, peakOf(s), s.scheme.ramp)
+
+  // A scheme chosen for another sport's volume no longer says anything
+  const chosen = options.chosen && schemePeak(options.chosen, profile) !== null ? evaluate(options.chosen) : null
 
   // The distance asks for a peak; the athlete's own history says how far it can go
-  const ground = Math.max(most, baselineMeters, profile.minWeekMeters)
-  const usualPeak = Math.min(profile.balancedPeak(raceMeters), ground * limits.balancedHistoryCap)
-  const topPeak = Math.min(profile.maxPeakMeters, profile.balancedPeak(raceMeters) * MARGIN_FACTOR, ground * limits.marginHistoryCap)
+  const ground = Math.max(most, baselineVolume, profile.minWeekVolume)
+  const usualPeak = Math.min(profile.balancedPeak(raceMeters, seconds), ground * limits.balancedHistoryCap)
+  const topPeak = Math.min(profile.maxPeakVolume, profile.balancedPeak(raceMeters, seconds) * MARGIN_FACTOR, ground * limits.marginHistoryCap)
   const target = goal.target_seconds
   const unlikely = (s: SuggestedScheme) => (target && s.verdict === 'unlikely' ? s.projection!.seconds : null)
 
   const picked =
-    options.quick || !calibration || !test ? null : searchSchemes(searchCandidates(build, baselineMeters, topPeak, profile), target, profile)
+    options.quick || !calibration || !test ? null : searchSchemes(searchCandidates(build, baselineVolume, topPeak, profile), target, profile)
   if (!picked) {
     // By the distance: Committed the usual peak, Ambitious more, Steady less
     const balanced = build('balanced', usualPeak)
     const margin = build('with_margin', topPeak)
-    const steady = options.quick ? null : build('just_enough', balanced.scheme.peak_weekly_meters * LIGHTER_FACTOR)
+    const steady = options.quick ? null : build('just_enough', peakOf(balanced) * LIGHTER_FACTOR)
     return {
       kind: 'schemes',
       schemes: [steady, balanced, margin].filter((x): x is SuggestedScheme => x !== null),
-      chosen: options.chosen ? evaluate(options.chosen) : null,
+      chosen,
       done,
       currentWeek,
-      baselineMeters,
+      baselineVolume,
       searched: false,
       realisticSeconds: unlikely(margin),
       calibration,
@@ -462,10 +472,10 @@ export function suggestSchemes(
   return {
     kind: 'schemes',
     schemes: [steady, committed, ambitious],
-    chosen: options.chosen ? evaluate(options.chosen) : null,
+    chosen,
     done,
     currentWeek,
-    baselineMeters,
+    baselineVolume,
     searched: true,
     realisticSeconds: unlikely(ambitious),
     calibration,
@@ -484,13 +494,13 @@ function searchCandidates(
   top: number,
   profile: SportProfile,
 ): SuggestedScheme[] {
-  const lowest = Math.max(profile.minWeekMeters, Math.min(level, top))
+  const lowest = Math.max(profile.minWeekVolume, Math.min(level, top))
   const seen = new Set<string>()
   const candidates: SuggestedScheme[] = []
   for (const ramp of profile.searchRamps) {
     for (let peak = lowest; peak <= top + 1; peak += profile.searchStep) {
       const candidate = build('balanced', Math.min(peak, top), ramp)
-      const key = candidate.weeks.map((w) => Math.round(w.meters / 100)).join(',')
+      const key = candidate.weeks.map((w) => Math.round(w.volume / 100)).join(',')
       if (seen.has(key)) continue
       seen.add(key)
       candidates.push(candidate)
@@ -501,7 +511,7 @@ function searchCandidates(
 
 /**
  * Steady, Committed and Ambitious among the candidates, as the head of the file describes:
- * points on the trade-off between the running a build-up asks (totalMeters) and its projected
+ * points on the trade-off between the running a build-up asks (totalVolume) and its projected
  * finish, within the safety limits (all candidates when none is). Null when no candidate
  * could be projected.
  */
@@ -514,7 +524,7 @@ export function searchSchemes(
   const safe = projected.filter((c) => withinLimits(c.risk, profile))
   const pool = safe.length ? safe : projected
   if (!pool.length) return null
-  const byCost = [...pool].sort((a, b) => a.totalMeters - b.totalMeters)
+  const byCost = [...pool].sort((a, b) => a.totalVolume - b.totalVolume)
   const lightest = byCost[0]
   const fastest = pool.reduce((best, c) => (c.projection!.seconds < best.projection!.seconds - 1e-6 ? c : best), lightest)
   const gain = lightest.projection!.seconds - fastest.projection!.seconds
@@ -523,17 +533,17 @@ export function searchSchemes(
   if (gain < MIN_SEARCH_GAIN) {
     // Training barely moves the projection: the lightest, the middle and the most running
     const most = byCost[byCost.length - 1]
-    const middle = (lightest.totalMeters + most.totalMeters) / 2
-    const between = byCost.reduce((best, c) => (Math.abs(c.totalMeters - middle) < Math.abs(best.totalMeters - middle) ? c : best), lightest)
+    const middle = (lightest.totalVolume + most.totalVolume) / 2
+    const between = byCost.reduce((best, c) => (Math.abs(c.totalVolume - middle) < Math.abs(best.totalVolume - middle) ? c : best), lightest)
     return [lightest, between, most]
   }
   const gets = (share: number) => (c: SuggestedScheme) => c.projection!.seconds <= lightest.projection!.seconds - share * gain + 1e-6
   let committed = cheapest(gets(COMMITTED_SHARE)) ?? fastest
   if (committed === fastest) {
     // Ambitious gains nothing over Committed: Committed the build-up halfway
-    committed = cheapest((c) => gets(COMMITTED_SHARE / 2)(c) && c.totalMeters < fastest.totalMeters) ?? committed
+    committed = cheapest((c) => gets(COMMITTED_SHARE / 2)(c) && c.totalVolume < fastest.totalVolume) ?? committed
   }
-  const lighter = (c: SuggestedScheme) => c.totalMeters < committed.totalMeters
+  const lighter = (c: SuggestedScheme) => c.totalVolume < committed.totalVolume
   const byChance = target ? cheapest((c) => (c.chance ?? 0) >= STEADY_CHANCE && lighter(c)) : null
   const steady = byChance ?? cheapest((c) => gets(STEADY_SHARE)(c) && lighter(c)) ?? (lighter(lightest) ? lightest : committed)
   return [steady, committed, fastest]
@@ -590,8 +600,9 @@ export function schemeCards({ schemes, chosen }: Pick<SchemeSuggestions, 'scheme
 }
 
 /** A chosen scheme in words, for when its suggestions cannot be worked out. */
-export function schemeText(scheme: CampaignScheme, profile: Pick<SportProfile, 'sessionsText' | 'volumeText'> = RUNNING_PROFILE): string {
-  return `${SCHEME_LABELS[scheme.key]}: ${profile.sessionsText(scheme.runs_per_week)} a week, up to ${profile.volumeText(scheme.peak_weekly_meters)}, ${hardText(scheme)}`
+export function schemeText(scheme: CampaignScheme, profile: Pick<SportProfile, 'sessionsText' | 'volumeText' | 'volumeUnit'> = RUNNING_PROFILE): string {
+  const peak = schemePeak(scheme, profile)
+  return `${SCHEME_LABELS[scheme.key]}: ${profile.sessionsText(scheme.runs_per_week)} a week, ${peak === null ? '' : `up to ${profile.volumeText(peak)}, `}${hardText(scheme)}`
 }
 
 // ── Campaign length ──────────────────────────────────────────────────────────
@@ -646,7 +657,7 @@ export interface CampaignLength {
   tailored: boolean
 }
 
-/** Weeks of steady ramping (with a lighter week every `lightEvery`) to go from one weekly distance to another. */
+/** Weeks of steady ramping (with a lighter week every `lightEvery`) to go from one weekly volume to another. */
 function rampWeeks(from: number, to: number, ramp: number, lightEvery: number): number {
   if (to <= from) return 0
   const steps = Math.ceil(Math.log(to / from) / Math.log(1 + ramp))
@@ -737,21 +748,22 @@ export function suggestCampaignLength(
   const end = startOfDay(raceDay)
   if (!profile) return plainLengthsUntil(end, today, goal)
   const raceMeters = goal.distance_meters!
+  const seconds = raceSeconds(goal) ?? 0
   // Campaigns start on a Monday, so race week (Monday to race day) is the last of `weeks`
   const startFor = (weeks: number) => addDays(mondayOf(end), -(weeks - 1) * 7)
   // The weeks there are: the campaign may start in the current week, not before it
   const available = weeksBetween(mondayOf(today), mondayOf(end)) + 1
   const last = Math.min(MAX_CAMPAIGN_WEEKS, available)
-  const { usual, least } = profile.usualCampaignWeeks(raceMeters)
+  const { usual, least } = profile.usualCampaignWeeks(raceMeters, seconds)
 
   // Ground to make up: from the volume of late to the peak Balanced would reach (within reach of
   // the most ever done), so a comeback after a quiet spell gets more weeks
   const baseline = Math.max(
-    volumeHistory(activities, today, profile).reduce((s, w) => s + w.meters, 0) / HISTORY_WEEKS,
-    profile.minWeekMeters,
+    volumeHistory(activities, today, profile).reduce((s, w) => s + w.volume, 0) / HISTORY_WEEKS,
+    profile.minWeekVolume,
   )
   const peak = Math.min(
-    profile.balancedPeak(raceMeters),
+    profile.balancedPeak(raceMeters, seconds),
     Math.max(mostWeeklyVolume(activities, profile), baseline) * profile.limits.balancedHistoryCap,
   )
   const phases = campaignPhases({ start_date: dayKey(startFor(usual)), end_date: dayKey(end) }, goal)

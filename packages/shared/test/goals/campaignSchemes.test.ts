@@ -145,22 +145,22 @@ describe('schemeWeeks', () => {
   })
 
   it('ramps up to the peak with a lighter fourth week, holds it and tapers', () => {
-    expect(weeks[0].meters).toBeCloseTo(30000 * 1.07)
+    expect(weeks[0].volume).toBeCloseTo(30000 * 1.07)
     expect(weeks[3].light).toBe(true)
-    expect(weeks[3].meters).toBeCloseTo(weeks[2].meters * LIGHT_WEEK_FACTOR)
-    expect(weeks[4].meters).toBeCloseTo(weeks[2].meters * 1.07)
-    expect(Math.max(...weeks.map((w) => w.meters))).toBeLessThanOrEqual(50000)
-    expect(weeks[13].meters).toBe(50000)
-    expect(weeks[14].meters).toBeCloseTo(50000 * TAPER_FACTORS[1])
-    expect(weeks[15].meters).toBeCloseTo(50000 * TAPER_FACTORS[0])
+    expect(weeks[3].volume).toBeCloseTo(weeks[2].volume * LIGHT_WEEK_FACTOR)
+    expect(weeks[4].volume).toBeCloseTo(weeks[2].volume * 1.07)
+    expect(Math.max(...weeks.map((w) => w.volume))).toBeLessThanOrEqual(50000)
+    expect(weeks[13].volume).toBe(50000)
+    expect(weeks[14].volume).toBeCloseTo(50000 * TAPER_FACTORS[1])
+    expect(weeks[15].volume).toBeCloseTo(50000 * TAPER_FACTORS[0])
   })
 
   it('has the hard sessions of each phase, the race as race week\'s long run', () => {
     expect(weeks[0].hard).toBe(0)
     expect(weeks[7].hard).toBe(1)
     expect(weeks[12].hard).toBe(2)
-    expect(weeks[15].longMeters).toBe(21097.5)
-    expect(weeks[12].longMeters).toBeGreaterThan(weeks[0].longMeters)
+    expect(weeks[15].longVolume).toBe(21097.5)
+    expect(weeks[12].longVolume).toBeGreaterThan(weeks[0].longVolume)
   })
 
   it('starts every week on a Monday, also when the campaign does not', () => {
@@ -179,7 +179,7 @@ describe('schemeWeeks', () => {
     const later = schemeWeeks(scheme(), CAMPAIGN, goal(), 0, 10)
     expect(later[0].week).toBe(10)
     expect(later).toHaveLength(7)
-    expect(later[0].meters).toBeGreaterThanOrEqual(MIN_WEEK_METERS)
+    expect(later[0].volume).toBeGreaterThanOrEqual(MIN_WEEK_METERS)
   })
 })
 
@@ -211,10 +211,10 @@ describe('suggestSchemes', () => {
     expect(result.schemes.map((s) => s.label)).toEqual(['Steady', 'Committed', 'Ambitious'])
     expect(result.schemes.every((s) => s.projection === null && s.verdict === null && s.chance === null)).toBe(true)
     expect(result.searched).toBe(false)
-    const peaks = result.schemes.map((s) => s.scheme.peak_weekly_meters)
+    const peaks = result.schemes.map((s) => s.scheme.peak_weekly_meters!)
     expect(peaks[0]).toBeLessThan(peaks[1])
     expect(peaks[1]).toBeLessThan(peaks[2])
-    expect(result.baselineMeters).toBeCloseTo(30000)
+    expect(result.baselineVolume).toBeCloseTo(30000)
     expect(result.schemes[2].scheme.runs_per_week).toBeGreaterThan(result.schemes[1].scheme.runs_per_week)
     expect(result.schemes[2].notes.some((n) => n.startsWith('Steep'))).toBe(true)
   })
@@ -230,8 +230,8 @@ describe('suggestSchemes', () => {
     const result = suggestSchemes({ ...CAMPAIGN, goals: [target] }, target, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
     const [steady, committed, ambitious] = result.schemes
     expect(result.schemes.map((s) => s.label)).toEqual(['Steady', 'Committed', 'Ambitious'])
-    expect(steady.totalMeters).toBeLessThan(committed.totalMeters)
-    expect(committed.totalMeters).toBeLessThan(ambitious.totalMeters)
+    expect(steady.totalVolume).toBeLessThan(committed.totalVolume)
+    expect(committed.totalVolume).toBeLessThan(ambitious.totalVolume)
     expect(steady.projection!.seconds).toBeGreaterThan(committed.projection!.seconds)
     expect(committed.projection!.seconds).toBeGreaterThan(ambitious.projection!.seconds)
     expect(result.schemes.every((s) => withinLimits(s.risk))).toBe(true)
@@ -247,7 +247,7 @@ describe('suggestSchemes', () => {
     const result = suggestSchemes({ ...CAMPAIGN, goals: [fast] }, fast, runner.activities, { efforts: runner.efforts, maxHr: 190, today: TODAY })!
     // Still a lighter option below Balanced
     expect(result.schemes.map((s) => s.label)).toEqual(['Steady', 'Committed', 'Ambitious'])
-    expect(result.schemes[0].scheme.peak_weekly_meters).toBeLessThan(result.schemes[1].scheme.peak_weekly_meters)
+    expect(result.schemes[0].scheme.peak_weekly_meters).toBeLessThan(result.schemes[1].scheme.peak_weekly_meters!)
     expect(result.schemes.every((s) => s.verdict === 'unlikely')).toBe(true)
     expect(result.realisticSeconds).toBeCloseTo(result.schemes[2].projection!.seconds)
   })
@@ -256,7 +256,7 @@ describe('suggestSchemes', () => {
     const chosen = scheme({ key: 'with_margin', peak_weekly_meters: 33000, runs_per_week: 5 })
     const result = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY, chosen })!
     expect(result.chosen!.scheme).toBe(chosen)
-    expect(result.chosen!.peakMeters).toBeLessThanOrEqual(33000)
+    expect(result.chosen!.peakVolume).toBeLessThanOrEqual(33000)
     expect(result.schemes[2].scheme).not.toEqual(chosen)
   })
 
@@ -271,7 +271,7 @@ describe('suggestSchemes', () => {
     const { done, schemes, currentWeek } = suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), activities, { today })!
     expect([...done, ...schemes[0].weeks].map((w) => w.week)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1))
     expect(currentWeek).toBe(8)
-    expect(done.map((w) => w.meters)).toEqual([20000, 0, 0, 0, 0, 0, 0])
+    expect(done.map((w) => w.volume)).toEqual([20000, 0, 0, 0, 0, 0, 0])
     const whole = schemeWeeks(scheme(), CAMPAIGN, goal(), 30000)
     expect([...done, ...schemes[0].weeks].map((w) => w.phase)).toEqual(whole.map((w) => w.phase))
     expect(suggestSchemes({ ...CAMPAIGN, goals: [goal()] }, goal(), runner.activities, { today: TODAY })!).toMatchObject({ done: [], currentWeek: 1 })
@@ -497,7 +497,7 @@ describe('texts', () => {
 })
 
 describe('safety limits', () => {
-  const week = (n: number, km: number): SchemeWeek => ({ week: n, start: TODAY, phase: 'Base', meters: km * 1000, longMeters: 0, hard: 0, light: false })
+  const week = (n: number, km: number): SchemeWeek => ({ week: n, start: TODAY, phase: 'Base', volume: km * 1000, longVolume: 0, hard: 0, light: false })
 
   it('weighs each week against the 4 before it, the running before today first', () => {
     const steady = schemeRisk([week(1, 32), week(2, 34)], [30000, 30000, 30000, 30000], 40000, 0.07)
@@ -530,7 +530,7 @@ describe('searchSchemes', () => {
   const safe = { loadRatio: 1.1, loadRatioWeek: 1, peakVsMost: 1, ramp: 0.07 }
   /** A candidate that costs `km` in total and projects `seconds`, with `chance` of the target. */
   const candidate = (km: number, seconds: number, chance: number | null = null, risk = safe) =>
-    ({ totalMeters: km * 1000, projection: { seconds }, chance, risk }) as unknown as SuggestedScheme
+    ({ totalVolume: km * 1000, projection: { seconds }, chance, risk }) as unknown as SuggestedScheme
   // Diminishing returns: 400 km 2:00:00 … 800 km 1:52:00
   const curve = [candidate(400, 7200, 0.3), candidate(500, 7000, 0.5), candidate(600, 6850, 0.7), candidate(700, 6760, 0.8), candidate(800, 6720, 0.85)]
 

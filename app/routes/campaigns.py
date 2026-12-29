@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlmodel import Session as AnyAccountSession
 from sqlmodel import col, select
 
@@ -87,10 +87,18 @@ class SchemeIn(BaseModel):
 
     key: Literal["just_enough", "balanced", "with_margin"]
     runs_per_week: int = Field(ge=1, le=14)
-    peak_weekly_meters: float = Field(gt=0, le=300_000)
+    # The weekly volume it builds up to: a distance or, for sports planned by time, seconds
+    peak_weekly_meters: Optional[float] = Field(default=None, gt=0, le=300_000)
+    peak_weekly_seconds: Optional[float] = Field(default=None, gt=0, le=200_000)
     ramp: float = Field(ge=0, le=0.25)
     hard_build: int = Field(ge=0, le=4)
     hard_peak: int = Field(ge=0, le=4)
+
+    @model_validator(mode="after")
+    def _one_peak(self):
+        if (self.peak_weekly_meters is None) == (self.peak_weekly_seconds is None):
+            raise ValueError("A scheme peaks at either a weekly distance or a weekly time")
+        return self
 
 
 class CampaignIn(BaseModel):
@@ -533,7 +541,7 @@ def create_campaign(data: CampaignIn) -> dict:
             start_date=data.start_date,
             end_date=end,
             notes=data.notes,
-            scheme=data.scheme.model_dump() if data.scheme else None,
+            scheme=data.scheme.model_dump(exclude_none=True) if data.scheme else None,
         )
         session.add(campaign)
         session.flush()
@@ -566,6 +574,8 @@ def update_campaign(campaign_id: int, data: CampaignUpdate) -> dict:
     with Session(engine) as session:
         campaign = _fetch_campaign(session, campaign_id)
         changes = data.model_dump(exclude_unset=True)
+        if data.scheme:
+            changes["scheme"] = data.scheme.model_dump(exclude_none=True)
         main = _a_goal(session, campaign_id)
         if (
             changes.get("end_date") is not None

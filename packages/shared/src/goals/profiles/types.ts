@@ -42,7 +42,7 @@ export interface WeekContext {
   /** 0 in the phase's first week. */
   weekInPhase: number
   raceWeek: boolean
-  /** The week's planned volume in metres. */
+  /** The week's planned volume, in the profile's unit. */
   target: number
   /** Sessions this week. */
   sessions: number
@@ -62,14 +62,26 @@ export type PaceSource = 'target' | 'prediction' | 'threshold' | null
 
 export interface SportProfile {
   key: string
-  /** The activity sports whose distance counts as this sport's volume. */
+  /** The activity sports whose volume counts for this sport. */
   sports: ReadonlySet<string>
+  /**
+   * What volume is counted in: metres where a kilometre always asks about the same, seconds of
+   * moving time where it does not. Every volume of the profile, and of the weeks and schemes
+   * made with it, is in this unit.
+   */
+  volumeUnit: 'meters' | 'seconds'
+  /** The volume of one activity. */
+  volumeOf(activity: Pick<TrainingActivity, 'distance_meters' | 'moving_seconds'>): number
+  /** The volume of the race itself: its distance, or how long it takes (`seconds`). */
+  raceVolume(raceMeters: number, seconds: number): number
+  /** What the volume measures, in words: "weekly distance". */
+  volumeNoun: 'distance' | 'time'
   /** The volume in words: "running" in "Little running in the last 4 weeks". */
   volumeWord: string
   /** "run" in "more than you have ever run". */
   pastParticiple: string
   /** "11.5 km" */
-  volumeText(meters: number): string
+  volumeText(volume: number): string
   /** "4 runs" */
   sessionsText(count: number): string
   /** One session: "run" */
@@ -88,12 +100,12 @@ export interface SportProfile {
   predicts: boolean
 
   /** Weekly volume suggested without any in the weeks before. */
-  minWeekMeters: number
+  minWeekVolume: number
   /** Sessions per week, whatever the history says. */
   minSessions: number
   maxSessions: number
   /** An easy session takes at most this much: more volume needs more sessions. */
-  maxSessionMeters: number
+  maxSessionVolume: number
 
   /** Weekly rise in base and build weeks without a scheme. */
   baseRamp: number
@@ -108,21 +120,23 @@ export interface SportProfile {
   presets: Record<SchemeKey, SchemePreset>
   /** The weekly rises the scheme search tries. */
   searchRamps: number[]
-  /** The search tries peaks in steps of this many metres a week. */
+  /** The search tries peaks in steps of this much volume a week. */
   searchStep: number
+  /** A scheme's peak is rounded to this. */
+  peakStep: number
   /** No scheme peaks above this. */
-  maxPeakMeters: number
-  /** Weekly peak of the Balanced build-up for a race distance. */
-  balancedPeak(raceMeters: number): number
+  maxPeakVolume: number
+  /** Weekly peak of the Balanced build-up for a race over a distance, taking about `raceSeconds`. */
+  balancedPeak(raceMeters: number, raceSeconds: number): number
   /** The usual and the shortest sensible build-up for a race distance, in weeks. */
-  usualCampaignWeeks(raceMeters: number): { usual: number; least: number }
+  usualCampaignWeeks(raceMeters: number, raceSeconds: number): { usual: number; least: number }
   /** The long session of a week with this volume. */
-  longSessionMeters(weekMeters: number, phase: PhaseName, raceMeters: number): number
+  longSessionVolume(weekVolume: number, phase: PhaseName, raceMeters: number, raceSeconds: number): number
 
   /** The sessions of a week, and notes on them; `paceSource` when the paces come from elsewhere than the race time. */
   buildWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: string[]; paceSource?: PaceSource }
   /** Whether an activity does a session: far enough, and fast enough for a hard one. */
-  fits(session: Pick<SuggestedSession, 'minMeters' | 'maxPace'>, activity: FitActivity): boolean
+  fits(session: Pick<SuggestedSession, 'minVolume' | 'maxPace'>, activity: FitActivity): boolean
 }
 
 export type FitActivity = Pick<TrainingActivity, 'distance_meters' | 'avg_speed_ms' | 'moving_seconds' | 'grade_adjusted_speed'>

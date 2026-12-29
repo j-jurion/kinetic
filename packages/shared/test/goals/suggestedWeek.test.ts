@@ -63,19 +63,19 @@ describe('suggestedWeek', () => {
 
   it('builds base weeks from easy running, a little more than lately, with strides', () => {
     const w = week(day(2026, 1, 14))
-    expect(w).toMatchObject({ week: 2, phase: 'Base', baselineMeters: 40000 })
+    expect(w).toMatchObject({ week: 2, phase: 'Base', baselineVolume: 40000 })
     expect(types(w)).toEqual(['easy', 'easy', 'easy', 'long'])
-    expect(w.sessions.find((s) => s.type === 'long')!.meters).toBe(13000)
+    expect(w.sessions.find((s) => s.type === 'long')!.volume).toBe(13000)
     expect(w.sessions.filter((s) => s.title === 'Easy run with strides')).toHaveLength(1)
     // 7% more than 40 km, rounded per session
-    expect(w.plannedMeters).toBeGreaterThanOrEqual(42000)
-    expect(w.plannedMeters).toBeLessThanOrEqual(44000)
+    expect(w.plannedVolume).toBeGreaterThanOrEqual(42000)
+    expect(w.plannedVolume).toBeLessThanOrEqual(44000)
   })
 
   it('makes every fourth week lighter', () => {
     const w = week(day(2026, 1, 28))
     expect(w.week).toBe(4)
-    expect(w.plannedMeters).toBeLessThan(34000)
+    expect(w.plannedVolume).toBeLessThan(34000)
     expect(w.notes.join(' ')).toContain('lighter week')
   })
 
@@ -115,12 +115,12 @@ describe('suggestedWeek', () => {
     const race = w.sessions.find((s) => s.type === 'race')!
     expect(race.title).toBe('Rotterdam Marathon')
     expect(race.detail).toContain('target 3:15:00')
-    expect(w.plannedMeters).toBeLessThan(25000)
+    expect(w.plannedVolume).toBeLessThan(25000)
   })
 
   it('starts gently without recent running', () => {
     const w = week(day(2026, 1, 14), [])
-    expect(w.plannedMeters).toBeGreaterThanOrEqual(15000)
+    expect(w.plannedVolume).toBeGreaterThanOrEqual(15000)
     expect(w.sessions).toHaveLength(3)
     expect(w.notes.join(' ')).toContain('Little running')
   })
@@ -164,7 +164,7 @@ describe('suggestedWeek', () => {
     expect(w.sessions.find((s) => s.type === 'tempo')!.done?.name).toBe('Tempo Tuesday')
     expect(w.sessions.find((s) => s.type === 'long')!.done?.name).toBe('Long one')
     expect(w.sessions.filter((s) => s.done)).toHaveLength(2)
-    expect(w.doneMeters).toBe(23000)
+    expect(w.doneVolume).toBe(23000)
   })
 })
 
@@ -172,8 +172,8 @@ describe('matchRuns', () => {
   // Easy pace from 5:10 /km: hard sessions want a faster average
   const session = (type: SessionType, meters: number) => ({
     type,
-    meters,
-    minMeters: meters * MATCH_SHARE[type],
+    volume: meters,
+    minVolume: meters * MATCH_SHARE[type],
     maxPace: HARD_SESSIONS.has(type) ? 310 : null,
   })
   const sessions = [session('long', 20000), session('race_pace', 9000), session('easy', 8000)]
@@ -259,7 +259,7 @@ describe('volumeHistory', () => {
       at(day(2026, 1, 12), { distance_meters: 99000 }),
       at(day(2026, 1, 6), { sport: 'cycling', distance_meters: 40000 }),
     ]
-    expect(volumeHistory(runs, new Date(2026, 0, 12)).at(-1)).toEqual({ meters: 18000, days: 2 })
+    expect(volumeHistory(runs, new Date(2026, 0, 12)).at(-1)).toEqual({ volume: 18000, days: 2 })
   })
 })
 

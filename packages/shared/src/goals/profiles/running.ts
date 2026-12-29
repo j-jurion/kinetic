@@ -132,9 +132,9 @@ function buildRunningWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes
     sessions.push({
       type,
       title,
-      meters: half(meters),
+      volume: half(meters),
       detail,
-      minMeters: half(meters) * MATCH_SHARE[type],
+      minVolume: half(meters) * MATCH_SHARE[type],
       maxPace: HARD_SESSIONS.has(type) && paces ? paces.easy[0] : null,
     })
   const short = raceMeters <= SHORT_RACE
@@ -200,7 +200,7 @@ function buildRunningWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes
   }
 
   const easyRuns = Math.max(0, runs - 1 - hard.length)
-  const left = target - sessions.reduce((s, x) => s + x.meters, 0)
+  const left = target - sessions.reduce((s, x) => s + x.volume, 0)
   const easyMeters = half(Math.max(MIN_EASY, left / Math.max(1, easyRuns)))
   for (let i = 0; i < easyRuns; i++) {
     const strides = phase === 'Base' && i === 0
@@ -234,8 +234,8 @@ export function runPace(run: FitActivity): number | null {
  * Whether a run does a session: it covers the session's least distance, and for a hard
  * session averages faster than easy pace (when both paces are known).
  */
-export function runFits(session: Pick<SuggestedSession, 'minMeters' | 'maxPace'>, run: FitActivity): boolean {
-  if ((run.distance_meters || 0) < session.minMeters) return false
+export function runFits(session: Pick<SuggestedSession, 'minVolume' | 'maxPace'>, run: FitActivity): boolean {
+  if ((run.distance_meters || 0) < session.minVolume) return false
   const pace = session.maxPace === null ? null : runPace(run)
   return pace === null || pace <= session.maxPace!
 }
@@ -250,6 +250,10 @@ export const RUNNING_PROFILE: SportProfile = {
   key: 'running',
   sports: new Set(['running', 'trail_running']),
   volumeWord: 'running',
+  volumeUnit: 'meters',
+  volumeOf: (a) => a.distance_meters || 0,
+  raceVolume: (raceMeters) => raceMeters,
+  volumeNoun: 'distance',
   pastParticiple: 'run',
   volumeText: kmText,
   sessionsText: (count) => `${count} runs`,
@@ -258,10 +262,10 @@ export const RUNNING_PROFILE: SportProfile = {
   pastTense: 'ran',
   matchingText: RUN_MATCHING_TEXT,
   predicts: true,
-  minWeekMeters: MIN_WEEK_METERS,
+  minWeekVolume: MIN_WEEK_METERS,
   minSessions: MIN_RUNS,
   maxSessions: MAX_RUNS,
-  maxSessionMeters: MAX_RUN_METERS,
+  maxSessionVolume: MAX_RUN_METERS,
   baseRamp: BASE_RAMP,
   buildRamp: BUILD_RAMP,
   lightWeekEvery: LIGHT_WEEK_EVERY,
@@ -271,10 +275,11 @@ export const RUNNING_PROFILE: SportProfile = {
   presets: SCHEME_PRESETS,
   searchRamps: SEARCH_RAMPS,
   searchStep: 2500,
-  maxPeakMeters: 110000,
+  peakStep: 500,
+  maxPeakVolume: 110000,
   balancedPeak,
   usualCampaignWeeks,
-  longSessionMeters: longRunMeters,
+  longSessionVolume: longRunMeters,
   buildWeek: buildRunningWeek,
   fits: runFits,
 }

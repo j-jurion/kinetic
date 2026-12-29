@@ -62,7 +62,7 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
         </Pressable>
       )}
       <T style={{ fontWeight: '700' }}>
-        {done} of {week.sessions.length} done · {progressText(week.doneMeters, week.plannedMeters, profile)}
+        {done} of {week.sessions.length} done · {progressText(week.doneVolume, week.plannedVolume, profile)}
       </T>
       {week.sessions.map((s, i) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: c.cardBorder }}>
@@ -76,7 +76,7 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
             <T style={{ fontWeight: '600', textDecorationLine: s.done ? 'line-through' : 'none' }}>
               {s.title}
               {/* The detail starts with the distance, except for hard sessions with a warm-up */}
-              {HARD_SESSIONS.has(s.type) ? ` · ${vol(s.meters)} in all` : ''}
+              {HARD_SESSIONS.has(s.type) ? ` · ${vol(s.volume)} in all` : ''}
             </T>
             <Caption>{s.detail}</Caption>
             {s.done && (
@@ -86,14 +86,14 @@ export function SuggestedWeekCard({ week, main, campaign }: { week: SuggestedWee
                 accessibilityLabel={`Done with ${s.done.name} on ${formatDate(s.done.date)}`}
               >
                 <T style={{ fontSize: 12, color: c.primaryText }}>
-                  Done: {s.done.name} on {formatDate(s.done.date)} ({vol(s.done.meters)})
+                  Done: {s.done.name} on {formatDate(s.done.date)} ({vol(s.done.volume)})
                 </T>
               </Pressable>
             )}
           </View>
         </View>
       ))}
-      {week.extra.length > 0 && <Caption>Also {profile.pastTense}: {week.extra.map((a) => `${a.name} (${vol(a.meters)})`).join(', ')}</Caption>}
+      {week.extra.length > 0 && <Caption>Also {profile.pastTense}: {week.extra.map((a) => `${a.name} (${vol(a.volume)})`).join(', ')}</Caption>}
       <Caption>
         {week.notes.join(' ')} {paceSourceText(week.paceSource, main)} {profile.matchingText}
       </Caption>

@@ -443,8 +443,9 @@ export interface Goal {
 export interface CampaignScheme {
   key: 'just_enough' | 'balanced' | 'with_margin'
   runs_per_week: number
-  /** Weekly running distance the build-up stops at. */
-  peak_weekly_meters: number
+  /** Weekly volume the build-up stops at: a distance or, for sports planned by time (cycling), seconds. */
+  peak_weekly_meters?: number
+  peak_weekly_seconds?: number
   /** Weekly rise in base weeks; build weeks rise 2 points less. */
   ramp: number
   /** Hard sessions a week in build and in peak weeks. */
