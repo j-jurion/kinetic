@@ -5,6 +5,11 @@ Each entry links to its pull request.
 
 ## 2026-12-29
 
+### Added
+- Cycling races and PRs get campaign suggestions: weekly rides in hours with heart rates (or watts) to ride at, schemes and a suggested length ([#156](https://github.com/j-jurion/kinetic/pull/156))
+- A ride ticks off a hard session when its heart rate shows it was one, without setting its intensity ([#156](https://github.com/j-jurion/kinetic/pull/156))
+- Race goals for cycling propose 40, 100 and 160 km ([#156](https://github.com/j-jurion/kinetic/pull/156))
+
 ### Changed
 - Campaigns can count a sport's weeks in hours instead of kilometres, ready for cycling; nothing changes for running and swimming ([#155](https://github.com/j-jurion/kinetic/pull/155))
 

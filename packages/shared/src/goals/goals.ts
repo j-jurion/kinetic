@@ -63,6 +63,11 @@ export const RACE_PRESETS: Record<string, [string, number][]> = {
     ['Half (70.3)', 113000],
     ['Full (140.6)', 226000],
   ],
+  cycling: [
+    ['40 km', 40000],
+    ['100 km', 100000],
+    ['160 km', 160000],
+  ],
   swimming: [
     ['1500 m', 1500],
     ['3.8 km', 3800],

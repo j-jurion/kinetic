@@ -231,7 +231,7 @@ export function SchemesSection({ campaign, onChanged }: { campaign: CampaignDeta
             {profile.volumeText(suggestions.baselineVolume)} a week) to {day}.{' '}
             {profile.predicts
               ? 'The finish times are projections from how your fitness would grow: a guide, not a promise.'
-              : `They follow the distance, within safe limits for ${profile.volumeWord}: a guide, not a promise.`}
+              : `They follow ${profile.volumeNoun === 'time' ? 'how long the race takes' : 'the distance'}, within safe limits for ${profile.volumeWord}: a guide, not a promise.`}
           </span>
         )}
         {profile.predicts && target && !reachable && (

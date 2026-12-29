@@ -708,7 +708,7 @@ function plainLengthsUntil(end: Date, today: Date, goal: Goal): CampaignLength {
   const reason =
     available < PLAIN_CAMPAIGN_WEEKS[0]
       ? `Only ${available} week${available === 1 ? '' : 's'} left before ${goal.name}.`
-      : `${goal.name} is not a running or swimming race or PR over a distance, so these are plain lengths up to ${goalDayText(goal)}.`
+      : `${goal.name} is not a running, cycling or swimming race or PR over a distance, so these are plain lengths up to ${goalDayText(goal)}.`
   const choices = [...lengths]
     .sort((a, b) => a - b)
     .map((w): LengthChoice => {

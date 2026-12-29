@@ -52,13 +52,18 @@ export interface WeekContext {
   tsb: number | null
   /** Race time to take the paces from (the target, else the prediction), or null. */
   raceSeconds: number | null
+  /** How long the race takes: the target, else the distance at the sport's usual speed. */
+  expectedSeconds: number
+  /** All activities, and the maximum heart rate, for profiles that take efforts from them. */
+  activities: TrainingActivity[]
+  maxHr: number | null
   /** Best efforts, for profiles that take paces from them; may be empty. */
   efforts: BestEffortRow[]
   today: Date
 }
 
-/** Where a week's paces come from. */
-export type PaceSource = 'target' | 'prediction' | 'threshold' | null
+/** Where a week's paces or efforts come from; `effort`: nowhere, they are in words. */
+export type PaceSource = 'target' | 'prediction' | 'threshold' | 'power' | 'heart_rate' | 'effort' | null
 
 export interface SportProfile {
   key: string
@@ -98,6 +103,8 @@ export interface SportProfile {
    * paces come from the target or the profile's own way.
    */
   predicts: boolean
+  /** Whether a week takes paces from best efforts when the goal has no target. */
+  usesEfforts: boolean
 
   /** Weekly volume suggested without any in the weeks before. */
   minWeekVolume: number
@@ -137,6 +144,9 @@ export interface SportProfile {
   buildWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: string[]; paceSource?: PaceSource }
   /** Whether an activity does a session: far enough, and fast enough for a hard one. */
   fits(session: Pick<SuggestedSession, 'minVolume' | 'maxPace'>, activity: FitActivity): boolean
+  /** Whether an activity without a set intensity still shows it was this hard session; never when left out. */
+  shows?(session: Pick<SuggestedSession, 'volume' | 'minVolume' | 'minHardSeconds'>, activity: FitActivity): boolean
 }
 
-export type FitActivity = Pick<TrainingActivity, 'distance_meters' | 'avg_speed_ms' | 'moving_seconds' | 'grade_adjusted_speed'>
+export type FitActivity = Pick<TrainingActivity, 'distance_meters' | 'avg_speed_ms' | 'moving_seconds' | 'grade_adjusted_speed'> &
+  Partial<Pick<TrainingActivity, 'zone_seconds' | 'zones_estimated'>>

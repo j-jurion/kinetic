@@ -47,6 +47,8 @@ export interface SuggestedSession {
   minVolume: number
   /** For a hard session with paces, the slowest average pace that ticks it off (per the sport's pace distance). */
   maxPace: number | null
+  /** For a hard session told by heart rate, the least time in zone 4 and up that shows it was done. */
+  minHardSeconds?: number
   /** The activity this week that did it, or null while still to do. */
   done: SessionDone | null
 }

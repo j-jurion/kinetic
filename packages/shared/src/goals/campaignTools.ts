@@ -69,6 +69,9 @@ export const LONG_RACE_SECONDS = 2.5 * 3600
 /** Races over this long get a 2-week taper; shorter ones 1 week. */
 export const MEDIUM_RACE_SECONDS = 75 * 60
 
+/** Sports that need less taper than the length of their races says: hours on a bike do not wear like hours of running. */
+const MAX_TAPER_WEEKS: Record<string, number> = { cycling: 2 }
+
 /**
  * Weeks of taper before a race: the longer it takes, the longer the taper. Over 2½ hours (a
  * marathon, a 10 km open-water swim, an Olympic triathlon) 3 weeks, over 75 minutes (a half
@@ -94,7 +97,7 @@ export function campaignPhases(
   const last = parseDate(campaign.end_date)
   if (!start || !last) return []
   const total = campaignPeriod(campaign).totalWeeks
-  const taper = Math.min(total, taperWeeks(raceSeconds(main)))
+  const taper = Math.min(total, taperWeeks(raceSeconds(main)), MAX_TAPER_WEEKS[main?.sport ?? ''] ?? Infinity)
   const peak = Math.min(total - taper, 3)
   const rest = total - taper - peak
   const build = Math.round(rest * 0.45)
