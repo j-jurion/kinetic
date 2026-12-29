@@ -391,6 +391,59 @@ with TestClient(fastapi_app, base_url="http://localhost:5173") as client:
     login("alice")
     assert client.get("/api/goals/friends").json() == []
 
+    # ── The legs of a multisport race ─────────────────────────────────────────
+    legs = [
+        {"sport": "swimming", "distance_meters": 500},
+        {"sport": "cycling", "distance_meters": 30000},
+        {"sport": "running", "distance_meters": 7700},
+    ]
+    day = datetime(2025, 9, 6, 13)
+
+    def add_event(name, distances, when=day):
+        event = add(name, when, distance=sum(distances), sport=SportType.triathlon)
+        for i, (sport, distance) in enumerate(
+            zip((SportType.swimming, SportType.cycling, SportType.running), distances)
+        ):
+            add(name, when + timedelta(hours=i), distance=distance, sport=sport, parent_id=event)
+        return event
+
+    # Another distance on the day does not count; a swim the watch hardly measured does not matter
+    add_event("Sprint", (750, 20000, 5000))
+    hofstade = add_event("Hofstade", (56, 29750, 7715))
+    tri = post(
+        "/api/goals",
+        {"name": "Hofstade", "sport": "triathlon", "date": "2025-09-06", "legs": legs},
+    )
+    assert tri["legs"] == legs and tri["distance_meters"] == 38200, tri
+    assert tri["activity_id"] == hofstade, tri
+    url = f"/api/goals/{tri['id']}"
+    assert client.get(url).json()["legs"] == legs
+    # New legs are looked for again, and make another total
+    longer = [legs[0], {"sport": "cycling", "distance_meters": 90000}, legs[2]]
+    tri = patch(url, {"legs": longer})
+    assert tri["distance_meters"] == 98200 and tri["activity_id"] is None, tri
+    # Other changes keep them, also from an app that sends the same total without legs
+    assert patch(url, {"name": "Long", "distance_meters": 98200})["legs"] == longer
+    # ... but another total, or a single sport, makes them wrong
+    tri = patch(url, {"distance_meters": 25750})
+    assert tri["legs"] is None and tri["distance_meters"] == 25750, tri
+    patch(url, {"legs": legs})
+    assert patch(url, {"sport": "running"})["legs"] is None
+    # An event without legs of its own is compared on its total
+    typed = add("Typed", datetime(2025, 6, 1, 9), distance=40000, sport=SportType.triathlon)
+    by_hand = post(
+        "/api/goals",
+        {"name": "Typed", "sport": "triathlon", "date": "2025-06-01", "legs": legs},
+    )
+    assert by_hand["activity_id"] == typed, by_hand
+    for body in (
+        {"sport": "running", "legs": legs},
+        {"sport": "triathlon", "legs": legs[:1]},
+        {"sport": "triathlon", "legs": [legs[0], {"sport": "duathlon", "distance_meters": 1}]},
+        {"sport": "triathlon", "legs": [legs[0], {"sport": "running", "distance_meters": 0}]},
+    ):
+        post("/api/goals", {"name": "x", "date": "2025-09-06", **body}, status=422)
+
     # ── Deleting ──────────────────────────────────────────────────────────────
     # A deleted campaign leaves its goals; a deleted goal leaves its race marked
     delete(f"/api/campaigns/{campaign['id']}")

@@ -116,6 +116,8 @@ def create_db_and_tables() -> None:
             conn.execute(sqlalchemy.text("ALTER TABLE goal ADD COLUMN record VARCHAR(9)"))
         if "target_amount" not in goal_columns:
             conn.execute(sqlalchemy.text("ALTER TABLE goal ADD COLUMN target_amount FLOAT"))
+        if "legs" not in goal_columns:
+            conn.execute(sqlalchemy.text("ALTER TABLE goal ADD COLUMN legs JSON"))
         _add_garmin_id_index(conn)
         _drop_gear(conn, existing)
         conn.commit()

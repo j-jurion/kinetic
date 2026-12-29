@@ -112,7 +112,7 @@ export function GoalCard({ goal, showCampaign, link, onUnlink, onEdit, onDelete,
           )}
         </div>
         <div className="row items-center no-wrap gap-0 goal-actions">
-          {onPaceBand && !!goal.distance_meters && !!goal.target_seconds && (
+          {onPaceBand && pace && (
             <Tooltip title="Pace band">
               <IconButton size="small" onClick={onPaceBand} aria-label={`Pace band for ${goal.name}`}>
                 <Icon name="speed" size={18} />

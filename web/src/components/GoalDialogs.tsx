@@ -35,13 +35,15 @@ import {
   campaignPayload,
   distanceInput,
   distanceUnit,
+  formMeters,
   goalForm,
   goalPayload,
   goalDayText,
   goalSummary,
+  hasLegs,
   mainGoal,
   paceUnit,
-  parseDistanceInput,
+  pickSport,
   roadToName,
   switchTargetMode,
 } from '@kinetic/shared/goals/goals'
@@ -51,6 +53,7 @@ import { formatTimeInput, parseTimeInput, TIME_RULE } from '@kinetic/shared/form
 import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalRecord, TrainingOverview } from '@kinetic/shared/core/types'
 import { Toggle } from './ChartCard'
 import { useNotify } from './Notify'
+import { LegFields } from './goals/LegFields'
 
 const DIALOG_SX = { p: 2, width: 'min(600px, calc(100vw - 32px))', minWidth: { sm: 480 } }
 
@@ -119,7 +122,8 @@ export function GoalDialog({ open, goal, campaignId = null, campaignSport = null
   // A goal in a campaign is of the campaign's sport
   const sports = campaignSport ? goalSportsFor(campaignSport, SPORTS) : SPORTS
   const record = isPr ? form.record : null
-  const meters = record ? null : parseDistanceInput(form.distance, form.sport)
+  const withLegs = hasLegs(form)
+  const meters = record ? null : formMeters(form)
   const targetInvalid = invalidTime(form.target)
   // Campaigns a B or C goal may join: those whose period holds its date
   const isoDate = parseDateInput(form.date)?.slice(0, 10) ?? null
@@ -149,7 +153,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaignSport = null
 
   // A new best effort keeps to what the sport has: its best-effort distances, or a record
   const setKind = (kind: GoalKind) => setForm((f) => (kind === 'pr' ? bestEffortPick({ ...f, kind }, f.sport) : { ...f, kind }))
-  const setSport = (sport: string) => setForm((f) => (f.kind === 'pr' ? bestEffortPick(f, sport) : { ...f, sport, exactSeconds: null }))
+  const setSport = (sport: string) => setForm((f) => pickSport(f, sport))
   const pickDistance = (d: number) => setForm((f) => ({ ...f, record: null, distance: distanceInput(d, f.sport), exactSeconds: null }))
   const pickRecord = (r: GoalRecord) => setForm((f) => ({ ...f, record: r, amount: f.record === r ? f.amount : '' }))
 
@@ -206,7 +210,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaignSport = null
               </MenuItem>
             ))}
           </TextField>
-          {isPr ? null : (
+          {isPr || withLegs ? null : (
             <TextField
               label="Distance"
               value={form.distance}
@@ -219,6 +223,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaignSport = null
             />
           )}
         </div>
+        {withLegs && <LegFields form={form} onChange={setForm} />}
         {isPr && (
           <div className="column gap-1 w-full">
             <div className="text-caption text-grey-6">Which best effort to beat?</div>
@@ -330,7 +335,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaignSport = null
                   : undefined,
             }}
           />
-          <div style={{ paddingTop: 8 }}>
+          <div style={withLegs ? { display: 'none' } : { paddingTop: 8 }}>
             <Toggle<TargetMode>
               label="Enter the target as"
               value={form.targetMode}

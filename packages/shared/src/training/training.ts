@@ -52,6 +52,9 @@ export const mondayOf = (d: Date) => addDays(d, -((d.getDay() + 6) % 7))
 export const weeksBetween = (from: Date, to: Date) => Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / (7 * 86400000))
 
 export const isRun = (a: TrainingActivity) => RUNNING.has(a.sport)
+
+/** Whether a sport is an event of several legs: a triathlon, duathlon or other multisport. */
+export const isMultisport = (sport: string) => MULTISPORT.has(sport)
 export const isMultisportParent = (a: TrainingActivity) => a.parent_id === null && MULTISPORT.has(a.sport)
 
 /** Activities that count once for load, zones and the calendar: no multisport legs. */

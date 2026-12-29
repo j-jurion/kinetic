@@ -27,6 +27,7 @@ from app.fit.fit_parser import BEST_EFFORT_DISTANCES
 from app.routes.common import activity_dump, dump, fetch_activity
 from app.training.badges import with_badges
 from app.training.campaigns import (
+    MULTISPORT,
     campaign_activities,
     excluded_ids,
     goal_status,
@@ -48,11 +49,20 @@ _SAME_DISTANCE = 0.5
 GoalRecordIn = Literal["elevation", "distance"]
 
 
+class GoalLegIn(BaseModel):
+    """One leg of a multisport race."""
+
+    sport: SportType
+    distance_meters: float = Field(gt=0)
+
+
 class GoalIn(BaseModel):
     kind: GoalKind = GoalKind.race
     name: str = Field(min_length=1, max_length=200)
     sport: SportType = SportType.running
     distance_meters: Optional[float] = Field(default=None, gt=0)
+    # A multisport race's legs, in order; distance_meters becomes their sum
+    legs: Optional[list[GoalLegIn]] = Field(default=None, min_length=2, max_length=12)
     target_seconds: Optional[float] = Field(default=None, gt=0)
     record: Optional[GoalRecordIn] = None
     target_amount: Optional[float] = Field(default=None, gt=0)
@@ -68,6 +78,7 @@ class GoalUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=200)
     sport: Optional[SportType] = None
     distance_meters: Optional[float] = Field(default=None, gt=0)
+    legs: Optional[list[GoalLegIn]] = Field(default=None, min_length=2, max_length=12)
     target_seconds: Optional[float] = Field(default=None, gt=0)
     record: Optional[GoalRecordIn] = None
     target_amount: Optional[float] = Field(default=None, gt=0)
@@ -126,7 +137,7 @@ class CampaignUpdate(BaseModel):
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 # Fields that decide which activity is a race goal's race
-_LINK_FIELDS = {"kind", "sport", "distance_meters", "date"}
+_LINK_FIELDS = {"kind", "sport", "distance_meters", "legs", "date"}
 
 
 def _fetch_goal(session, goal_id: int) -> Goal:
@@ -143,7 +154,41 @@ def _fetch_campaign(session, campaign_id: int) -> Campaign:
     return campaign
 
 
+def _goal_fields(data: GoalIn | GoalUpdate, **options) -> dict:
+    """The columns a request sets; legs as plain JSON, for their column."""
+    fields = data.model_dump(**options)
+    if fields.get("legs"):
+        fields["legs"] = [{**leg, "sport": leg["sport"].value} for leg in fields["legs"]]
+    return fields
+
+
+def _drop_stale_legs(goal: Goal, changes: dict) -> None:
+    """Forget the legs when a change without legs (from an app that does not know them) gives
+    the goal another distance, or makes it something other than a multisport race."""
+    if not goal.legs or "legs" in changes:
+        return
+    total = sum(leg["distance_meters"] for leg in goal.legs)
+    if (
+        goal.kind != GoalKind.race
+        or goal.sport not in MULTISPORT
+        or abs((goal.distance_meters or 0) - total) >= _SAME_DISTANCE
+    ):
+        goal.legs = None
+
+
+def _validate_legs(goal: Goal) -> None:
+    """Only a multisport race has legs, each in a sport of its own; its distance is their sum."""
+    if not goal.legs:
+        return
+    if goal.kind != GoalKind.race or goal.sport not in MULTISPORT:
+        raise HTTPException(status_code=422, detail="Only a multisport race has legs")
+    if any(SportType(leg["sport"]) in MULTISPORT for leg in goal.legs):
+        raise HTTPException(status_code=422, detail="A leg is in a single sport")
+    goal.distance_meters = sum(leg["distance_meters"] for leg in goal.legs)
+
+
 def _validate_goal(session, goal: Goal) -> None:
+    _validate_legs(goal)
     if goal.date is None:
         raise HTTPException(
             status_code=422,
@@ -325,7 +370,7 @@ def list_goals() -> list[dict]:
 @router.post("/goals", status_code=201)
 def create_goal(data: GoalIn) -> dict:
     with Session(engine) as session:
-        goal = Goal(**data.model_dump())
+        goal = Goal(**_goal_fields(data))
         _validate_goal(session, goal)
         if goal.campaign_id is not None:
             _check_joins(session, goal)
@@ -412,13 +457,14 @@ def get_goal(goal_id: int) -> dict:
 def update_goal(goal_id: int, data: GoalUpdate) -> dict:
     with Session(engine) as session:
         goal = _fetch_goal(session, goal_id)
-        changes = data.model_dump(exclude_unset=True)
+        changes = _goal_fields(data, exclude_unset=True)
         if changes.get("priority", True) is None:
             raise HTTPException(status_code=422, detail="priority cannot be empty")
         campaign_before = goal.campaign_id
         with session.no_autoflush:
             for key, value in changes.items():
                 setattr(goal, key, value)
+            _drop_stale_legs(goal, changes)
             _validate_goal(session, goal)
             if goal.campaign_id is not None and goal.campaign_id != campaign_before:
                 _check_joins(session, goal)

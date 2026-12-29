@@ -160,7 +160,7 @@ export function GoalCard({ goal, showCampaign, link, onEdit, onDelete, onUnlink,
           )}
         </View>
         <View style={{ flexDirection: 'row' }}>
-          {onPaceBand && !!goal.distance_meters && !!goal.target_seconds && (
+          {onPaceBand && pace && (
             <IconButton icon="speed" size={20} onPress={onPaceBand} label={`Pace band for ${goal.name}`} />
           )}
           {onEdit && <IconButton icon="edit" size={20} onPress={onEdit} label={`Edit ${goal.name}`} />}

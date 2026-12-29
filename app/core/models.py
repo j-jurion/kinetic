@@ -334,6 +334,9 @@ class Goal(SQLModel, table=True):
     sport: SportType = SportType.running
     # Race distance; a PR goal is at one of the standard best-effort distances
     distance_meters: Optional[float] = None
+    # The legs of a multisport race in order, [{"sport", "distance_meters"}]; distance_meters is
+    # then their sum. None: a single-sport goal, or a multisport one with only a total.
+    legs: Optional[list] = Field(default=None, sa_column=Column(JSON(none_as_null=True)))
     target_seconds: Optional[float] = None
     # A record goal (a PR goal without a distance): which record (GOAL_RECORDS), and the
     # meters to reach in one activity. A plain string, so Postgres needs no enum type.
