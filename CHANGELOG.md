@@ -5,6 +5,11 @@ Each entry links to its pull request.
 
 ## 2026-12-29
 
+### Added
+- Cycling races and PRs get campaign suggestions: weekly rides in hours with heart rates (or watts) to ride at, schemes and a suggested length ([#156](https://github.com/j-jurion/kinetic/pull/156))
+- A ride ticks off a hard session when its heart rate shows it was one, without setting its intensity ([#156](https://github.com/j-jurion/kinetic/pull/156))
+- Race goals for cycling propose 40, 100 and 160 km ([#156](https://github.com/j-jurion/kinetic/pull/156))
+
 ### Changed
 - Campaigns can count a sport's weeks in hours instead of kilometres, ready for cycling; nothing changes for running and swimming ([#155](https://github.com/j-jurion/kinetic/pull/155))
 
@@ -14,9 +19,6 @@ Each entry links to its pull request.
 - Swims keep whether they were in a pool or open water, and the pool's length, from the watch's file; swims imported before are filled in, and the place can be corrected by hand ([#131](https://github.com/j-jurion/kinetic/pull/131))
 - Swim races and PRs get campaign suggestions: weekly swims with paces per 100 m from the target or your threshold pace, schemes and a suggested length ([#132](https://github.com/j-jurion/kinetic/pull/132))
 - Swim campaigns read as swims on web and mobile: swims and long swims in metres, how swims tick off sessions, and no finish projections or prediction methods where swimming has none ([#133](https://github.com/j-jurion/kinetic/pull/133))
-- Cycling races and PRs get campaign suggestions: weekly rides in hours with heart rates (or watts) to ride at, schemes and a suggested length ([#156](https://github.com/j-jurion/kinetic/pull/156))
-- A ride ticks off a hard session when its heart rate shows it was one, without setting its intensity ([#156](https://github.com/j-jurion/kinetic/pull/156))
-- Race goals for cycling propose 40, 100 and 160 km ([#156](https://github.com/j-jurion/kinetic/pull/156))
 
 ### Changed
 - Campaign suggestions read their running rules from a sport profile, so other sports can follow; nothing changes for running ([#129](https://github.com/j-jurion/kinetic/pull/129))
