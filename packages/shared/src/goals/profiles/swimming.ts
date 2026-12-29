@@ -163,6 +163,7 @@ const SWIM_LABELS: Record<SessionType, string> = {
   recovery: 'Recovery swim',
   shakeout: 'Shakeout',
   race: 'Race',
+  brick: 'Brick',
 }
 
 /** The swims of a week, from its volume and phase; paces from the target, else the threshold pace from best efforts. */

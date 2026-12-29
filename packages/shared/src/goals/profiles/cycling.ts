@@ -146,6 +146,7 @@ const RIDE_LABELS: Record<SessionType, string> = {
   recovery: 'Recovery ride',
   shakeout: 'Leg opener',
   race: 'Race',
+  brick: 'Brick',
 }
 
 /** The app's heart-rate zones from Z4 up count as hard. */

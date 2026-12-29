@@ -28,7 +28,7 @@
 
 import { campaignPeriod, campaignWeekOf, campaignWeekStart, goalDayText } from './goals'
 import { campaignPhases, raceSeconds } from './campaignTools'
-import type { PhaseName } from './campaignTools'
+import type { PhaseName, RaceGoal } from './campaignTools'
 import { backtest, calibrate, performanceHistory, projectFinish, projectionVerdict, targetChance } from './fitnessProjection'
 import type { Backtest, Calibration, Projection, ProjectionVerdict } from './fitnessProjection'
 import type { PredictionMethod } from './predictionMethods'
@@ -154,7 +154,7 @@ export function cappedHistory(history: number[], profile: Pick<SportProfile, 'mi
 export function schemeWeeks(
   scheme: CampaignScheme,
   campaign: Pick<Campaign, 'start_date' | 'end_date'>,
-  main: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'>,
+  main: RaceGoal,
   level: number,
   fromWeek = 1,
   history: number[] | null = null,
@@ -219,7 +219,7 @@ export type DoneWeek = Pick<SchemeWeek, 'week' | 'phase' | 'volume'>
 /** The campaign's weeks before `fromWeek`, with what was done in them in the profile's sports. */
 export function doneWeeks(
   campaign: Pick<Campaign, 'start_date' | 'end_date'>,
-  main: Pick<Goal, 'sport' | 'distance_meters' | 'target_seconds'>,
+  main: RaceGoal,
   activities: TrainingActivity[],
   fromWeek: number,
   profile: Pick<SportProfile, 'sports' | 'volumeOf'> = RUNNING_PROFILE,
@@ -708,7 +708,7 @@ function plainLengthsUntil(end: Date, today: Date, goal: Goal): CampaignLength {
   const reason =
     available < PLAIN_CAMPAIGN_WEEKS[0]
       ? `Only ${available} week${available === 1 ? '' : 's'} left before ${goal.name}.`
-      : `${goal.name} is not a running, cycling or swimming race or PR over a distance, so these are plain lengths up to ${goalDayText(goal)}.`
+      : `${goal.name} is not a running, cycling or swimming race or PR over a distance, nor a multisport race with its legs set, so these are plain lengths up to ${goalDayText(goal)}.`
   const choices = [...lengths]
     .sort((a, b) => a - b)
     .map((w): LengthChoice => {

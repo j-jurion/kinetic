@@ -7,21 +7,21 @@
 
 import { formatDuration, parseDate } from '../format/format'
 import { campaignPeriod, campaignWeekStart, mainGoal } from './goals'
-import { campaignPhases, phaseOn, predictToday, raceSeconds as expectedRaceSeconds } from './campaignTools'
+import { campaignPhases, effortSport, phaseOn, predictToday, raceSeconds as expectedRaceSeconds } from './campaignTools'
 import { methodFor } from './predictionMethods'
 import type { PredictionMethod } from './predictionMethods'
 import type { PhaseName } from './campaignTools'
-import { addDays, dayKey, fitnessSeries, formBand, startOfDay } from '../training/training'
+import { addDays, dayKey, fitnessSeries, formBand, isMultisport, startOfDay } from '../training/training'
 import type { BestEffortRow, Campaign, CampaignScheme, Goal, TrainingActivity } from '../core/types'
 import { canSuggest, profileFor, RUNNING_PROFILE } from './profiles'
 import { HARD_SESSIONS } from './profiles/sessions'
-import type { SportProfile } from './profiles'
+import type { ProfileGoal, SportProfile } from './profiles'
 import type { FitActivity, PaceSource } from './profiles/types'
-import type { SessionDone, SessionType, SuggestedSession } from './profiles/sessions'
+import type { SessionDone, SessionSport, SessionType, SuggestedSession } from './profiles/sessions'
 
 export { canSuggest } from './profiles'
 export { HARD_SESSIONS, MATCH_SHARE, SESSION_LABELS } from './profiles/sessions'
-export type { SessionDone, SessionType, SuggestedSession } from './profiles/sessions'
+export type { SessionDone, SessionSport, SessionType, SuggestedSession } from './profiles/sessions'
 export { kmText } from './profiles/running'
 export { profileFor } from './profiles'
 import { RUN_MATCHING_TEXT } from './profiles/running'
@@ -63,13 +63,19 @@ export const MATCHING_TEXT = RUN_MATCHING_TEXT
 /**
  * Whether the week wants best efforts to take paces from: without a target time, a running goal
  * takes them from its predicted finish and a swim from its threshold pace. Rides go by heart rate.
+ * A multisport race always does: its target says nothing about each sport.
  */
-export function needsEfforts(goal: Pick<Goal, 'kind' | 'sport' | 'distance_meters' | 'target_seconds'> | null): boolean {
-  return !!goal && !goal.target_seconds && !!profileFor(goal)?.usesEfforts
+export function needsEfforts(goal: (ProfileGoal & Pick<Goal, 'target_seconds'>) | null): boolean {
+  const uses = profileFor(goal)?.usesEfforts
+  return uses === 'always' || (!!uses && !goal!.target_seconds)
 }
 
+/** Where to get the best efforts for a goal's suggestions: its sport's, or everyone's for a race of several. */
+export const effortsPath = (goal: Pick<Goal, 'sport'>): string =>
+  isMultisport(goal.sport) ? '/best-efforts' : `/best-efforts?sport=${encodeURIComponent(effortSport(goal.sport))}`
+
 /** The profile a week or scheme is worded by: the main goal's, else running's. */
-export const wordingProfile = (goal: Pick<Goal, 'sport' | 'distance_meters'> | null): SportProfile => profileFor(goal) ?? RUNNING_PROFILE
+export const wordingProfile = (goal: ProfileGoal | null): SportProfile => profileFor(goal) ?? RUNNING_PROFILE
 
 /** "4.2 of ≈ 30 km": done against planned, the unit once when both share it. */
 export function progressText(doneVolume: number, plannedVolume: number, profile: Pick<SportProfile, 'volumeText'> = RUNNING_PROFILE): string {
@@ -97,6 +103,10 @@ export interface SuggestedWeek {
   extra: SessionDone[]
   /** Where the paces come from, or null without any (efforts in words instead). */
   paceSource: PaceSource
+  /** Where they come from in words, when the profile has its own (see weekPaceText). */
+  paceText?: string
+  /** Planned and done volume per sport, in a week of several. */
+  bySport?: { sport: SessionSport; planned: number; done: number }[]
   /** Why the week looks the way it does. */
   notes: string[]
 }
@@ -109,11 +119,14 @@ export interface NoSuggestions {
 
 // ── History ──────────────────────────────────────────────────────────────────
 
-/** Volume in the profile's sports and the days with such an activity, per week of the HISTORY_WEEKS before `start`. */
+/**
+ * Volume in the profile's sports and the days with such an activity (or its sessions, for a
+ * profile that counts them), per week of the HISTORY_WEEKS before `start`.
+ */
 export function volumeHistory(
   activities: TrainingActivity[],
   start: Date,
-  profile: Pick<SportProfile, 'sports' | 'volumeOf'> = RUNNING_PROFILE,
+  profile: Pick<SportProfile, 'sports' | 'volumeOf' | 'sessionKey'> = RUNNING_PROFILE,
 ): { volume: number; days: number }[] {
   const weeks = Array.from({ length: HISTORY_WEEKS }, () => ({ volume: 0, days: new Set<string>() }))
   const from = addDays(start, -HISTORY_WEEKS * 7)
@@ -124,7 +137,8 @@ export function volumeHistory(
     const week = weeks[Math.floor((startOfDay(d).getTime() - from.getTime()) / (7 * 86400000))]
     if (!week) continue
     week.volume += profile.volumeOf(a)
-    week.days.add(dayKey(d))
+    const key = profile.sessionKey ? profile.sessionKey(a) : dayKey(d)
+    if (key !== null) week.days.add(key)
   }
   return weeks.map((w) => ({ volume: w.volume, days: w.days.size }))
 }
@@ -179,7 +193,7 @@ export function suggestedWeek(
   if (period.state !== 'active') return null
   const profile = profileFor(main)
   if (!profile) {
-    return { kind: 'none', reason: 'Make a running, cycling or swimming race or PR over a distance the main goal to get suggested sessions for each week.' }
+    return { kind: 'none', reason: noSuggestionsText(main) }
   }
   const goal = main!
   const raceMeters = goal.distance_meters!
@@ -269,6 +283,7 @@ export function suggestedWeek(
     activities,
     maxHr: options.maxHr ?? null,
     efforts: options.efforts ?? [],
+    weekStart: start,
     today,
   })
   const sessions = planned.sessions
@@ -283,7 +298,11 @@ export function suggestedWeek(
       return profile.sports.has(a.sport) && d && d >= start && d < end && !excluded.has(a.id) && !(a.parent_id !== null && excluded.has(a.parent_id))
     })
     .sort((a, b) => a.date.localeCompare(b.date))
-  const { done, extra } = matchRuns(sessions, thisWeek, profile)
+  // Bricks and multisport races first: several activities that did one session together
+  const joint = profile.joinSessions?.(sessions, thisWeek, activities) ?? []
+  const joined = new Set(joint.flatMap((j) => j.ids))
+  const { done, extra } = matchRuns(sessions, thisWeek.filter((a) => !joined.has(a.id)), profile)
+  for (const j of joint) done[j.index] = j.done
 
   return {
     kind: 'week',
@@ -297,8 +316,33 @@ export function suggestedWeek(
     sessions: sessions.map((s, i) => ({ ...s, done: done[i] })),
     extra,
     paceSource,
+    ...(planned.paceText ? { paceText: planned.paceText } : {}),
+    ...(profile.sportOf ? { bySport: volumeBySport(sessions, thisWeek, profile) } : {}),
     notes,
   }
+}
+
+const SPORT_ORDER: SessionSport[] = ['swimming', 'cycling', 'running']
+
+/** Planned and done volume per sport, for those with either. The race itself is not planned volume. */
+function volumeBySport(sessions: Pick<SuggestedSession, 'sport' | 'volume' | 'parts'>[], activities: TrainingActivity[], profile: SportProfile) {
+  return SPORT_ORDER.map((sport) => ({
+    sport,
+    planned: sessions
+      .flatMap((s) => s.parts ?? (s.sport ? [{ sport: s.sport, volume: s.volume }] : []))
+      .reduce((sum, p) => sum + (p.sport === sport ? p.volume : 0), 0),
+    done: activities.reduce((sum, a) => sum + (profile.sportOf!(a.sport) === sport ? profile.volumeOf(a) : 0), 0),
+  })).filter((s) => s.planned || s.done)
+}
+
+/** Why a campaign gets no suggestions, and what would give them. */
+function noSuggestionsText(main: Goal | null): string {
+  if (main && isMultisport(main.sport)) {
+    return main.legs?.length
+      ? 'Sessions are suggested for multisport races of swims, rides and runs; this one has another kind of leg.'
+      : 'Set the distance of each leg on the main goal to get suggested sessions for each week.'
+  }
+  return 'Make a running, cycling or swimming race or PR over a distance, or a triathlon or duathlon, the main goal to get suggested sessions for each week.'
 }
 
 const ordinalWeek = (n: number) => (n === 2 ? 'second' : n === 3 ? 'third' : n === 4 ? 'fourth' : `${n}th`)
@@ -328,7 +372,7 @@ type MatchRun = Pick<TrainingActivity, 'id' | 'name' | 'date' | 'kind' | 'intens
  * over are extra.
  */
 export function matchRuns(
-  sessions: Pick<SuggestedSession, 'type' | 'volume' | 'minVolume' | 'maxPace' | 'minHardSeconds'>[],
+  sessions: Pick<SuggestedSession, 'type' | 'volume' | 'minVolume' | 'maxPace' | 'minHardSeconds' | 'sport'>[],
   runs: MatchRun[],
   profile: Pick<SportProfile, 'fits' | 'shows' | 'volumeOf'> = RUNNING_PROFILE,
 ): { done: (SessionDone | null)[]; extra: SessionDone[] } {
@@ -359,6 +403,10 @@ export function matchRuns(
 }
 
 /** Where a week's paces come from, to show under the sessions. */
+export const weekPaceText = (week: Pick<SuggestedWeek, 'paceSource' | 'paceText'>, main: Pick<Goal, 'name' | 'target_seconds'> | null) =>
+  week.paceText ?? paceSourceText(week.paceSource, main)
+
+/** A week's pace source in words. */
 export function paceSourceText(source: SuggestedWeek['paceSource'], main: Pick<Goal, 'name' | 'target_seconds'> | null): string {
   if (source === 'target' && main?.target_seconds) return `Paces from your target of ${formatDuration(main.target_seconds)} for ${main.name}.`
   if (source === 'prediction') return 'Paces from your predicted finish time; add a target time to the goal to train for that instead.'

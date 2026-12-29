@@ -4,7 +4,7 @@
 
 import type { PhaseName } from '../campaignTools'
 import type { BestEffortRow, CampaignScheme, Goal, TrainingActivity } from '../../core/types'
-import type { PlannedSession, SuggestedSession } from './sessions'
+import type { PlannedSession, SessionDone, SessionSport, SuggestedSession } from './sessions'
 
 export type SchemeKey = CampaignScheme['key']
 
@@ -59,7 +59,16 @@ export interface WeekContext {
   maxHr: number | null
   /** Best efforts, for profiles that take paces from them; may be empty. */
   efforts: BestEffortRow[]
+  /** The week's first day. */
+  weekStart: Date
   today: Date
+}
+
+/** A session several activities did together: its place in the week, and those activities. */
+export interface JointSession {
+  index: number
+  ids: number[]
+  done: SessionDone
 }
 
 /** Where a week's paces or efforts come from; `effort`: nowhere, they are in words. */
@@ -103,8 +112,10 @@ export interface SportProfile {
    * paces come from the target or the profile's own way.
    */
   predicts: boolean
-  /** Whether a week takes paces from best efforts when the goal has no target. */
-  usesEfforts: boolean
+  /** Said in place of a projected finish, when `volumeWord` does not name the races. */
+  noPredictionText?: string
+  /** Whether a week takes paces from best efforts: when the goal has no target (true), or always. */
+  usesEfforts: boolean | 'always'
 
   /** Weekly volume suggested without any in the weeks before. */
   minWeekVolume: number
@@ -140,13 +151,24 @@ export interface SportProfile {
   /** The long session of a week with this volume. */
   longSessionVolume(weekVolume: number, phase: PhaseName, raceMeters: number, raceSeconds: number): number
 
-  /** The sessions of a week, and notes on them; `paceSource` when the paces come from elsewhere than the race time. */
-  buildWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: string[]; paceSource?: PaceSource }
+  /**
+   * The sessions of a week, and notes on them; `paceSource` when the paces come from elsewhere
+   * than the race time, `paceText` to say so in the profile's own words.
+   */
+  buildWeek(ctx: WeekContext): { sessions: PlannedSession[]; notes: string[]; paceSource?: PaceSource; paceText?: string }
   /** Whether an activity does a session: far enough, and fast enough for a hard one. */
-  fits(session: Pick<SuggestedSession, 'minVolume' | 'maxPace'>, activity: FitActivity): boolean
+  fits(session: Pick<SuggestedSession, 'minVolume' | 'maxPace' | 'sport'>, activity: FitActivity): boolean
   /** Whether an activity without a set intensity still shows it was this hard session; never when left out. */
-  shows?(session: Pick<SuggestedSession, 'volume' | 'minVolume' | 'minHardSeconds'>, activity: FitActivity): boolean
+  shows?(session: Pick<SuggestedSession, 'volume' | 'minVolume' | 'minHardSeconds' | 'sport'>, activity: FitActivity): boolean
+
+  // For a profile of several sports:
+  /** The sport an activity's volume counts for, to split a week by; null for none. */
+  sportOf?(sport: string): SessionSport | null
+  /** What makes activities one session when counting how many a week has (null: not one); else a day is. */
+  sessionKey?(activity: Pick<TrainingActivity, 'id' | 'parent_id' | 'moving_seconds'>): string | null
+  /** The sessions done by several of the week's activities together: a brick, the race. */
+  joinSessions?(sessions: PlannedSession[], week: TrainingActivity[], all: TrainingActivity[]): JointSession[]
 }
 
 export type FitActivity = Pick<TrainingActivity, 'distance_meters' | 'avg_speed_ms' | 'moving_seconds' | 'grade_adjusted_speed'> &
-  Partial<Pick<TrainingActivity, 'zone_seconds' | 'zones_estimated'>>
+  Partial<Pick<TrainingActivity, 'zone_seconds' | 'zones_estimated' | 'sport'>>
