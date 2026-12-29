@@ -36,13 +36,15 @@ import {
   campaignPayload,
   distanceInput,
   distanceUnit,
+  formMeters,
   goalForm,
   goalPayload,
   goalDayText,
   goalSummary,
+  hasLegs,
   mainGoal,
   paceUnit,
-  parseDistanceInput,
+  pickSport,
   roadToName,
   switchTargetMode,
 } from '@kinetic/shared/goals/goals'
@@ -55,6 +57,7 @@ import { useApi } from '../../lib/useApi'
 import { useNotify } from '../Notify'
 import { Caption, Field, FilterChip, FormSheet, Select, T, Toggle, useColors } from '../ui'
 import { DateField } from '../DateField'
+import { LegFields } from './LegFields'
 
 /** Set or edit a goal: a race in a target time, or a new best effort. */
 const NO_CAMPAIGN = 'none'
@@ -96,7 +99,8 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
   // A goal in a campaign is of the campaign's sport
   const sports = campaignSport ? goalSportsFor(campaignSport, SPORTS) : SPORTS
   const record = isPr ? form.record : null
-  const meters = record ? null : parseDistanceInput(form.distance, form.sport)
+  const withLegs = hasLegs(form)
+  const meters = record ? null : formMeters(form)
   // A new best effort: the bests to beat (as on the Best Efforts screen), and targets faster than the one picked.
   // A race at one of the proposed distances gets the same suggestions, from the best effort there.
   const racePreset = !isPr && meters !== null && (RACE_PRESETS[form.sport] ?? []).some(([, d]) => d === meters) && isPrDistance(meters, form.sport)
@@ -126,7 +130,7 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
 
   // A new best effort keeps to what the sport has: its best-effort distances, or a record
   const setKind = (kind: GoalKind) => setForm((f) => (kind === 'pr' ? bestEffortPick({ ...f, kind }, f.sport) : { ...f, kind }))
-  const setSport = (sport: string) => setForm((f) => (f.kind === 'pr' ? bestEffortPick(f, sport) : { ...f, sport, exactSeconds: null }))
+  const setSport = (sport: string) => setForm((f) => pickSport(f, sport))
   const pickDistance = (d: number) => setForm((f) => ({ ...f, record: null, distance: distanceInput(d, f.sport), exactSeconds: null }))
   const pickRecord = (r: GoalRecord) => setForm((f) => ({ ...f, record: r, amount: f.record === r ? f.amount : '' }))
   const tileStyle = (on: boolean) =>
@@ -169,7 +173,7 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
           options={sports.map((s): [string, string] => [s, sportLabel(s)])}
           onChange={setSport}
         />
-        {isPr ? null : (
+        {isPr || withLegs ? null : (
           <Field
             label={`Distance (${distanceUnit(form.sport)})`}
             keyboardType="decimal-pad"
@@ -179,6 +183,7 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
           />
         )}
       </View>
+      {withLegs && <LegFields form={form} onChange={setForm} />}
       {isPr && (
         <View style={{ gap: 6 }}>
           <T muted style={{ fontWeight: '600' }}>Which best effort to beat?</T>
@@ -268,14 +273,16 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
           onChangeText={(v) => setForm((f) => ({ ...f, target: v, exactSeconds: null }))}
           error={invalidTime(form.target) && TIME_RULE}
         />
-        <Toggle<TargetMode>
-          value={form.targetMode}
-          onChange={(mode) => setForm((f) => switchTargetMode(f, mode))}
-          options={[
-            ['time', 'Enter a time'],
-            ['pace', 'Enter a pace'],
-          ]}
-        />
+        {!withLegs && (
+          <Toggle<TargetMode>
+            value={form.targetMode}
+            onChange={(mode) => setForm((f) => switchTargetMode(f, mode))}
+            options={[
+              ['time', 'Enter a time'],
+              ['pace', 'Enter a pace'],
+            ]}
+          />
+        )}
       </View>
       )}
       {suggestsTime && meters !== null && bests && (

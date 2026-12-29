@@ -37,6 +37,8 @@ DAY_MARGIN = timedelta(hours=14)
 # How much shorter or longer than a race goal's distance its race may have measured
 RACE_SHORT = 0.05
 RACE_LONG = 0.10
+# The same for a multisport goal with its legs set: courses are rarely exact
+LEGS_TOLERANCE = 0.20
 # Same tolerance as the best-effort pages for stored distances
 _SAME_DISTANCE = 0.5
 
@@ -45,6 +47,7 @@ _FAMILIES: list[set[SportType]] = [
     {SportType.running, SportType.trail_running},
     {SportType.triathlon, SportType.duathlon, SportType.multisport},
 ]
+MULTISPORT = _FAMILIES[1]
 
 
 def same_sport(goal_sport: SportType, sport: SportType) -> bool:
@@ -102,6 +105,23 @@ def distance_matches(goal_distance: Optional[float], distance: Optional[float]) 
     return goal_distance * (1 - RACE_SHORT) <= distance <= goal_distance * (1 + RACE_LONG)
 
 
+def legs_match(session, goal: Goal, activity: Activity) -> bool:
+    """Whether a multisport activity covers the legs of a goal.
+
+    Compares the distance on land: watches measure the swim badly, sometimes hardly at all.
+    An activity without legs of its own (entered by hand) is compared on its total, as is a
+    goal of swims only.
+    """
+    legs = goal.legs or []
+    wanted = sum(leg["distance_meters"] for leg in legs if leg["sport"] != SportType.swimming.value)
+    done = session.exec(select(Activity).where(Activity.parent_id == activity.id)).all()
+    if wanted and done:
+        distance = sum(a.distance_meters or 0 for a in done if a.sport != SportType.swimming)
+    else:
+        wanted, distance = goal.distance_meters or 0, activity.distance_meters or 0
+    return abs(distance - wanted) <= LEGS_TOLERANCE * wanted
+
+
 def race_candidates(session, goal: Goal) -> list[Activity]:
     """Activities that could be the race of a race goal, most likely first."""
     if goal.kind != GoalKind.race or goal.date is None:
@@ -124,7 +144,11 @@ def race_candidates(session, goal: Goal) -> list[Activity]:
         for a in activities
         if a.id not in dismissed
         and same_sport(goal.sport, a.sport)
-        and distance_matches(goal.distance_meters, a.distance_meters)
+        and (
+            legs_match(session, goal, a)
+            if goal.legs
+            else distance_matches(goal.distance_meters, a.distance_meters)
+        )
     ]
 
     def rank(a: Activity):

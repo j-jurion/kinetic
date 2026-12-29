@@ -406,12 +406,20 @@ export type GoalPriority = 'A' | 'B' | 'C'
 export type GoalStatus = 'upcoming' | 'awaiting' | 'achieved' | 'missed' | 'done'
 
 /** A race in a target time or a PR to set (GET /api/goals). */
+/** One leg of a multisport race goal. */
+export interface GoalLeg {
+  sport: string
+  distance_meters: number
+}
+
 export interface Goal {
   id: number
   kind: GoalKind
   name: string
   sport: string
   distance_meters: number | null
+  /** The legs of a multisport race, in order; distance_meters is their sum. Missing from older servers. */
+  legs?: GoalLeg[] | null
   target_seconds: number | null
   /** A record goal (a new best effort without a distance): the record to beat and the metres to reach. */
   record: GoalRecord | null

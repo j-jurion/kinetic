@@ -15,7 +15,16 @@ import {
   countdownText,
   daysUntil,
   goalForm,
+  LEG_PRESETS,
+  addLeg,
+  changeLeg,
   goalPayload,
+  legNames,
+  legsPicked,
+  legsTotalText,
+  pickLegs,
+  pickSport,
+  removeLeg,
   goalResultText,
   goalTargetText,
   recordMargin,
@@ -217,6 +226,7 @@ describe('goal form', () => {
         name: 'Rotterdam',
         sport: 'running',
         distance_meters: 42195,
+        legs: null,
         target_seconds: 11700,
         record: null,
         target_amount: null,
@@ -286,6 +296,80 @@ describe('new best efforts', () => {
   it('names a new best effort after itself when left unnamed', () => {
     const result = goalPayload(form({ kind: 'pr', name: '', distance: '5', target: '19:45' }))
     expect('payload' in result && result.payload.name).toBe('5 km in 19:45')
+  })
+})
+
+describe('the legs of a multisport race', () => {
+  const HOFSTADE = [
+    { sport: 'swimming', distance_meters: 500 },
+    { sport: 'cycling', distance_meters: 30000 },
+    { sport: 'running', distance_meters: 7700 },
+  ]
+  const typed = (...distances: string[]) => {
+    const f = pickSport(form(), 'triathlon')
+    return { ...f, legs: f.legs.map((l, i) => ({ ...l, distance: distances[i] ?? '' })) }
+  }
+  const payload = (f: GoalForm) => (goalPayload(f) as { payload: Record<string, unknown> }).payload
+
+  it('saves a distance per leg and their total', () => {
+    const f = typed('500', '30', '7,7')
+    expect(payload(f)).toMatchObject({ sport: 'triathlon', distance_meters: 38200, legs: HOFSTADE })
+    expect(legsTotalText(f)).toBe('Total 38.2 km')
+    expect(goalPayload(typed('500', '30'))).toEqual({ error: 'Every leg needs a distance' })
+    // Without any distance the race just has none
+    expect(payload(typed())).toMatchObject({ distance_meters: null, legs: null })
+    expect(payload(form({ distance: '10' })).legs).toBeNull()
+  })
+
+  it('fills in the legs of a common race', () => {
+    for (const [sport, presets] of Object.entries(LEG_PRESETS)) {
+      for (const [, legs] of presets) {
+        const f = pickLegs(pickSport(form(), sport), legs)
+        expect(payload(f).legs).toEqual(legs)
+        expect(presets.filter(([, other]) => legsPicked(f, other))).toHaveLength(1)
+      }
+    }
+  })
+
+  it('finds the legs of a goal that only has a total', () => {
+    const olympic = goal({ sport: 'triathlon', distance_meters: 51500 })
+    expect(goalForm(olympic).legs.map((l) => l.distance)).toEqual(['1500', '40', '10'])
+    // One with another total keeps it until its legs are filled in
+    const own = goalForm(goal({ sport: 'triathlon', distance_meters: 38200 }))
+    expect(own.legs.map((l) => l.distance)).toEqual(['', '', ''])
+    expect(legsTotalText(own)).toMatch(/^Total 38.2 km, without/)
+    expect(payload(own)).toMatchObject({ distance_meters: 38200, legs: null })
+  })
+
+  it('shows the legs, and no pace over all of them', () => {
+    const race = goal({ sport: 'triathlon', distance_meters: 38200, legs: HOFSTADE, date: null })
+    expect(goalSummary(race)).toBe('Swim 500 m, bike 30 km, run 7.7 km')
+    expect(targetPace(race)).toBeNull()
+    expect(goalForm(race).legs.map((l) => l.distance)).toEqual(['500', '30', '7.7'])
+    expect(legNames(LEG_PRESETS.duathlon[0][1])).toEqual(['Run 1', 'Bike', 'Run 2'])
+  })
+
+  it('carries no distance or pace between a single sport and a multisport race', () => {
+    const paced = form({ distance: '10', targetMode: 'pace', target: '4:30' })
+    const tri = pickSport(paced, 'triathlon')
+    expect(tri).toMatchObject({ distance: '', targetMode: 'time', target: '45:00' })
+    expect(tri.legs.map((l) => l.sport)).toEqual(['swimming', 'cycling', 'running'])
+    expect(pickSport(tri, 'running')).toMatchObject({ distance: '', legs: [] })
+    expect(pickSport(paced, 'cycling')).toMatchObject({ distance: '10', legs: [] })
+    // A new best effort in a triathlon beats the longest one, and has no legs
+    const pr = pickSport(form({ kind: 'pr', distance: '5' }), 'triathlon')
+    expect(payload({ ...pr, amount: '60' })).toMatchObject({ record: 'distance', distance_meters: null, legs: null })
+    expect(payload({ ...pr, kind: 'race' })).toMatchObject({ distance_meters: null, legs: null })
+  })
+
+  it('adds, changes and removes the legs of a free multisport race', () => {
+    let f = pickSport(typed('500', '30', '7.7'), 'multisport')
+    expect(f.legs.map((l) => l.distance)).toEqual(['500', '30', '7.7'])
+    f = addLeg(removeLeg(f, 1))
+    expect(f.legs.map((l) => l.sport)).toEqual(['swimming', 'running', 'cycling'])
+    // The distance typed stays the same distance in the new sport's unit
+    expect(changeLeg(f, 0, { sport: 'running' }).legs[0]).toEqual({ sport: 'running', distance: '0.5' })
+    expect(goalPayload(removeLeg(removeLeg(typed('500', '30', '7.7'), 2), 1))).toEqual({ error: 'A multisport race has at least two legs' })
   })
 })
 

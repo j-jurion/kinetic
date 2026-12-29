@@ -1,11 +1,11 @@
 // Goals and campaigns: forms, labels, countdowns, weekly totals and the campaigns timeline,
 // shared by the web and mobile apps. The API is in app/routes/campaigns.py.
 
-import { distanceLabel, formatDate, formatDuration, formatPace, isSwimming, parseDate, parseDateInput } from '../format/format'
+import { distanceLabel, formatDate, formatDuration, formatPace, isSwimming, parseDate, parseDateInput, sportLabel } from '../format/format'
 import { formatTimeInput, isValidTime, parseTimeInput, TIME_RULE } from '../format/time'
-import { DISCIPLINES, addDays, discipline, mondayOf, startOfDay, weeksBetween } from '../training/training'
+import { DISCIPLINES, addDays, discipline, isMultisport, mondayOf, startOfDay, weeksBetween } from '../training/training'
 import type { Discipline } from '../training/training'
-import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalPriority, GoalRecord, GoalStatus } from '../core/types'
+import type { Activity, BestEffortRow, Campaign, Goal, GoalKind, GoalLeg, GoalPriority, GoalRecord, GoalStatus } from '../core/types'
 
 // ── Labels ───────────────────────────────────────────────────────────────────
 
@@ -57,12 +57,6 @@ export const RACE_PRESETS: Record<string, [string, number][]> = {
     ['Half marathon', 21097.5],
     ['Marathon', 42195],
   ],
-  triathlon: [
-    ['Sprint', 25750],
-    ['Olympic', 51500],
-    ['Half (70.3)', 113000],
-    ['Full (140.6)', 226000],
-  ],
   cycling: [
     ['40 km', 40000],
     ['100 km', 100000],
@@ -71,6 +65,31 @@ export const RACE_PRESETS: Record<string, [string, number][]> = {
   swimming: [
     ['1500 m', 1500],
     ['3.8 km', 3800],
+  ],
+}
+
+const swimBikeRun = (swim: number, bike: number, run: number): GoalLeg[] => [
+  { sport: 'swimming', distance_meters: swim },
+  { sport: 'cycling', distance_meters: bike },
+  { sport: 'running', distance_meters: run },
+]
+const runBikeRun = (first: number, bike: number, second: number): GoalLeg[] => [
+  { sport: 'running', distance_meters: first },
+  { sport: 'cycling', distance_meters: bike },
+  { sport: 'running', distance_meters: second },
+]
+
+/** Common multisport races to pick from, per sport: [label, legs]. */
+export const LEG_PRESETS: Record<string, [string, GoalLeg[]][]> = {
+  triathlon: [
+    ['Sprint', swimBikeRun(750, 20000, 5000)],
+    ['Olympic', swimBikeRun(1500, 40000, 10000)],
+    ['Half (70.3)', swimBikeRun(1900, 90000, 21100)],
+    ['Full (140.6)', swimBikeRun(3800, 180000, 42200)],
+  ],
+  duathlon: [
+    ['Sprint', runBikeRun(5000, 20000, 2500)],
+    ['Standard', runBikeRun(10000, 40000, 5000)],
   ],
 }
 
@@ -111,6 +130,132 @@ export function parseDistanceInput(text: string, sport: string): number | null {
   return isSwimming(sport) ? value : value * 1000
 }
 
+// ── Legs of a multisport race ────────────────────────────────────────────────
+
+/** A leg as typed: its distance in km, or m for swimming. */
+export interface LegInput {
+  sport: string
+  distance: string
+}
+
+/** The sports of a new goal's legs. */
+const LEG_SPORTS: Record<string, string[]> = {
+  triathlon: ['swimming', 'cycling', 'running'],
+  duathlon: ['running', 'cycling', 'running'],
+  multisport: ['cycling', 'running'],
+}
+/** The sports a leg of a multisport race may be in. */
+export const LEG_SPORT_CHOICES = ['swimming', 'cycling', 'running', 'trail_running', 'hiking', 'walking', 'other']
+/** As the API takes them. */
+export const MIN_LEGS = 2
+export const MAX_LEGS = 12
+
+/** Whether a race in this sport has legs to add, take away and change; a triathlon and duathlon have fixed ones. */
+export const legsAreFree = (sport: string) => sport === 'multisport'
+
+const legsTotal = (legs: GoalLeg[]) => legs.reduce((sum, leg) => sum + leg.distance_meters, 0)
+const legInputs = (legs: GoalLeg[]): LegInput[] => legs.map((l) => ({ sport: l.sport, distance: distanceInput(l.distance_meters, l.sport) }))
+const emptyLegs = (sport: string): LegInput[] => (LEG_SPORTS[sport] ?? []).map((s) => ({ sport: s, distance: '' }))
+
+/**
+ * The legs of a race goal: its own, or for a goal with only a total (set before goals had
+ * legs) those of the common race with that total. Null when it has none.
+ */
+export function goalLegs(goal: Pick<Goal, 'sport' | 'distance_meters'> & { kind?: GoalKind; legs?: GoalLeg[] | null }): GoalLeg[] | null {
+  if (!isMultisport(goal.sport) || goal.kind === 'pr') return null
+  if (goal.legs?.length) return goal.legs
+  const total = goal.distance_meters
+  return (total && LEG_PRESETS[goal.sport]?.find(([, legs]) => Math.abs(legsTotal(legs) - total) < 0.5)?.[1]) || null
+}
+
+const LEG_NAMES: Record<string, string> = { swimming: 'Swim', cycling: 'Bike', running: 'Run' }
+
+/** What each leg is called, numbered when a name comes back: "Run 1", "Bike", "Run 2". */
+export function legNames(legs: Pick<GoalLeg, 'sport'>[]): string[] {
+  const names = legs.map((l) => LEG_NAMES[l.sport] ?? sportLabel(l.sport))
+  return names.map((name, i) =>
+    names.filter((n) => n === name).length > 1 ? `${name} ${names.slice(0, i + 1).filter((n) => n === name).length}` : name,
+  )
+}
+
+/** "500 m" in the water, "7.7 km" on land. */
+const legDistanceText = (leg: GoalLeg) =>
+  isSwimming(leg.sport) ? `${Math.round(leg.distance_meters)} m` : `${+(leg.distance_meters / 1000).toFixed(1)} km`
+
+/** "Swim 500 m, bike 30 km, run 7.7 km" */
+export function legsText(legs: GoalLeg[]): string {
+  const names = legNames(legs)
+  const text = legs.map((l, i) => `${names[i]} ${legDistanceText(l)}`.toLowerCase()).join(', ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** The legs typed in a form, or null while one has no distance. */
+export function parseLegs(legs: LegInput[]): GoalLeg[] | null {
+  const parsed = legs.map((l) => ({ sport: l.sport, distance_meters: parseDistanceInput(l.distance, l.sport) }))
+  return parsed.length && parsed.every((l): l is GoalLeg => l.distance_meters !== null) ? parsed : null
+}
+
+/** Whether a form is of a race with legs. */
+export const hasLegs = (form: Pick<GoalForm, 'kind' | 'sport'>) => form.kind === 'race' && isMultisport(form.sport)
+
+/** The form with the legs of a common race. */
+export const pickLegs = (form: GoalForm, legs: GoalLeg[]): GoalForm => ({ ...form, legs: legInputs(legs) })
+
+/** Whether the form's legs are those of a common race. */
+export function legsPicked(form: Pick<GoalForm, 'legs'>, preset: GoalLeg[]): boolean {
+  const legs = parseLegs(form.legs)
+  return !!legs && legs.length === preset.length && legs.every((l, i) => l.sport === preset[i].sport && Math.abs(l.distance_meters - preset[i].distance_meters) < 0.5)
+}
+
+/** The form with one leg changed; a distance already typed is kept in the new sport's unit. */
+export function changeLeg(form: GoalForm, index: number, change: Partial<LegInput>): GoalForm {
+  return {
+    ...form,
+    legs: form.legs.map((leg, i) => {
+      if (i !== index) return leg
+      const next = { ...leg, ...change }
+      if (change.sport && change.distance === undefined && distanceUnit(change.sport) !== distanceUnit(leg.sport)) {
+        next.distance = distanceInput(parseDistanceInput(leg.distance, leg.sport), change.sport)
+      }
+      return next
+    }),
+  }
+}
+
+/** The form with a leg more, in another sport than the last one. */
+export function addLeg(form: GoalForm): GoalForm {
+  const last = form.legs[form.legs.length - 1]?.sport
+  return { ...form, legs: [...form.legs, { sport: last === 'running' ? 'cycling' : 'running', distance: '' }] }
+}
+
+export const removeLeg = (form: GoalForm, index: number): GoalForm => ({ ...form, legs: form.legs.filter((_, i) => i !== index) })
+
+/** The distance of a form in metres: the sum of its legs, or the one typed; null without. */
+export function formMeters(form: Pick<GoalForm, 'kind' | 'sport' | 'legs' | 'distance'>): number | null {
+  const legs = hasLegs(form) ? parseLegs(form.legs) : null
+  return legs ? legsTotal(legs) : parseDistanceInput(form.distance, form.sport)
+}
+
+/** What to show under the legs: their total, or what is still missing. */
+export function legsTotalText(form: Pick<GoalForm, 'kind' | 'sport' | 'legs' | 'distance'>): string {
+  const meters = formMeters(form)
+  const total = meters ? `${+(meters / 1000).toFixed(2)} km` : null
+  if (parseLegs(form.legs)) return `Total ${total}`
+  return total ? `Total ${total}, without its legs yet: fill them in` : 'Fill in the distance of each leg'
+}
+
+/** The form for another sport. A multisport race has legs in place of a distance, so neither carries over. */
+export function pickSport(form: GoalForm, sport: string): GoalForm {
+  let next = form
+  if (sport !== form.sport && (isMultisport(sport) || isMultisport(form.sport))) {
+    // A race with legs has no pace
+    next = { ...switchTargetMode(form, 'time'), distance: '', legs: legsAreFree(sport) && form.legs.length ? form.legs : emptyLegs(sport) }
+  }
+  return form.kind === 'pr' ? bestEffortPick(next, sport) : { ...next, sport, exactSeconds: null }
+}
+
+// ── Target times and paces ───────────────────────────────────────────────────
+
 /** The target time from a pace (M:SS per km, or per 100 m for swimming) over a distance. */
 export function timeFromPace(pace: string, meters: number, sport: string): number | null {
   const seconds = parseTimeInput(pace)
@@ -122,9 +267,9 @@ export function paceFromTime(seconds: number, meters: number, sport: string): st
   return formatTimeInput(Math.round((seconds * paceReference(sport)) / meters))
 }
 
-/** The target pace of a goal, e.g. "4:37 /km", or null without a target or distance. */
+/** The target pace of a goal, e.g. "4:37 /km", or null without a target or distance, and for a multisport race: its legs differ too much. */
 export function targetPace(goal: Pick<Goal, 'target_seconds' | 'distance_meters' | 'sport'>): string | null {
-  if (!goal.target_seconds || !goal.distance_meters) return null
+  if (!goal.target_seconds || !goal.distance_meters || isMultisport(goal.sport)) return null
   return formatPace(goal.distance_meters, goal.target_seconds, goal.sport)
 }
 
@@ -141,9 +286,12 @@ export function targetMargin(goal: Pick<Goal, 'target_seconds' | 'result_seconds
 }
 
 /** "Marathon · 12-04-2026 · Rotterdam": what a goal is, in one line. */
-export function goalSummary(goal: Pick<Goal, 'distance_meters' | 'sport' | 'date' | 'location' | 'kind'> & { record?: GoalRecord | null }): string {
+export function goalSummary(
+  goal: Pick<Goal, 'distance_meters' | 'sport' | 'date' | 'location' | 'kind'> & { record?: GoalRecord | null; legs?: GoalLeg[] | null },
+): string {
+  const legs = goalLegs(goal)
   return [
-    goal.record ? GOAL_RECORD_LABELS[goal.record] : goal.distance_meters ? distanceLabel(goal.distance_meters, goal.sport) : '',
+    goal.record ? GOAL_RECORD_LABELS[goal.record] : legs ? legsText(legs) : goal.distance_meters ? distanceLabel(goal.distance_meters, goal.sport) : '',
     goal.date ? (goal.kind === 'pr' ? `by ${formatDate(goal.date)}` : formatDate(goal.date)) : '',
     goal.location ?? '',
   ]
@@ -319,8 +467,10 @@ export interface GoalForm {
   kind: GoalKind
   name: string
   sport: string
-  /** km, or m for swimming */
+  /** km, or m for swimming; for a multisport race the total of a goal without legs */
   distance: string
+  /** The legs of a multisport race, in order; empty for other sports */
+  legs: LegInput[]
   targetMode: TargetMode
   /** H:MM:SS, or M:SS per km (per 100 m) in pace mode */
   target: string
@@ -344,10 +494,13 @@ export interface GoalForm {
 
 /** The form of a goal, or of a new one (in a campaign: of the campaign's sport, `campaignSport`). */
 export function goalForm(goal: Goal | null, campaignId: number | null = null, campaignSport: string | null = null): GoalForm {
+  const sport = goal?.sport ?? campaignSport ?? 'running'
+  const legs = goal && goalLegs(goal)
   return {
     kind: goal?.kind ?? 'race',
     name: goal?.name ?? '',
-    sport: goal?.sport ?? campaignSport ?? 'running',
+    sport,
+    legs: legs ? legInputs(legs) : emptyLegs(sport),
     distance: distanceInput(goal?.distance_meters ?? null, goal?.sport ?? 'running'),
     targetMode: 'time',
     target: formatTimeInput(goal?.target_seconds),
@@ -366,7 +519,7 @@ export function goalForm(goal: Goal | null, campaignId: number | null = null, ca
 /** The form with its target shown as a time or a pace, converted when there is a distance. */
 export function switchTargetMode(form: GoalForm, mode: TargetMode): GoalForm {
   if (form.targetMode === mode) return form
-  const meters = parseDistanceInput(form.distance, form.sport)
+  const meters = formMeters(form)
   if (!meters || !isValidTime(form.target)) return { ...form, targetMode: mode, target: '', exactSeconds: null }
   if (mode === 'pace') {
     const seconds = parseTimeInput(form.target)!
@@ -526,8 +679,12 @@ export function bestEffortPick(form: GoalForm, sport: string): GoalForm {
 /** The API body of a goal form, or what is wrong with it. */
 export function goalPayload(form: GoalForm): { payload: Record<string, unknown> } | { error: string } {
   const record = form.kind === 'pr' ? form.record : null
-  const distance = !record && form.distance.trim() ? parseDistanceInput(form.distance, form.sport) : null
-  if (!record && form.distance.trim() && distance === null) return { error: 'The distance must be a number' }
+  const withLegs = hasLegs(form)
+  const legs = withLegs ? parseLegs(form.legs) : null
+  if (withLegs && !legs && form.legs.some((l) => l.distance.trim())) return { error: 'Every leg needs a distance' }
+  if (legs && legs.length < MIN_LEGS) return { error: 'A multisport race has at least two legs' }
+  const distance = record ? null : formMeters(form)
+  if (!record && !legs && form.distance.trim() && distance === null) return { error: 'The distance must be a number' }
   if (form.kind === 'pr' && !record && !isPrDistance(distance, form.sport)) {
     return { error: 'Pick the best effort to beat' }
   }
@@ -565,6 +722,7 @@ export function goalPayload(form: GoalForm): { payload: Record<string, unknown> 
       name,
       sport: form.sport,
       distance_meters: distance,
+      legs,
       target_seconds: target,
       record,
       target_amount: amount,
