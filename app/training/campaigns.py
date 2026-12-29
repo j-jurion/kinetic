@@ -56,6 +56,16 @@ def same_sport(goal_sport: SportType, sport: SportType) -> bool:
     return any(goal_sport in family and sport in family for family in _FAMILIES)
 
 
+# The sports of a multisport race's legs, which its campaign trains
+_LEG_SPORTS = {SportType.swimming, SportType.cycling, SportType.running, SportType.trail_running}
+
+
+def fits_campaign(sport: SportType, main_sport: SportType) -> bool:
+    """Whether a goal of `sport` fits a campaign whose A goal is of `main_sport`: the same sport,
+    or a swim, ride or run on the way to a triathlon or duathlon (not the other way round)."""
+    return same_sport(main_sport, sport) or (main_sport in MULTISPORT and sport in _LEG_SPORTS)
+
+
 def day_start(day: date) -> datetime:
     return datetime.combine(day, time())
 

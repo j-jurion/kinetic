@@ -338,7 +338,7 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
               options={[[NO_CAMPAIGN, 'No campaign'], ...joinable.map((cp): [string, string] => [String(cp.id), cp.name])]}
               onChange={(id) => set('campaignId', id === NO_CAMPAIGN ? '' : id)}
             />
-            <Caption>A B or C goal can join a campaign of its sport whose period holds its date.</Caption>
+            <Caption>A B or C goal can join a campaign of its sport whose period holds its date; a swim, ride or run also one for a triathlon or duathlon.</Caption>
           </>
         ) : (
           <Caption>No campaign runs on this date. A campaign starts from its A goal.</Caption>
@@ -561,7 +561,7 @@ export function LinkGoalSheet({ visible, campaign, goals, onClose, onLinked }: {
   return (
     <FormSheet visible={visible} title="Add an existing goal" onClose={onClose}>
       <Caption>
-        B and C goals of its sport without a campaign, dated within {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}, can join {campaign.name}: a race on
+        B and C goals of a sport it trains, without a campaign and dated within {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}, can join {campaign.name}: a race on
         the way, or a record to chase.
       </Caption>
       {free.length ? (

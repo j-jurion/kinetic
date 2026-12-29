@@ -411,7 +411,7 @@ export function GoalDialog({ open, goal, campaignId = null, campaignSport = null
             disabled={!joinable.length}
             helperText={
               joinable.length
-                ? 'A B or C goal can join a campaign of its sport whose period holds its date.'
+                ? 'A B or C goal can join a campaign of its sport whose period holds its date; a swim, ride or run also one for a triathlon or duathlon.'
                 : 'No campaign runs on this date. A campaign starts from its A goal.'
             }
             slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
@@ -686,7 +686,7 @@ export function LinkGoalDialog({
       <DialogContent className="column gap-2" sx={DIALOG_SX}>
         <div className="text-h6">Add an existing goal</div>
         <div className="text-body2 text-grey-6">
-          B and C goals of its sport without a campaign, dated within {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}, can join{' '}
+          B and C goals of a sport it trains, without a campaign and dated within {formatDate(campaign.start_date)} – {formatDate(campaign.end_date)}, can join{' '}
           {campaign.name}: a race on the way, or a record to chase.
         </div>
         {free.length ? (
