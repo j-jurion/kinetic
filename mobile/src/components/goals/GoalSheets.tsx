@@ -9,7 +9,7 @@ import { usePredictionChoice, useTandaEffect } from '../MethodPicker'
 import type { CampaignLength, LengthChoice } from '@kinetic/shared/goals/campaignSchemes'
 import type { ProjectionVerdict } from '@kinetic/shared/goals/fitnessProjection'
 import { effortSport } from '@kinetic/shared/goals/campaignTools'
-import { canSuggest } from '@kinetic/shared/goals/suggestedWeek'
+import { canSuggest, effortsPath } from '@kinetic/shared/goals/suggestedWeek'
 import {
   allowedPriorities,
   bestEffortName,
@@ -357,8 +357,7 @@ export function GoalSheet({ visible, goal, campaignId = null, campaignSport = nu
 function useCampaignLength(active: boolean, main: Goal | null): { length: CampaignLength | null; loading: boolean } {
   const tailored = active && !!main?.date && canSuggest(main)
   const { data: overview, error: overviewError } = useApi<TrainingOverview>(tailored ? '/training' : null)
-  const effortsPath = tailored ? `/best-efforts?sport=${encodeURIComponent(effortSport(main!.sport))}` : null
-  const { data: efforts, error } = useApi<BestEffortRow[]>(effortsPath)
+  const { data: efforts, error } = useApi<BestEffortRow[]>(tailored ? effortsPath(main!) : null)
   const loading = tailored && ((!overview && !overviewError) || (!efforts && !error))
   const choice = usePredictionChoice()
   const tanda = useTandaEffect()
