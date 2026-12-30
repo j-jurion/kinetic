@@ -703,7 +703,7 @@ a.card-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 /* ── Sync platform tabs ────────────────────────────────────────────────── */
 .platform-tabs {
   display: grid; width: 100%; gap: 12px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .platform-tab {
   display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px;
@@ -718,7 +718,7 @@ a.card-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .status-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: rgba(127, 127, 127, .45); }
 .status-dot--ok { background: #22c55e; }
 @media (max-width: 640px) {
-  .platform-tabs { gap: 8px; }
+  .platform-tabs { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .platform-tab { position: relative; flex-direction: column; gap: 6px; padding: 12px 6px 10px; text-align: center; }
   .platform-tab > .column { align-items: center; width: 100%; }
   .platform-tab-name { font-size: 13px; }

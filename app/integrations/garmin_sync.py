@@ -7,15 +7,17 @@ session, so accounts never share Garmin data.
 
 import io
 import os
+import re
 import threading
 import time
 import uuid
 import zipfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from loguru import logger
 from sqlalchemy.exc import IntegrityError
@@ -25,10 +27,11 @@ from app.accounts.token_crypto import TokenKeyError, cipher, read_encrypted, wri
 from app.core.database import engine, require_id
 from app.core.errors import UserError, public_message
 from app.core.formatting import format_date
-from app.core.models import Activity, SportType
+from app.core.models import Activity, ActivityMetrics, BestEffort, Lap, SportType
 from app.core.ownership import UserSession as Session
 from app.core.ownership import current_owner
 from app.fit.fit_parser import parse_fit_file
+from app.integrations import mywhoosh
 
 # Where imported FIT files are kept; the activity charts read them back from here
 UPLOAD_DIR = Path(os.environ.get("KINETIC_UPLOAD_DIR", "uploads"))
@@ -46,6 +49,37 @@ RATE_LIMIT_WAIT_SECONDS = 60.0
 
 _running_syncs: set[str] = set()
 _running_lock = threading.Lock()
+# The two recordings of one ride may arrive at the same time; each must see the other
+_import_lock = threading.Lock()
+
+# Names Garmin Connect gives a ride by itself
+_GARMIN_RIDE_NAME = re.compile(r"(Indoor |Virtual )?Cycling")
+# What a merged ride takes over from its new file; the rest of the activity stays as it is
+_RECORDED = (
+    "date",
+    "duration_seconds",
+    "distance_meters",
+    "elevation_gain_meters",
+    "avg_heart_rate",
+    "max_heart_rate",
+    "avg_speed_ms",
+    "max_speed_ms",
+    "avg_cadence",
+    "avg_power",
+    "calories",
+    "route_json",
+    "is_virtual",
+    "fit_file_path",
+)
+
+
+@dataclass(frozen=True)
+class Imported:
+    """What became of an imported file: an activity of its own, merged into the activity that
+    has the other recording of the ride, or nothing new (``skipped``)."""
+
+    activity_id: int
+    status: Literal["imported", "merged", "skipped"]
 
 
 class GarminError(UserError):
@@ -159,10 +193,107 @@ def import_fit_bytes(
     name: str | None = None,
     virtual: bool = False,
 ) -> int:
-    """Write FIT bytes to uploads/, import them with any multisport legs and return the id.
+    """Import a FIT file and return the id of the activity that holds it; see import_ride."""
+    return import_ride(fit_bytes, garmin_activity_id, name, virtual).activity_id
+
+
+def import_ride(
+    fit_bytes: bytes,
+    garmin_activity_id: int | None = None,
+    name: str | None = None,
+    virtual: bool = False,
+) -> Imported:
+    """Import a FIT file, or merge it with the other recording of the same MyWhoosh ride.
 
     ``virtual`` marks a ride the source calls virtual, for files that do not say so themselves.
     """
+    with _import_lock:
+        with Session(engine) as session:
+            match = mywhoosh.find_match(session, fit_bytes)
+        if match is None:
+            name = name or mywhoosh.ride_name(fit_bytes)
+            return Imported(_store(fit_bytes, garmin_activity_id, name, virtual), "imported")
+        if match.fit_bytes is None:
+            if garmin_activity_id is not None:
+                _set_garmin_id(match.activity_id, garmin_activity_id)
+            return Imported(match.activity_id, "skipped")
+        _replace_recording(match.activity_id, match.fit_bytes, garmin_activity_id, name)
+        return Imported(match.activity_id, "merged")
+
+
+def _set_garmin_id(activity_id: int, garmin_activity_id: int) -> None:
+    """Remember which Garmin activity this is, so the next sync does not download it again."""
+    with Session(engine) as session:
+        activity = session.get(Activity, activity_id)
+        if activity is not None:
+            activity.garmin_activity_id = garmin_activity_id
+            session.add(activity)
+            session.commit()
+
+
+def _is_default_name(name: str, fit_path: Path | None) -> bool:
+    """Whether a ride still has the name it was imported with, rather than one the user chose."""
+    if _GARMIN_RIDE_NAME.fullmatch(name):
+        return True
+    if fit_path is None:
+        return False
+    # "<profile on the watch> <date>" from Kinetic; Garmin Connect may use the profile alone
+    imported_as = parse_fit_file(fit_path)[0].name
+    return name in (imported_as, imported_as.rsplit(" ", 1)[0])
+
+
+def _replace_recording(
+    activity_id: int, fit_bytes: bytes, garmin_activity_id: int | None, name: str | None
+) -> None:
+    """Give an activity a new FIT file, with the numbers, laps and best efforts in it.
+
+    Its id, kind, intensity, notes, friends, race result and any name the user chose stay.
+    """
+    from app.fit import fit_files, streams  # imported here to avoid a circular import
+
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    fit_path = UPLOAD_DIR / f"{uuid.uuid4().hex}.fit"
+    fit_path.write_bytes(fit_bytes)
+    try:
+        parsed, laps, best_efforts, _children = parse_fit_file(fit_path)
+        with Session(engine) as session:
+            activity = session.get(Activity, activity_id)
+            if activity is None:
+                raise UserError("The activity to merge with no longer exists")
+            old_path = streams.fit_path_for(activity.fit_file_path)
+            for field in _RECORDED:
+                setattr(activity, field, getattr(parsed, field))
+            if _is_default_name(activity.name, old_path):
+                activity.name = mywhoosh.ride_name(fit_bytes) or name or activity.name
+            if garmin_activity_id is not None:
+                activity.garmin_activity_id = garmin_activity_id
+            activity.updated_at = datetime.now(timezone.utc)
+            session.add(activity)
+            for model in (Lap, BestEffort, ActivityMetrics):
+                for row in session.exec(
+                    select(model).where(model.activity_id == activity_id)
+                ).all():
+                    session.delete(row)
+            session.flush()
+            for row in [*laps, *best_efforts]:
+                row.activity_id = activity_id
+                session.add(row)
+            session.commit()
+    except Exception:
+        fit_path.unlink(missing_ok=True)
+        raise
+
+    if old_path is not None:
+        fit_files.remove_unreferenced([old_path])
+    from app.training import metrics
+
+    metrics.store_quietly([activity_id])
+
+
+def _store(
+    fit_bytes: bytes, garmin_activity_id: int | None, name: str | None, virtual: bool
+) -> int:
+    """Write FIT bytes to uploads/, import them with any multisport legs and return the id."""
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     fit_path = UPLOAD_DIR / f"{uuid.uuid4().hex}.fit"
     fit_path.write_bytes(fit_bytes)
@@ -293,7 +424,8 @@ def sync_garmin_activities(
     """
     Download and import Garmin activities in the given date range.
 
-    Returns {"imported": int, "skipped": int, "errors": list[str]}.
+    Returns {"imported": int, "merged": int, "skipped": int, "errors": list[str]}; merged
+    counts the rides added to the MyWhoosh recording that was already here.
     """
     owner_id = _owner_id()
     with _running_lock:
@@ -377,6 +509,7 @@ def _sync(
 
     existing = _existing_garmin_ids()
     imported = 0
+    merged = 0
     skipped = 0
     errors: list[str] = []
     downloaded_any = False
@@ -425,14 +558,16 @@ def _sync(
                 fit_bytes = zf.read(fit_names[0])
 
             type_key = str((act.get("activityType") or {}).get("typeKey") or "")
-            import_fit_bytes(
+            result = import_ride(
                 fit_bytes,
                 garmin_activity_id=garmin_id,
                 name=act_name,
                 virtual="virtual" in type_key,
             )
             existing.add(garmin_id)
-            imported += 1
+            imported += result.status == "imported"
+            merged += result.status == "merged"
+            skipped += result.status == "skipped"
         except IntegrityError as exc:
             if garmin_id in _existing_garmin_ids():
                 # Imported meanwhile by another sync; the unique index kept it to one copy
@@ -453,5 +588,6 @@ def _sync(
     except Exception as exc:
         logger.warning("Could not store the refreshed Garmin tokens: {}", exc)
 
-    _cb(f"Done. Imported {imported}, skipped {skipped}, errors {len(errors)}.")
-    return {"imported": imported, "skipped": skipped, "errors": errors}
+    merged_text = f"merged {merged}, " if merged else ""
+    _cb(f"Done. Imported {imported}, {merged_text}skipped {skipped}, errors {len(errors)}.")
+    return {"imported": imported, "merged": merged, "skipped": skipped, "errors": errors}

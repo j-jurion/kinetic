@@ -16,6 +16,8 @@ dependencies = [
     "pwdlib[argon2]>=0.2",
     "psycopg[binary]>=3.2",
     "cryptography>=44",
+    "garmin-fit-sdk>=21.158",
+    "numpy>=2",
 ]
 
 [tool.ruff]

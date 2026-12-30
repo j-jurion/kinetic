@@ -13,6 +13,8 @@ import { useNotify } from '../components/Notify'
 
 export interface SyncResult {
   imported: number
+  /** Rides added to the MyWhoosh recording that was already here. */
+  merged: number
   skipped: number
   errors: string[]
 }
@@ -65,6 +67,8 @@ export interface UploadItem {
   /** skipped: the server already has an activity at that time. */
   status: 'queued' | 'uploading' | 'done' | 'skipped' | 'error'
   error?: string
+  /** The file was merged with the other recording of the same MyWhoosh ride. */
+  merged?: boolean
 }
 
 interface Jobs {
@@ -180,11 +184,11 @@ export function BackgroundJobsProvider({ children }: { children: ReactNode }) {
           if (result) {
             const r: SyncResult = result
             notify(
-              `Garmin sync complete: ${r.imported} imported${r.errors.length ? `, ${r.errors.length} failed` : ''}`,
+              `Garmin sync complete: ${r.imported} imported${r.merged ? `, ${r.merged} merged` : ''}${r.errors.length ? `, ${r.errors.length} failed` : ''}`,
               r.errors.length ? 'warning' : 'success',
               STAY,
             )
-            imported(r.imported)
+            imported(r.imported + r.merged)
           }
         } catch (error) {
           const message = (error as Error).message
@@ -309,10 +313,10 @@ export function BackgroundJobsProvider({ children }: { children: ReactNode }) {
       const form = new FormData()
       form.append('file', file)
       api
-        .upload('/activities/upload-fit', form)
-        .then(() => {
+        .upload<{ merged: boolean }>('/activities/upload-fit', form)
+        .then(({ merged }) => {
           batch.current.done += 1
-          setUpload(key, { status: 'done' })
+          setUpload(key, { status: 'done', merged })
         })
         .catch((error: Error) => {
           if (error instanceof ApiError && error.status === 409) {
@@ -449,13 +453,13 @@ export function jobStatuses({
     statuses.push({ key: `garmin-${garmin.id}`,
       href: '/sync?source=garmin', state: 'error', label: 'Garmin sync failed', detail: garmin.error, fraction: null })
   } else if (garmin.result) {
-    const { imported, skipped, errors } = garmin.result
+    const { imported, merged, skipped, errors } = garmin.result
     statuses.push({
       key: `garmin-${garmin.id}`,
       href: '/sync?source=garmin',
       state: errors.length ? 'error' : 'done',
       label: `Garmin: ${imported} new`,
-      detail: `Garmin sync complete: ${imported} imported, ${skipped} skipped${errors.length ? `, ${errors.length} failed` : ''}`,
+      detail: `Garmin sync complete: ${imported} imported, ${merged ? `${merged} merged, ` : ''}${skipped} skipped${errors.length ? `, ${errors.length} failed` : ''}`,
       fraction: 1,
     })
   }

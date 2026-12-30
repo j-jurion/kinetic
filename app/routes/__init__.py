@@ -14,6 +14,7 @@ from app.routes import (
     campaigns,
     export,
     garmin,
+    mywhoosh,
     races,
     stats,
     training,
@@ -22,6 +23,6 @@ from app.routes import (
 router = APIRouter()
 for module in (
     activities, races, best_efforts, campaigns, stats, training, garmin, apple_health,
-    export,
+    export, mywhoosh,
 ):
     router.include_router(module.router)

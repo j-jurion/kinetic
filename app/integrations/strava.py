@@ -317,7 +317,7 @@ def import_file(
     ``window`` is an optional (since, until) range in naive UTC; a file that starts before
     ``since`` or at/after ``until`` is skipped. A file without a start time is imported.
     """
-    from app.integrations.garmin_sync import import_fit_bytes
+    from app.integrations.garmin_sync import import_ride
 
     kind, data = decompress(filename, content)
     name = (name or "").strip()[:200] or None
@@ -339,9 +339,12 @@ def import_file(
     with _import_lock:
         if start is not None and apple_health.activity_exists_near(start, sport):
             return {"status": "skipped", "id": None}
-        activity_id = import_fit_bytes(
+        result = import_ride(
             fit_bytes, name=name, virtual="virtual" in (activity_type or "").lower()
         )
+    if result.status == "skipped":
+        return {"status": "skipped", "id": None}
+    activity_id = result.activity_id
     description = (description or "").replace("\r\n", "\n").strip()
     if description:
         with Session(engine) as session:

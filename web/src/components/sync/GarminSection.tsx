@@ -259,6 +259,7 @@ export function GarminSection({ status, refreshStatus }: { status: GarminStatus;
               <span className="card-label">Sync complete</span>
               <div className="stat-grid">
                 <Stat label="Imported" value={result.imported} valueClass="text-positive" />
+                {result.merged > 0 && <Stat label="Merged" value={result.merged} valueClass="text-positive" />}
                 <Stat label="Skipped" value={result.skipped} valueClass="text-grey-6" />
                 <Stat label="Errors" value={result.errors.length} valueClass={result.errors.length ? 'text-negative' : 'text-grey-6'} />
               </div>
