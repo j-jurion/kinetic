@@ -3,6 +3,12 @@
 All notable changes to Kinetic, grouped by the date the pull request was merged (newest first).
 Each entry links to its pull request.
 
+## 2026-12-30
+
+### Added
+- A MyWhoosh tab on the web Sync page to import ride files, named after their route; rides already in Kinetic are skipped ([#162](https://github.com/j-jurion/kinetic/pull/162))
+- A switch on that tab to merge a ride recorded with both MyWhoosh and a Garmin watch into one activity, when importing a ride and when syncing Garmin ([#162](https://github.com/j-jurion/kinetic/pull/162))
+
 ## 2026-12-29
 
 ### Added
