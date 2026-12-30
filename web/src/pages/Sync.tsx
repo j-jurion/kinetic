@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { AppleHealthSection, type AppleTokenInfo } from '../components/sync/AppleHealthSection'
 import { GarminSection, type GarminStatus } from '../components/sync/GarminSection'
+import { MyWhooshSection } from '../components/sync/MyWhooshSection'
 import { StravaSection } from '../components/sync/StravaSection'
 import { ExportData } from '../components/sync/ExportData'
 import { Icon } from '../components/icons'
@@ -11,7 +12,7 @@ import { AnalyseNow } from '../components/AnalyseNow'
 import { useNotify } from '../components/Notify'
 import { useBackgroundJobs } from '../lib/backgroundJobs'
 
-type Platform = 'garmin' | 'apple' | 'strava'
+type Platform = 'garmin' | 'mywhoosh' | 'apple' | 'strava'
 
 interface PlatformTab {
   key: Platform
@@ -22,8 +23,9 @@ interface PlatformTab {
 
 const PLATFORMS: PlatformTab[] = [
   { key: 'garmin', icon: 'watch', name: 'Garmin Connect', method: 'Sync from your account' },
+  { key: 'mywhoosh', icon: 'directions_bike', name: 'MyWhoosh', method: 'Import ride files' },
   { key: 'apple', icon: 'phone_iphone', name: 'Apple Watch', method: 'Automatic sync or Health export' },
-  { key: 'strava', icon: 'directions_run', name: 'Strava', method: 'Import your archive' },
+  { key: 'strava', icon: 'directions_run', name: 'Strava', method: 'Import archive' },
 ]
 
 function isPlatform(value: string | null): value is Platform {
@@ -42,6 +44,7 @@ export function SyncPage() {
   const jobs = useBackgroundJobs()
   const running: Record<Platform, string | null> = {
     garmin: jobs.garmin.running ? 'Syncing…' : null,
+    mywhoosh: null,
     apple: jobs.apple.running ? 'Importing…' : null,
     strava: jobs.strava.running ? 'Importing…' : null,
   }
@@ -90,7 +93,7 @@ export function SyncPage() {
         icon="sync"
         kicker="Import"
         title="Sync"
-        subtitle="Bring in activities from Garmin Connect, Apple Watch and Strava."
+        subtitle="Bring in activities from Garmin Connect, MyWhoosh, Apple Watch and Strava."
       />
 
       <div className="platform-tabs" role="tablist" aria-label="Platform">
@@ -125,6 +128,7 @@ export function SyncPage() {
 
       <div id="platform-panel" role="tabpanel" aria-labelledby={`platform-${platform}`} className="w-full">
         {platform === 'garmin' && garmin && <GarminSection status={garmin} refreshStatus={refreshGarmin} />}
+        {platform === 'mywhoosh' && <MyWhooshSection />}
         {platform === 'apple' && <AppleHealthSection onChange={setAppleToken} />}
         {platform === 'strava' && <StravaSection />}
       </div>

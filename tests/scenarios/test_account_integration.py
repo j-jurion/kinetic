@@ -43,6 +43,9 @@ class AccountIntegrationTests(unittest.TestCase):
     def test_exporting_all_data(self):
         self._run_scenario("export_scenario.py")
 
+    def test_merging_mywhoosh_rides(self):
+        self._run_scenario("mywhoosh_scenario.py")
+
     def _run_scenario(self, script: str):
         root = Path(__file__).resolve().parents[2]
         env = os.environ.copy()

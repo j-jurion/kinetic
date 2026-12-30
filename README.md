@@ -80,6 +80,19 @@ so re-importing is harmless and workouts that also reached Kinetic from Garmin a
 duplicated. Apple Watch data has heart rate, GPS, distance and (cycling/running) power, but no
 Garmin running dynamics or training-effect fields; laps are generated per km (5 km cycling).
 
+### MyWhoosh
+
+On the **MyWhoosh** tab of the web **Sync** page, choose `.fit` files downloaded from the MyWhoosh
+website. A ride is named after its route, and a ride that is already in Kinetic is skipped.
+
+*Merge both recordings into one activity* is for rides recorded with MyWhoosh and a Garmin watch at
+the same time. With it on, whichever recording comes in second (an uploaded file or a Garmin sync) is
+merged into the activity of the first. The watch's file is the base; power, cadence, speed, distance
+and route come from MyWhoosh, after matching the clocks on the heart rate both recorded
+(`app/fit/ride_merge.py`). Recordings are the same ride when they share at least half of the shorter
+one's time. When a merge fails, the ride comes in as its own activity. Rides merged before they
+reached Kinetic are recognised too.
+
 ### Strava
 
 On the **Strava** tab of the **Sync** page (web or mobile), choose the zip from Strava (Settings →

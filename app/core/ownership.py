@@ -8,6 +8,7 @@ from sqlmodel import Session as SQLModelSession
 from sqlmodel import SQLModel, col
 
 from app.core.models import (
+    AccountSettings,
     Activity,
     ActivityFriend,
     ActivityMetrics,
@@ -66,6 +67,9 @@ def scope_queries(execute_state):
                 *(defer(getattr(Activity, name)) for name in HEAVY_COLUMNS if name not in wanted)
             )
     execute_state.statement = statement.options(
+        with_loader_criteria(
+            AccountSettings, col(AccountSettings.owner_id) == owner_id, include_aliases=True
+        ),
         with_loader_criteria(Activity, col(Activity.owner_id) == owner_id, include_aliases=True),
         with_loader_criteria(Friend, col(Friend.owner_id) == owner_id, include_aliases=True),
         with_loader_criteria(
@@ -139,6 +143,10 @@ def validate_writes(session, _flush_context, _instances):
         if isinstance(item, FriendRequest):
             # Requests touch two accounts; app/social/friends.py handles them outside this session.
             raise PermissionError("Friend requests cannot be written in an account-scoped session")
+        if isinstance(item, AccountSettings):
+            if item.owner_id != owner_id:
+                raise PermissionError("Cannot change the settings of another account")
+            continue
         if isinstance(item, Friend) and (
             item.user_id is not None
             if item in session.new

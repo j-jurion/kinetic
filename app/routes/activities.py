@@ -325,7 +325,9 @@ def delete_activity(activity_id: int) -> None:
 async def upload_fit(file: UploadFile) -> dict:
     """One activity file: a .fit from a watch, or a .gpx/.tcx (optionally gzipped) as Strava
     and Apple Health export them. GPX and TCX files are converted to FIT; one that duplicates
-    an activity already here (same sport, starting within a minute) is refused with 409."""
+    an activity already here (same sport, starting within a minute) is refused with 409, and
+    so is a MyWhoosh ride that is already here. ``merged`` tells whether the file was merged
+    with the other recording of the same ride."""
     filename = (file.filename or "").strip()
     lower = filename.lower().removesuffix(".gz")
     if not lower.endswith(strava.EXTENSIONS):
@@ -343,13 +345,15 @@ async def upload_fit(file: UploadFile) -> dict:
             raise HTTPException(status_code=400, detail=detail) from None
         if result["status"] == "skipped":
             raise HTTPException(status_code=409, detail="Already imported")
-        return get_activity(result["id"])
+        return {**get_activity(result["id"]), "merged": False}
     try:
-        activity_id = await run_in_thread(garmin_sync.import_fit_bytes, content)
+        ride = await run_in_thread(garmin_sync.import_ride, content)
     except Exception as exc:
         message = public_message(exc, "it is not a readable FIT activity", "FIT upload failed")
         raise HTTPException(status_code=400, detail=f"Could not import file: {message}") from None
-    return get_activity(activity_id)
+    if ride.status == "skipped":
+        raise HTTPException(status_code=409, detail="Already imported")
+    return {**get_activity(ride.activity_id), "merged": ride.status == "merged"}
 
 
 @router.post("/activities/import-file")

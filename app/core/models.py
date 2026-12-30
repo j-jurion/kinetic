@@ -104,6 +104,14 @@ class TogetherDismissal(SQLModel, table=True):
     friend_id: int = Field(primary_key=True)
 
 
+class AccountSettings(SQLModel, table=True):
+    """What an account chose for its imports; an account without a row has the defaults."""
+
+    owner_id: str = Field(primary_key=True)
+    # Merge a MyWhoosh ride with the watch's recording of it (app/integrations/mywhoosh.py)
+    merge_mywhoosh: bool = False
+
+
 # ── Activity ─────────────────────────────────────────────────────────────────
 
 

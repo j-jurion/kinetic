@@ -17,6 +17,7 @@ import { FriendPicker } from './FriendPicker'
 import { DateField } from './DateField'
 import { Icon } from './icons'
 import { useNotify } from './Notify'
+import { UploadList } from './UploadList'
 import { useBackgroundJobs } from '../lib/backgroundJobs'
 
 interface EditProps {
@@ -289,29 +290,7 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
                 <span className="text-caption text-grey-6 ellipsis">{job.detail}</span>
               </div>
             ))}
-            {items.map((item) => (
-              <div key={item.key} className="row items-center no-wrap gap-2 text-body2" style={{ padding: '2px 4px' }}>
-                {item.status === 'uploading' ? (
-                  <CircularProgress size={14} />
-                ) : item.status === 'queued' ? (
-                  <Icon name="schedule" size={16} className="text-grey-6" />
-                ) : item.status === 'skipped' ? (
-                  <Icon name="do_not_disturb_on" size={16} className="text-grey-6" />
-                ) : (
-                  <Icon
-                    name={item.status === 'done' ? 'check_circle' : 'error'}
-                    size={16}
-                    className={item.status === 'done' ? 'text-positive' : 'text-negative'}
-                  />
-                )}
-                <span className="ellipsis flex-1">{item.name}</span>
-                {item.error && (
-                  <span className={`text-caption ellipsis ${item.status === 'skipped' ? 'text-grey-6' : 'text-negative'}`}>
-                    {item.error}
-                  </span>
-                )}
-              </div>
-            ))}
+            <UploadList items={items} />
           </div>
           <input
             ref={input}
